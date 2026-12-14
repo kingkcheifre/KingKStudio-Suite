@@ -1,0 +1,2 @@
+# Working together
+Welcome beginners and respect contributors across skill levels and languages. Critique the work with specific, constructive feedback. Harassment, discrimination, threats, disclosure of private information and posting unlicensed material are prohibited. Report concerns privately to the maintainers. They may remove content, restrict participation or suspend access. Request a second review privately if a decision seems mistaken.

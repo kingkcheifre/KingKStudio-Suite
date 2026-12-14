@@ -148,6 +148,41 @@ int workspaceChecks() {
     wav.file = render.dir.getChildFile("00 Stereo mix.wav");
     check(ui.lib.read(wav) && std::abs(wav.data->getMagnitude(0, 2400, 1920) - .141254f) < .001,
           "Export WAV includes strip and Master EQ");
+    for(int hz:{44100,48000,88200,96000})for(int bits:{16,24,32,0}){
+      Export ex(s,folder.getNonexistentChildFile("Format"+String(hz)+"-"+String(bits),"",false),false,hz,bits?bits:16,0);
+      ex.begin=.01;ex.finish=.09;ex.mono=hz==48000||hz==96000;ex.ogg=!bits;ex.normalize=true;
+      for(int k=0;k<(bits?8:7);k++)ex.tag(k,"StudioTest"+String(k));
+      ex.run();Lane a;a.file=ex.dir.getChildFile(bits?"00 Stereo mix.wav":"00 Stereo mix.ogg");
+      check(ui.lib.read(a)&&a.rate==hz&&a.data->getNumChannels()==(ex.mono?1:2)&&std::abs(a.data->getNumSamples()-int(hz*.08))<3&&a.data->getMagnitude(0,a.data->getNumSamples())>.7f,"Normalized range and readback "+String(hz)+" / "+String(bits)+" "+ex.result.upToFirstOccurrenceOf("\n",false,false));
+    }
+    Desk::RenderOptions options(ui);
+    check(options.format.getNumItems()==3&&options.depth.getNumItems()==3,"Export settings");
+    auto mod=File::getCurrentWorkingDirectory().getChildFile("VST3/mda-vst3.vst3");
+    if(mod.exists()){
+      std::vector<PluginDescription> types;isolate(mod,&types);
+      check(types.size()==2,"mda discovery");
+      for(auto desc:types){
+        auto instance=std::make_shared<Slot>();
+        auto& fx=*instance;fx.desc=desc;
+        if(!fx.load(48000)){check(false,fx.error);continue;}
+        ui.openEditor(instance);
+        bool first=!ui.editors.empty()&&ui.editors.back()->viewer.getViewedComponent();
+        if(first)ui.editors.back()->hide();
+        ui.openEditor(instance);
+        check(first&&ui.editors.back()->viewer.getViewedComponent(),desc.name+" parameter editor opens and reopens");
+        ui.closeEditors();
+        Buffer b(2,512);MidiBuffer notes;float peak=0,diff=0;
+        if(desc.isInstrument)notes.addEvent(MidiMessage::noteOn(1,60,.85f),0);
+        for(int j=0;j<16;j++){
+          b.clear();
+          if(!desc.isInstrument)for(int i=0;i<512;i++)for(int c=0;c<2;c++)b.setSample(c,i,1.4f*std::sin(i*.12f));
+          fx.plugin->processBlock(b,notes);notes.clear();
+          peak=jmax(peak,b.getMagnitude(0,512));diff+=std::abs(b.getSample(0,12)-1.4f*std::sin(12*.12f));
+        }
+        fx.save();
+        check(peak>.0001f&&peak<10&&diff>.001f&&fx.state.getSize()>0,desc.name+" output "+String(peak)+" state "+String(int(fx.state.getSize())));
+      }
+    }
   }
   {
     ui.openView(1);
@@ -402,18 +437,22 @@ int workspaceChecks() {
     return true;
   };
   bool browse = visit(sampleFolder.getParentDirectory(), 1) && visit(sampleFolder, 1) &&
-                find(mid) >= 0 && visit(wav, 2);
+                find(mid) >= 0 && visit(wav, 1);
   kks::Buffer out(2, 512);
   auto render = [&] {
+    for(int n=0;n<500 && ui.loads.getNumJobs();++n)Thread::sleep(4);
+    ui.drainHear();
     ui.engine.audioDeviceIOCallbackWithContext(nullptr, 0, out.getArrayOfWritePointers(), 2, 512, {});
     return out.getMagnitude(0, 512);
   };
   float audition = render();
   check(browse && audition > .001f,
-        "Expand nested USER PACKS, enumerate MIDI and double-click preview " + String(audition, 5));
-  ui.engine.hear(kks::Lane{});
+        "Expand nested USER PACKS, enumerate MIDI and single-click preview " + String(audition, 5));
+  ui.silenceNow();check(!ui.engine.audition,"Stop preview clears audition");
   ui.search.setText("Studio kick", false);
-  ui.tree();
+  ui.tree(true);
+  for(int i=0;i<500&&ui.indexing.getNumJobs();++i)Thread::sleep(4);
+  ui.publishMatches();
   check(find(wav) >= 0 && find(mid) < 0, "Search actual file by name");
   ui.search.clear();
   ui.tree();
@@ -425,6 +464,9 @@ int workspaceChecks() {
   if (factoryOK) {
     wav = sounds[0];
     factoryOK = visit(wav, 2) && render() > .0001f;
+    visit(sounds[1],1);visit(wav,1);
+    check(render()>.0001f && ui.engine.audition,"Sequential preview replacement");
+    ui.silence.onClick();check(!ui.engine.audition,"Browser stop button");
     ui.engine.hear(kks::Lane{});
   }
   check(factoryOK, "Open installed factory folder and preview kick PCM");
@@ -433,6 +475,9 @@ int workspaceChecks() {
   ui.picked = wav;
   ui.dragging = true;
   auto pt = ui.getLocalPoint(&w[2], Point<int>{250, 103});
+  ui.mouseDrag(event(ui,pt.x,pt.y,1,false,true,240,50));
+  check(ui.draggingAudio&&ui.audioTarget(pt)==2,"Rack drag badge");
+  snapshot("DropBadge");
   ui.mouseUp(event(ui, pt.x, pt.y, 1, false, true, 240, 50));
   check(ui.beat.channels().getNumChildren() == 5 &&
             ui.beat.active()["path"].toString() == wav.getFullPathName(),
@@ -441,8 +486,13 @@ int workspaceChecks() {
   ui.picked = wav;
   ui.dragging = true;
   pt = ui.getLocalPoint(&w[0].body, Point<int>{ui.x0, 220});
+  auto converted=w[0].body.getLocalPoint(&ui,pt);
+  log.appendText("Drop "+converted.toString()+" header "+String(ui.x0)+" target "+String(ui.audioTarget(pt))+"\n");
   ui.mouseUp(event(ui, pt.x, pt.y, 1, false, true, 260, 22));
   check(ui.song.lanes.size() == 1 && ui.song.lanes[0].data, "Drag release over Playlist adds audio");
+  ui.dragging=true;ui.picked=wav;
+  ui.keyPressed(KeyPress(KeyPress::escapeKey));ui.mouseUp(event(ui,pt.x,pt.y,1,false,true,255,22));
+  check(ui.song.lanes.size()==1&&!ui.dragging,"Escape cancels drag");
   ui.stamp(ui.beat.pattern, 0, 0);
   check(ui.mediaAt(0, 0) == 0 && ui.findClip(0, 0) == 0,
         "Audio and pattern coexist on same Playlist lane");
@@ -1048,6 +1098,13 @@ int workspaceChecks() {
       mgr.query.setText("KingKDrums", false);
       mgr.refresh();
       if (!mgr.rows.empty()) {
+        mgr.table.selectRow(0);
+        restored09.load();
+        check(restored09.get(mgr.rows[0].desc).fresh,"NEW persisted");
+        mgr.star.onClick();
+        check(root().getChildFile("favorites.txt").loadFileAsString().contains(mgr.rows[0].desc.fileOrIdentifier),"Favorite saved");
+        mgr.table.selectRow(0);mgr.reviewed.onClick();restored09.load();
+        check(!restored09.get(mgr.rows[0].desc).fresh,"Reviewed persisted");
         mgr.table.selectRow(0);
         mgr.category.setText("Live drums", false);
         mgr.tags.setText("Studio kit", false);

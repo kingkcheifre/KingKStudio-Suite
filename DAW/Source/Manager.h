@@ -2,7 +2,8 @@
 struct Preferences09 {
   struct Info {
     String category, tags;
-    bool blocked = false;
+    bool blocked = false, fresh=false;
+    String date;
   };
   StringArray dirs, off, failed;
   std::map<String, Info> custom;
@@ -39,7 +40,7 @@ struct Preferences09 {
           failed.add(path);
         if (e->hasTagName("plugin"))
           custom[path] = {e->getStringAttribute("category"), e->getStringAttribute("tags"),
-                          e->getBoolAttribute("off")};
+                          e->getBoolAttribute("off"),e->getBoolAttribute("new"),e->getStringAttribute("scan")};
       }
       return;
     }
@@ -63,6 +64,7 @@ struct Preferences09 {
       auto *e = doc.createNewChildElement("plugin");
       e->setAttribute("path", id);
       e->setAttribute("off", info.blocked);
+      e->setAttribute("new",info.fresh);e->setAttribute("scan",info.date);
       e->setAttribute("category", info.category);
       e->setAttribute("tags", info.tags);
     }
@@ -76,7 +78,15 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
   TableListBox table{"Plugins", this};
   ComboBox paths;
   TextEditor query, category, tags, path;
-  Label progress;
+  Label progress,details;
+  TextButton reviewed{"Mark reviewed"},location{"Show file"},reload{"Refresh"};
+  ComboBox filter;
+  void cellDoubleClicked(int i,int,const MouseEvent&) override {
+    if(d.job||d.recording()||!isPositiveAndBelow(i,int(rows.size()))||rows[i].failed)return;
+    auto desc=rows[i].desc;
+    if(d.blocked(desc))return;
+    d.insertFx(desc);
+  }
   TextButton add{"+ Folder"}, remove{"Remove"}, toggle{"Disable folder"}, folder{"Scan folder"},
       all{"Scan all"}, fresh{"New only"}, one{"Rescan selected"}, enable{"Disable"}, star{"Favorite"},
       save{"Apply tags"}, cancel{"Stop"};
@@ -93,6 +103,13 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
     for (auto *b : {&add, &remove, &toggle, &folder, &all, &fresh, &one, &enable, &star, &save, &cancel})
       addAndMakeVisible(b);
     addAndMakeVisible(table);
+    for(Component* c:std::initializer_list<Component*>{&details,&reviewed,&location,&reload,&filter})addAndMakeVisible(c);
+    filter.addItemList({"All VST3","Instruments","Effects","Favorites","New","Selected folder"},1);
+    filter.setSelectedId(1,dontSendNotification);
+    filter.onChange=[this]{refresh();};
+    reload.onClick=[this]{refresh();};
+    reviewed.onClick=[this]{if(auto*r=selected()){prefs.custom[Preferences09::key(r->desc)].fresh=false;persist();}};
+    location.onClick=[this]{if(auto*r=selected())File(r->desc.fileOrIdentifier).revealToUser();};
     addAndMakeVisible(paths);
     addAndMakeVisible(query);
     addAndMakeVisible(path);
@@ -114,7 +131,7 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
     table.setRowHeight(25);
     table.setColour(ListBox::backgroundColourId, Colour(0xff15161d));
     query.onTextChange = [this] { refresh(); };
-    paths.onChange = [this] { updatePath(); };
+    paths.onChange = [this] { updatePath(); if(filter.getSelectedId()==6)refresh(); };
     add.onClick = [this] {
       picker = std::make_unique<FileChooser>("Choose VST3 folder");
       picker->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories,
@@ -244,6 +261,9 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
                      : info.blocked         ? "Disabled"
                      : !File(file).exists() ? "Missing"
                                             : "Detected";
+      int f=filter.getSelectedId();
+      if((f==2&&!desc.isInstrument)||(f==3&&desc.isInstrument)||(f==4&&!d.stars.contains(file))||(f==5&&!info.fresh)||(f==6&&(!File::isAbsolutePath(paths.getText())||!File(file).isAChildOf(File(paths.getText())))))return;
+      if(info.fresh&&!failed)state="NEW / "+state;
       auto name = failed ? File(file).getFileName() : desc.name;
       StringArray values{(d.stars.contains(file) ? "* " : "") + name,
                          desc.manufacturerName,
@@ -284,6 +304,10 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
   }
   void selectedRowsChanged(int) override {
     auto *r = selected();
+    details.setText(r?r->values[0]+"\n"+r->values[1]+"\nVST3 "+r->values[4]+" / "+r->values[2]+"\n"+r->values[5]+"\n"+prefs.get(r->desc).date.substring(0,16)+(r->failed?"\nProbe failed or timed out":""):"Select a plug-in",dontSendNotification);
+    location.setEnabled(r&&File(r->desc.fileOrIdentifier).exists());
+    reviewed.setEnabled(r&&prefs.get(r->desc).fresh);
+    if(!r){path.clear();category.clear();tags.clear();}
     for (auto *b : {&star, &save, &enable})
       b->setEnabled(r && !r->failed);
     one.setEnabled(r != nullptr);
@@ -303,8 +327,8 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
   void paintCell(Graphics &g, int i, int col, int w, int h, bool) override {
     if (!isPositiveAndBelow(i, int(rows.size())))
       return;
-    g.setColour(col == 6 ? d.skin.accent : Colours::white);
-    g.drawText(rows[i].values[col - 1], 5, 0, w - 8, h, Justification::centredLeft);
+    g.setColour(col == 6 || (col==1&&rows[i].values[5].startsWith("NEW")) ? d.skin.accent : Colours::white);
+    g.drawText((col==1&&rows[i].values[5].startsWith("NEW")?String("NEW  "):String())+rows[i].values[col - 1], 5, 0, w - 8, h, Justification::centredLeft);
   }
   void resized() override {
     auto r = getLocalBounds().reduced(9);
@@ -323,6 +347,12 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
     category.setBounds(foot.removeFromLeft(foot.getWidth() / 2).reduced(2));
     tags.setBounds(foot.reduced(2));
     path.setBounds(r.removeFromBottom(28));
+    auto side=r.removeFromRight(jmin(190,r.getWidth()/4)).reduced(3);
+    location.setBounds(side.removeFromBottom(28));reviewed.setBounds(side.removeFromBottom(28));details.setBounds(side);
+    auto left=r.removeFromLeft(106).reduced(2);
+    filter.setBounds(left.removeFromTop(29));reload.setBounds(left.removeFromTop(29));
+    for(auto*b:{&add,&remove,&toggle,&folder})b->setBounds(left.removeFromTop(29));
+    paths.setBounds(11,11,getWidth()-22,28);
     table.setBounds(r);
   }
   void paint(Graphics &g) override { g.fillAll(Colour(0xff171820)); }

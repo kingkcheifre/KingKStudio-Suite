@@ -8,7 +8,18 @@ struct Export : Thread {
   bool stems;
   double tail;
   std::atomic<float> progress{0};
-  String result;
+  String result,filename="00 Stereo mix";
+  bool ogg=false, mono=false, normalize=false;
+  double begin=0,finish=0;
+  float peak=0;
+  int quality=5;
+  StringPairArray metadata;
+  void tag(int i,String value){
+    using V=OggVorbisAudioFormat;
+    const char* wav[]={"INAM","IART","IPRD","TRCK","GENR","YEAR","CMNT","ICOP"};
+    const char* vorbis[]={V::id3title,V::id3artist,V::id3album,V::id3trackNumber,V::id3genre,V::id3date,V::id3comment};
+    if(value.isNotEmpty()&&(!ogg||i<7))metadata.set(ogg?vorbis[i]:wav[i],value);
+  }
   Library lib;
   MixGraph graph;
   Export(const Song &s, File f, bool all, int rate, int depth, double seconds)
@@ -37,7 +48,10 @@ struct Export : Thread {
         }
     int count = stems ? 1 + int(song.lanes.size()) : 1;
     Buffer sum(2, 512);
-    int64 target = int64(std::ceil((song.end() + tail) * sr));
+    int channels=mono?1:2;
+    int64 first=int64(std::round(begin*sr));
+    int64 target=int64(std::ceil(((finish>0?finish:song.end())+tail)*sr));
+    if(first<0||first>=target){result="Invalid range";return;}
     if (target * 2 * (bits / 8) > 4100000000LL) {
       result = "Mix exceeds standard WAV capacity.";
       return;
@@ -48,46 +62,66 @@ struct Export : Thread {
         for (auto &f : c->lane.rack->slots)
           if (f->plugin)
             f->plugin->reset();
-      auto baseName = stem < 0 ? String("00 Stereo mix")
+      auto baseName = stem < 0 ? filename
                                : String(stem + 1).paddedLeft('0', 2) + " " +
                                      File::createLegalFileName(song.lanes[stem].name);
-      File dest = dir.getChildFile(baseName + ".wav");
+      File dest = dir.getChildFile(baseName + (ogg?".ogg":".wav"));
+      if(dest.exists()){result="Output name conflict";return;}
       TemporaryFile tmp(dest);
-      auto stream = tmp.getFile().createOutputStream();
+      TemporaryFile stage(".wav");
+      float maximum=0;
+      for(int pass=normalize?0:1;pass<=1;++pass){
+      auto stream = (pass?tmp:stage).getFile().createOutputStream();
       if (!stream || stream->failedToOpen()) {
         result = "Cannot write " + baseName;
         return;
       }
       std::unique_ptr<AudioFormatWriter> w(
-          WavAudioFormat().createWriterFor(stream.get(), sr, 2, bits, {}, 0));
+          pass&&ogg?OggVorbisAudioFormat().createWriterFor(stream.get(),sr,channels,16,metadata,quality):WavAudioFormat().createWriterFor(stream.get(),sr,channels,pass?bits:32,metadata,0));
       if (!w) {
         result = "WAV writer failed.";
         return;
       }
       stream.release();
-      for (int64 i = 0; i < target + graph.pdc; i += 512) {
+      std::unique_ptr<AudioFormatReader> input;
+      if(normalize&&pass){
+        input.reset(WavAudioFormat().createReaderFor(stage.getFile().createInputStream().release(),true));
+        if(!input||input->lengthInSamples!=target-first){result="Temporary WAV failed";return;}
+      }
+      for (int64 i = input?first+graph.pdc:0; i < target + graph.pdc; i += 512) {
         if (threadShouldExit()) {
           result = "Cancelled. Completed files kept.";
           return;
         }
         int n = int(jmin<int64>(512, target + graph.pdc - i));
+        if(input){
+          if(!input->read(&sum,0,n,i-first-graph.pdc,true,true)){result="Read failed";return;}
+          if(maximum>0)sum.applyGain(.98855f/maximum);
+        }else{
         graph.render(sum, double(i) / sr, sr, song.bpm, n, true, -1, nullptr, nullptr, false, stem);
         sum.applyGain(Decibels::decibelsToGain(song.master, -60.f));
-        int skip = int(jlimit<int64>(0, n, graph.pdc - i));
+        if(mono){sum.addFrom(0,0,sum,1,0,n);sum.applyGain(.5f);}
+        }
+        int skip = int(jlimit<int64>(0,n,graph.pdc+first-i));
+        for(int c=0;c<channels&&skip<n;++c){
+          auto p=sum.getMagnitude(c,skip,n-skip);
+          if(pass)peak=jmax(peak,p);else maximum=jmax(maximum,p);
+        }
         if (n > skip && !w->writeFromAudioSampleBuffer(sum, skip, n - skip)) {
           result = "WAV write failed. Check disk space.";
           return;
         }
-        progress = float((stem + 1 + double(i) / target) / count);
+        progress = float((stem + 1 + (normalize?(pass+double(i)/target)*.5:double(i)/target)) / count);
       }
       w.reset();
+      }
       if (!tmp.overwriteTargetFileWithTemporary()) {
         result = "Cannot complete WAV.";
         return;
       }
     }
     progress = 1;
-    result = "Exported " + String(count) + " WAV files to " + dir.getFullPathName();
+    result = "Exported "+String(count)+(ogg?" OGG":" WAV")+" / peak "+Decibels::toString(Decibels::gainToDecibels(peak))+(peak>1?" / OVER":"")+"\n"+dir.getFullPathName();
   }
 };
 inline PluginDescription isolate(File path, std::vector<PluginDescription> *found = nullptr) {

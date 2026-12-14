@@ -157,6 +157,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     previewSeconds = 0;
   }
   Audio audition;
+  std::atomic<float> auditionGain{.35f};
   double auditionAt = 0, ratio = 1;
   void hear(Lane t) {
     const ScopedLock lock(devices.getAudioCallbackLock());
@@ -460,8 +461,8 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
         r += pulse;
       }
       if (audition && auditionAt < audition->getNumSamples()) {
-        l += .35f * audition->getSample(0, int(auditionAt));
-        r += .35f * audition->getSample(audition->getNumChannels() - 1, int(auditionAt));
+        l += auditionGain.load() * audition->getSample(0, int(auditionAt));
+        r += auditionGain.load() * audition->getSample(audition->getNumChannels() - 1, int(auditionAt));
         auditionAt += ratio;
       }
       if (no > 0 && out[0])

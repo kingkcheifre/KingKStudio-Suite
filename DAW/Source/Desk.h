@@ -799,6 +799,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     }
   }
   bool keyPressed(const KeyPress &key) override {
+    if(dragging && key==KeyPress::escapeKey){ dragging=false;draggingFactory=draggingPlugin=-1;repaint();return true; }
     if (job)
       return true;
     auto *c = Component::getCurrentlyFocusedComponent();
@@ -1342,7 +1343,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     refreshCursor();
     repaint();
   }
-  int packRows() const { return jmax(1, (getHeight() - 239) / 23); }
+  int packRows() const { return jmax(1, (getHeight() - 270) / 23); }
   void mouseMove(const MouseEvent &e) override {
     bool edge = browser && e.y > 124 && e.y < getHeight() - 47 && std::abs(e.x - bw) <= 5;
     setMouseCursor(edge ? MouseCursor::LeftRightResizeCursor : MouseCursor::NormalCursor);
@@ -1353,6 +1354,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     }
   }
   void mouseDown(const MouseEvent &e) override {
+    draggingAudio=false;
     draggingFactory = draggingPlugin = -1;
     dragging = false;
     splitter = 0;
@@ -1366,7 +1368,40 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
         browserClick(e);
     }
   }
+  Point<int> badge;
+  bool draggingAudio=false;
+  int sampleRow(Point<int> p){
+    auto b=beat.getLocalPoint(this,p);
+    if(b.x<139||b.x>=239||b.y<60)return -1;
+    int i=beat.row0+(b.y-60)/33;
+    auto c=beat.channels().getChild(i);
+    return c.isValid()&&c["instrument"].toString().isEmpty()?i:-1;
+  }
+  int audioTarget(Point<int> p){
+    auto *hit=getComponentAt(p);
+    if(!hit)return -1;
+    if(windows[2].body.isParentOf(hit)||hit==&windows[2].body)return 2;
+    auto local=windows[0].body.getLocalPoint(this,p);
+    if(windows[0].isParentOf(hit) && local.x>=x0-1 && local.x<x1 && local.y>=top && local.y<arrFloor() && laneAt(local.y)>=0)return 0;
+    return -1;
+  }
+  void paintOverChildren(Graphics &g) override {
+    if(!dragging || !draggingAudio)return;
+    int dest=audioTarget(badge);
+    R b(jlimit(0,jmax(0,getWidth()-226),badge.x+12),jlimit(0,jmax(0,getHeight()-32),badge.y+10),224,30);
+    g.setColour(Colour(0xff181a20));g.fillRoundedRectangle(b.toFloat(),5);
+    g.setColour(dest<0?Colours::salmon:skin.accent);g.drawRoundedRectangle(b.toFloat(),5,2);
+    if(waveFile==picked){
+      g.setColour(ink.withAlpha(.24f));
+      for(int i=0;i<int(wave.size());i++)g.drawVerticalLine(b.getX()+4+i,float(b.getCentreY()-wave[i]),float(b.getCentreY()+wave[i]));
+      g.setColour(dest<0?Colours::salmon:skin.accent);
+    }
+    g.drawText(String(dest<0?"X   ":dest==2?(sampleRow(badge)>=0?"Replace   ":"+ Rack   "):"+ Playlist   ")+picked.getFileName(),b.reduced(6,0),Justification::centredLeft);
+  }
   void mouseDrag(const MouseEvent &e) override {
+    if(dragging && picked.hasFileExtension("wav;aif;aiff;mp3;flac;ogg") && draggingFactory<0 && e.mouseWasDraggedSinceMouseDown()){
+      draggingAudio=true;badge=e.getPosition();repaint();
+    }
     if (splitter) {
       bw = jlimit(116, jmin(540, getWidth() - (guide ? 752 : 510)), e.x);
       drawPage();
@@ -1462,18 +1497,26 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     if (!picked.hasFileExtension("wav;aif;aiff;mp3;flac;ogg"))
       return;
     auto hit = getComponentAt(pt);
-    if (!hit)
+    if (!hit || audioTarget(pt)<0)
       return;
     for (auto &w : windows)
       if (hit == &w || w.isParentOf(hit)) {
         if (w.id == 2) {
-          beat.addChannel(picked);
+          Lane test;test.file=picked;
+          if(!lib.read(test)){message="Sample unavailable";return;}
+          if(int rowIndex=sampleRow(pt);rowIndex>=0){
+            auto c=beat.channels().getChild(rowIndex);
+            bank.undo.beginNewTransaction("Replace sample");
+            c.setProperty("path",picked.getFullPathName(),&bank.undo);
+            c.setProperty("name",picked.getFileNameWithoutExtension(),&bank.undo);
+            beat.selected=rowIndex;changed();beat.repaint();
+          }else beat.addChannel(picked);
           syncRoll();
           openView(2);
         }
         if (w.id == 0) {
           auto local = w.body.getLocalPoint(this, pt);
-          engine.seek(secondsAt(local.x));
+          engine.seek(snapTime(secondsAt(jmax(x0,local.x))));
           addFile(picked, false, laneAt(local.y));
           openView(0);
         }
@@ -1488,7 +1531,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     splitter = 0;
     if (dragging && !job && !recording() && e.mouseWasDraggedSinceMouseDown())
       dropAt(e.getPosition());
-    dragging = false;
+    dragging = draggingAudio = false;repaint();
   }
   void mouseWheelMove(const MouseEvent &e, const MouseWheelDetails &w) override {
     if (browser && e.x <= bw) {
@@ -1564,7 +1607,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       g.fillAll(bg);
       g.setColour(ink);
       g.setFont(skin.font(26));
-      g.drawText("Rendering WAV   " + String(int(job->progress * 100)) + "%", 0, 270, 1280, 60,
+      g.drawText("Rendering audio   " + String(int(job->progress * 100)) + "%", 0, 270, 1280, 60,
                  Justification::centred);
       return;
     }
@@ -1623,7 +1666,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       text(String(inputs.size()) + " inputs   /   " + String(outCount) + " outputs   /   Monitoring off",
            {831, 565, 386, 25}, 15);
       text(details, {831, 591, 397, 25}, 14, dim);
-      skin.footer(g, "DAW    /    0.9.1", 717);
+      skin.footer(g, "DAW    /    0.9.2", 717);
       return;
     }
     box({5, 44, getWidth() - 10, 42}, panel, 3);

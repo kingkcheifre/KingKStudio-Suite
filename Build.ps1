@@ -22,6 +22,12 @@ try {
    Copy-Item "$art/VST3/$project.vst3" "$stage/VST3" -Recurse
   }
  }
- $defines=if($Probe){@('/DProbe')}else{@('/DPublic','/DPersonal')}
+ Push-Location mda
+ try {
+  & ./BuildMda.ps1
+  if($LASTEXITCODE){throw "mda build"}
+  Copy-Item ../../mb/VST3/Release/mda-vst3.vst3 "$stage/VST3" -Recurse
+ }finally{Pop-Location}
+  $defines=if($Probe){@('/DProbe')}else{@('/DPublic','/DPersonal')}
  foreach($d in $defines){& $ISCC $d Suite.iss;if($LASTEXITCODE){throw "Installer $d"}}
 }finally{Pop-Location}

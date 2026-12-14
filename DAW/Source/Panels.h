@@ -597,39 +597,93 @@ void clipMenu() {
     dirty = true;
   });
 }
-void renderMenu() {
-  PopupMenu m;
-  int n = 0;
-  for (auto s : {"Stereo", "Mix + stems"})
-    for (auto rate : {44100, 48000, 96000})
-      for (auto bits : {16, 24})
-        m.addItem(++n, String(s) + "   " + String(rate) + " Hz / " + String(bits) + " bit");
-  menu(m, [this](int i) {
-    if (song.end() <= 0)
-      return;
-    releaseKeys();
-    chooser = std::make_unique<FileChooser>("Select parent folder for a new render", sub("Exports"));
-    chooser->launchAsync(
-        FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories, [this, i](auto &c) {
-          auto folder = c.getResult();
-          if (!folder.isDirectory() || recording())
-            return;
-          engine.play(false);
-          engine.suspend();
-          engine.monitor = false;
-          closeEditors();
-          int rates[] = {44100, 48000, 96000};
-          job = std::make_unique<Export>(song, folder.getNonexistentChildFile("KKS Mix", ""), i > 6,
-                                         rates[(i - 1) % 6 / 2], i % 2 ? 16 : 24, 3.);
-          for (auto *b : getChildren())
-            b->setVisible(false);
-          cancelJob.setVisible(true);
-          job->startThread();
-        });
-  });
+struct RenderOptions:Component {
+  Desk& desk;
+  TextEditor fields[12];
+  ComboBox format,rate,depth,quality;
+  ToggleButton mono{"Mono"}, stems{"Stems"}, normal{"Normalize"}, tail{"3s tail"};
+  TextButton folder{"Browse"},go{"Export"},cancel{"Cancel"};
+  Label estimate;
+  std::unique_ptr<FileChooser> picker;
+  StringArray names{"Filename","Destination","From (s)","To (s)","Title","Artist","Album","Track","Genre","Year","Comment","Copyright"};
+  RenderOptions(Desk& owner):desk(owner){
+    setSize(602,410);
+    for(int i=0;i<12;++i){
+      auto &e=fields[i];addAndMakeVisible(e);
+      e.setBounds(i<2?99:99+(i%2)*296,i<2?8+32*i:136+32*((i-2)/2),i==0?489:i==1?399:193,26);
+      e.onTextChange=[this]{update();};
+    }
+    fields[0].setText("Studio Mix",false);
+    fields[1].setText(sub("Exports").getFullPathName(),false);
+    fields[2].setText("0",false);fields[3].setTextToShowWhenEmpty("Song end",dim);
+    for(int i:{2,3})fields[i].setInputRestrictions(12,"0123456789.");
+    format.addItemList({"WAV","OGG Vorbis","MP3 unavailable"},1);format.setItemEnabled(3,false);
+    rate.addItemList({"44100 Hz","48000 Hz","88200 Hz","96000 Hz"},1);
+    depth.addItemList({"16 PCM","24 PCM","32 float"},1);
+    quality.addItemList(OggVorbisAudioFormat().getQualityOptions(),1);
+    int x=10;
+    for(auto*b:{&format,&rate,&depth,&quality}){
+      addAndMakeVisible(b);b->setBounds(x,72,140,26);x+=147;
+      b->setSelectedId(b==&format?1:b==&quality?6:2,dontSendNotification);
+      b->onChange=[this]{update();};
+    }
+    x=10;
+    for(auto*b:{&mono,&stems,&normal,&tail}){
+      addAndMakeVisible(b);b->setBounds(x,103,137,27);x+=147;b->onClick=[this]{update();};
+    }
+    tail.setToggleState(true,dontSendNotification);
+    for(Component*c:std::initializer_list<Component*>{&estimate,&folder,&go,&cancel})addAndMakeVisible(c);
+    folder.setBounds(504,40,84,26);
+    folder.onClick=[this]{
+      picker=std::make_unique<FileChooser>("Export destination",sub("Exports"));
+      picker->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectDirectories,[p=SafePointer<RenderOptions>(this)](auto& c){
+        if(p && c.getResult().isDirectory())p->fields[1].setText(c.getResult().getFullPathName());
+      });
+    };
+    estimate.setBounds(8,298,585,60);cancel.setBounds(330,366,116,32);go.setBounds(455,366,132,32);
+    cancel.onClick=[this]{exitDialog();};
+    go.onClick=[this]{submit();};update();
+  }
+  void exitDialog(){if(auto*d=findParentComponentOfClass<DialogWindow>())d->exitModalState(0);}
+  void paint(Graphics& g) override {
+    g.fillAll(panel);g.setColour(ink);
+    for(int i=0;i<12;i++)g.drawText(names[i],fields[i].getX()-92,fields[i].getY(),90,26,Justification::centredLeft);
+  }
+  String val(int i){return fields[i].getText().trim();}
+  double endTime(){return val(3).isEmpty()?desk.song.end():val(3).getDoubleValue();}
+  void update(){
+    bool vorbis=format.getSelectedId()==2;
+    quality.setEnabled(vorbis);depth.setEnabled(!vorbis);
+    double length=endTime()-val(2).getDoubleValue();
+    double bytes=(length+(tail.getToggleState()?3:0))*(mono.getToggleState()?1:2)*(vorbis?quality.getText().getIntValue()*125.:rate.getText().getIntValue()*depth.getText().getIntValue()/8.);
+    bool invalid=vorbis&&val(11).isNotEmpty();
+    estimate.setText(String(invalid?"Clear copyright for OGG. ":vorbis?"OGG excludes copyright. ":"WAV RIFF INFO. ")+"MP3 encoder unavailable.\nApprox. "+String(bytes/1000000.,2)+" MB per file / new subfolder per export",dontSendNotification);
+    go.setEnabled(!invalid&&length>0&&endTime()<=desk.song.end()+.00001&&val(0).isNotEmpty()&&File::createLegalFileName(val(0))==val(0)&&File::isAbsolutePath(val(1))&&val(2).getCharPointer().length()<=12&&!val(2).containsOnly(".")&&StringArray::fromTokens(val(2),".","").size()<=2&&StringArray::fromTokens(val(3),".","").size()<=2);
+  }
+  void submit(){
+    update();if(!go.isEnabled()||desk.recording()||desk.job)return;
+    auto dir=File(val(1));
+    if(!dir.isDirectory()){estimate.setText("Choose an existing folder",dontSendNotification);return;}
+    auto&d=desk;d.silenceNow();d.engine.play(false);d.engine.suspend();d.engine.monitor=false;d.closeEditors();
+    d.job=std::make_unique<Export>(d.song,dir.getNonexistentChildFile("KKS Mix",""),stems.getToggleState(),rate.getText().getIntValue(),depth.getText().getIntValue(),tail.getToggleState()?3.:0.);
+    auto& j=*d.job;j.ogg=format.getSelectedId()==2;j.mono=mono.getToggleState();j.normalize=normal.getToggleState();
+    j.filename=val(0).upToLastOccurrenceOf(j.ogg?".ogg":".wav",false,true);
+    if(j.filename.isEmpty()||!val(0).endsWithIgnoreCase(j.ogg?".ogg":".wav"))j.filename=val(0);
+    j.begin=val(2).getDoubleValue();j.finish=endTime();j.quality=quality.getSelectedItemIndex();
+    for(int i=0;i<8;i++)j.tag(i,val(i+4));
+    for(auto*c:d.getChildren())c->setVisible(false);
+    d.cancelJob.setVisible(true);exitDialog();j.startThread();
+  }
+};
+void renderMenu(){
+  if(job||recording()||song.end()<=0){message="Add audio or patterns before export";return;}
+  releaseKeys();
+  DialogWindow::LaunchOptions o;o.dialogTitle="Export Audio";o.dialogBackgroundColour=panel;o.resizable=false;
+  o.content.setOwned(new RenderOptions(*this));o.componentToCentreAround=this;o.launchAsync();
 }
 uint32 autosaved = Time::getMillisecondCounter();
 void poll() {
+  drainHear();publishMatches();
   if (dirty && !recording() && !settings && !engine.playing && !engine.monitor && !job &&
       Time::getMillisecondCounter() - autosaved > 120000) {
     autosaved = Time::getMillisecondCounter();
@@ -645,6 +699,9 @@ void poll() {
   }
   if (scan && !scan->isThreadRunning()) {
     for (auto d : scan->found) {
+      auto &info=prefs09.custom[Preferences09::key(d)];
+      if(std::none_of(catalog.begin(),catalog.end(),[&](auto &old){return Preferences09::key(old)==Preferences09::key(d);}))info.fresh=true;
+      info.date=Time::getCurrentTime().toISO8601(true);
       auto x = d.createXml();
       x->writeTo(sub("Catalog").getChildFile(
           String::toHexString((d.fileOrIdentifier + d.createIdentifierString()).hashCode64()) + ".xml"));
@@ -681,6 +738,8 @@ void poll() {
     message = "Scanning VST3   " + String(scan->current.load()) + " / " + String(scan->total.load());
   if (job && !job->isThreadRunning()) {
     message = job->result;
+    auto dir=job->dir;
+    AlertWindow::showAsync(MessageBoxOptions().withTitle("Export Audio").withMessage(message).withButton("OK").withButton("Open Folder"),[dir](int r){if(r==0&&dir.isDirectory())dir.startAsProcess();});
     job.reset();
     engine.graph.prepare(engine.sr);
     engine.graph.reset = true;
@@ -732,7 +791,30 @@ void listFiles(File f, int depth = 0) {
 File factoryRoot() const {
   return File::getSpecialLocation(File::currentExecutableFile).getSiblingFile("KKS Factory 01");
 }
-void tree() {
+struct Matches {
+  std::atomic<bool> cancelled{false},done{false};
+  std::vector<Entry> files;
+  void collect(File f,String query,int depth){
+    if(depth>8||cancelled)return;
+    for(auto &it:RangedDirectoryIterator(f,false,"*",File::findFilesAndDirectories|File::ignoreHiddenFiles)){
+      if(cancelled||files.size()>=5000)return;
+      auto v=it.getFile();
+      if(v.isSymbolicLink())continue;
+      bool dir=it.isDirectory();
+      if((dir||v.hasFileExtension("wav;aif;aiff;mp3;flac;ogg;kks;mid;midi;fxp;vstpreset"))&&v.getFileName().containsIgnoreCase(query))files.push_back({v,depth});
+      if(dir)collect(v,query,depth+1);
+    }
+  }
+};
+std::shared_ptr<Matches> matches;
+ThreadPool indexing{1};
+void publishMatches(){
+  if(!matches||!matches->done)return;
+  entries.insert(entries.end(),matches->files.begin(),matches->files.end());
+  matches.reset();repaint();
+}
+void tree(bool background=false) {
+  if(matches){matches->cancelled=true;matches.reset();}
   entries.clear();
   scroll = 0;
   for (auto p : stars)
@@ -804,6 +886,13 @@ void tree() {
         entries.push_back({File(catalog[i].fileOrIdentifier), 1, title, i});
   }
   auto factory = factoryRoot();
+  if(background&&queryText.isNotEmpty()){
+    matches=std::make_shared<Matches>();
+    indexing.addJob([p=matches,queryText,factory,packs=packRoot()]{
+      p->collect(factory,queryText,1);p->collect(packs,queryText,0);p->done=true;
+    });
+    repaint();return;
+  }
   if (factory.isDirectory()) {
     auto query = search.getText();
     if (query.isEmpty() || factory.getFileName().containsIgnoreCase(query))
@@ -817,21 +906,66 @@ void tree() {
       entries.push_back({File(p), 0});
   repaint();
 }
+TextButton autoHear{"Auto"}, silence{"Stop"};
+Slider levelHear;
+int requestHear=0;
+File waveFile;
+std::vector<int> wave;
+struct PreviewQueue { std::vector<int> wave; CriticalSection lock; Lane next; int ready=0; };
+std::shared_ptr<PreviewQueue> queueHear=std::make_shared<PreviewQueue>();
+ThreadPool loads{1};
+void drainHear(){
+  const ScopedLock lock(queueHear->lock);
+  if(!queueHear->ready)return;
+  bool current=requestHear==queueHear->ready;
+  queueHear->ready=0;
+  auto sample=std::move(queueHear->next);
+  if(current && !job && !recording()){
+    if(sample.data){waveFile=sample.file;wave=queueHear->wave;engine.hear(sample);}
+    message=sample.data?"Preview   /   "+sample.file.getFileName():"Preview unavailable";
+  }
+}
+void silenceNow(){ ++requestHear; engine.hear(Lane{}); }
 void preview(File f) {
-  if (recording() || job)
-    return;
-  Lane t;
-  t.file = f;
-  if (lib.read(t)) {
-    engine.hear(t);
-    message = "Preview   /   " + f.getFileName();
-  } else
-    message = "Unsupported audio";
+  if (recording() || job) return;
+  silenceNow();
+  auto id=requestHear;
+  loads.removeAllJobs(false,0);
+  loads.addJob([f,id,q=queueHear] {
+    AudioFormatManager fm;
+    fm.registerBasicFormats();
+    std::unique_ptr<AudioFormatReader> r(fm.createReaderFor(f));
+    Lane sample;
+    if(r && r->sampleRate>=8000 && r->sampleRate<=192000 && r->lengthInSamples>0 && r->numChannels>0 && r->numChannels<=16){
+      sample.rate=r->sampleRate;
+      sample.data=std::make_shared<Buffer>(jmin(2,int(r->numChannels)),int(jmin<int64>(r->lengthInSamples,int64(sample.rate*30))));
+      if(!r->read(sample.data.get(),0,sample.data->getNumSamples(),0,true,true))sample.data.reset();
+    }
+    sample.file=f;
+    std::vector<int> peaks;
+    if(sample.data){
+      int n=sample.data->getNumSamples();
+      for(int i=0;i<216;++i){
+        int from=int(int64(i)*n/216),to=int(int64(i+1)*n/216);
+        peaks.push_back(jlimit(0,13,int(13*jmin(1.f,sample.data->getMagnitude(0,from,to-from)))));
+      }
+    }
+    const ScopedLock lock(q->lock);q->wave=std::move(peaks);
+    q->next=std::move(sample);
+    q->ready=id;
+  });
 }
 void dock() {
+  addAndMakeVisible(autoHear);addAndMakeVisible(silence);addAndMakeVisible(levelHear);
+  autoHear.setClickingTogglesState(true);autoHear.setToggleState(true,dontSendNotification);
+  autoHear.onClick=[this]{silenceNow();};
+  silence.onClick=[this]{silenceNow();};
+  levelHear.setRange(0,100,1);levelHear.setValue(35,dontSendNotification);
+  levelHear.setTextBoxStyle(Slider::NoTextBox,false,0,0);
+  levelHear.onValueChange=[this]{engine.auditionGain=float(levelHear.getValue()*.01);};
   addAndMakeVisible(search);
   search.setTextToShowWhenEmpty("Search plugins / packs", dim);
-  search.onTextChange = [this] { tree(); };
+  search.onTextChange = [this] { tree(true); };
   stars = StringArray::fromLines(root().getChildFile("favorites.txt").loadFileAsString());
   recent = StringArray::fromLines(root().getChildFile("recent.txt").loadFileAsString());
   tree();
@@ -971,6 +1105,10 @@ void layout() {
   toggle(nav[0], browser);
   toggle(nav[1], guide);
   toggle(nav[2], page == 3);
+  for(Component* c:std::initializer_list<Component*>{&autoHear,&silence,&levelHear})c->setVisible(browser);
+  int yHear=getHeight()-79;
+  autoHear.setBounds(9,yHear,42,25);silence.setBounds(bw-45,yHear,43,25);
+  levelHear.setBounds(51,yHear,jmax(18,bw-96),25);
   search.setVisible(browser);
   at(search, 13, 157, bw - 24);
   for (Component *c : std::initializer_list<Component *>{&kind, &source, &monitor, &count, &start, &gain,
@@ -998,7 +1136,7 @@ void browserClick(const MouseEvent &e) {
       managePlugins();
     return;
   }
-  if (e.y < 190)
+  if (e.y < 190 || e.y>=getHeight()-79)
     return;
   int i = scroll + (e.y - 190) / 23;
   if (i >= int(entries.size()))
@@ -1083,7 +1221,7 @@ void browserClick(const MouseEvent &e) {
     dragging = false;
     return;
   }
-  if (e.getNumberOfClicks() >= 2)
+  if (autoHear.getToggleState() || e.getNumberOfClicks() >= 2)
     preview(f);
   else
     message = f.getFileName() + "    /    Double-click to preview or drag to Playlist or Beat Rack";

@@ -63,3 +63,9 @@ El software original se distribuye bajo AGPL-3.0-only. El nombre y el logotipo d
 
 ## Playlist v1.0.1
 En Select, pulsa un patrón o clip de audio y después un espacio vacío para colocar otra instancia. Arrastra el clip para moverlo o su borde derecho para ajustar la duración. Usa la rueda para ampliar alrededor del puntero y las barras inferior y derecha para desplazarte.
+
+## v1.0.2 beta — Flujo de trabajo y contenido
+216 muestras originales de KingKStudio bajo AGPL-3.0-only, incluidas 16 nuevas de síntesis propia. Consulte Notices/SampleManifest.json y MDA-LICENSE.txt. Sin voces ni bancos comerciales. Un clic reproduce hasta 30 segundos. Auto, volumen y Stop controlan la escucha. Arrastre al Playlist o Beat Rack. Soltar sobre el nombre de un canal de muestras sustituye su sonido. Escape cancela. Búsqueda en segundo plano hasta 5000 coincidencias en ocho niveles.
+El componente opcional MIT incluye mda JX10 y mda Limiter de Paul Kellett. Omítalo si ya tiene mda. Requiere Visual C++ x64 de Microsoft. Explore KingKStudio Extras en VST3 desde Plugin Manager. NEW identifica novedades. Mark reviewed confirma la revisión. Doble clic para insertar.
+Export Audio admite WAV de 16/24 bits o flotante de 32 bits y OGG Vorbis sin campo de copyright. Sin codificador MP3. Indique inicio y fin en segundos, frecuencia, mono o estéreo, pistas separadas y metadatos. La normalización por archivo usa espacio temporal. El pico se mide antes de codificar. La pantalla de inicio dura un segundo más.
+Pruebas de grabación simuladas. Pendientes ASIO físico y actualización real con administrador. Instalador sin firma. Si Avast CyberCapture interrumpe la instalación, mantenga la protección, espere el análisis, verifique SHA256SUMS.txt y comunique el bloqueo. Haga copias de seguridad antes de actualizar.

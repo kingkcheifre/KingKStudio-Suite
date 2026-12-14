@@ -1,0 +1,1946 @@
+[
+  {
+    "originalFilename": "Drive 808 C1.wav",
+    "path": "808s/Drive 808 C1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "3c42355f25d584d62ab611e88082ddfc2c0bd6673bb7b72e22e1ebcec7d1d773"
+  },
+  {
+    "originalFilename": "Drive 808 Eb1.wav",
+    "path": "808s/Drive 808 Eb1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8ccd872e662641156c0fbba5b14c30b40d4988287dda1e2a16d997964f5fba14"
+  },
+  {
+    "originalFilename": "Drive 808 F1.wav",
+    "path": "808s/Drive 808 F1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "2ad09548dbe4f0a7006f0842f4466df0a459968b987c5bfe4f7b714fbdad9f73"
+  },
+  {
+    "originalFilename": "Drive 808 G1.wav",
+    "path": "808s/Drive 808 G1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "6c41fd54e4ef1c723ed3358808a781f2c7f3a87c049cad4815eb77fa74623100"
+  },
+  {
+    "originalFilename": "Ember Sub A.wav",
+    "path": "808s/Ember Sub A.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "a86f262575686e6174abd13ca47b47a8a4961cb8fef17ff7954612118a550b2a"
+  },
+  {
+    "originalFilename": "Ember Sub C.wav",
+    "path": "808s/Ember Sub C.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "b59cb6b2c8614bc3ccc4fa88d32070fec0321f22eee5fbecaf00d91ec045050c"
+  },
+  {
+    "originalFilename": "Ember Sub D.wav",
+    "path": "808s/Ember Sub D.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "dc8cf1fbf181bad3f17d82da424b2ca9d620c6a1518265736565e1efa621d131"
+  },
+  {
+    "originalFilename": "Ember Sub E.wav",
+    "path": "808s/Ember Sub E.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "1e8c7c3c8a516a7526afc07dc1271c97e90031b58f4281b3838ec5d5a42e64fe"
+  },
+  {
+    "originalFilename": "Glide 808 C1.wav",
+    "path": "808s/Glide 808 C1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "0c7fd7e78b179c1f17b6d34f701c3acc139b30bd9adb1c1c3e4512aeff9eace3"
+  },
+  {
+    "originalFilename": "Glide 808 Eb1.wav",
+    "path": "808s/Glide 808 Eb1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "14b7d8a2a023303b7c7c5db89471898219ad5e6ffebdbecdc6353e8791c942e8"
+  },
+  {
+    "originalFilename": "Glide 808 F1.wav",
+    "path": "808s/Glide 808 F1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "65ac02e35d129b70d02e29a73c39e0574fd48ecd0188a4c7907caa9b5f049e25"
+  },
+  {
+    "originalFilename": "Glide 808 G1.wav",
+    "path": "808s/Glide 808 G1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "ceee3ee9c68cfe0407adeff5083789ddd6b5ada1115ceba649e26951832b3d77"
+  },
+  {
+    "originalFilename": "Pure 808 C1.wav",
+    "path": "808s/Pure 808 C1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "696bb92b87e2a11a863a475ef912261d3a38056cfe4f9d2a5f3768fa5e21ca7a"
+  },
+  {
+    "originalFilename": "Pure 808 Eb1.wav",
+    "path": "808s/Pure 808 Eb1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "66ba3327aa11ee798f81493ad2c420524713ea13eca6ef00afac8f09272c763c"
+  },
+  {
+    "originalFilename": "Pure 808 F1.wav",
+    "path": "808s/Pure 808 F1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "3d725a2ac2d65013ad41a12a4c4b21da798d476188a4b26669e82bebef3bfccc"
+  },
+  {
+    "originalFilename": "Pure 808 G1.wav",
+    "path": "808s/Pure 808 G1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "a8a29acae10b84ee46cdc5e3da41314e64cff8341ed0238cdecd8fb9a4619466"
+  },
+  {
+    "originalFilename": "Short 808 C1.wav",
+    "path": "808s/Short 808 C1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "c3047f1c0d31f03d858d26c344355588f1a603b5648ce94b179feb3ba24d29f5"
+  },
+  {
+    "originalFilename": "Short 808 Eb1.wav",
+    "path": "808s/Short 808 Eb1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "a745ff891108061a498d569b7343563e29691788779af3ec4187dbf3e8612d49"
+  },
+  {
+    "originalFilename": "Short 808 F1.wav",
+    "path": "808s/Short 808 F1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "f82b7fd1f8ec04ab931500721dc29e3ff014025c5a2cf99dc0e78683d55d6d57"
+  },
+  {
+    "originalFilename": "Short 808 G1.wav",
+    "path": "808s/Short 808 G1.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "02219734700889e1b9ab5e85c6d95aedd7c501d41810fabbf68d8e06839be0b6"
+  },
+  {
+    "originalFilename": "Pluck Bass C2.wav",
+    "path": "Bass/Pluck Bass C2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "012c0be36514c9659822c2c6e9bacdf3bb6912f39a399ba56fc87130376b68b2"
+  },
+  {
+    "originalFilename": "Pluck Bass Eb2.wav",
+    "path": "Bass/Pluck Bass Eb2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "40e2ba62a8cdc1e7fcce3287bf893167e1d2eb80e4af4d723ed421afe874e197"
+  },
+  {
+    "originalFilename": "Pluck Bass F2.wav",
+    "path": "Bass/Pluck Bass F2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4adb704ed5e567d6d462489f831abf5d1d46a682a05690076faffb13c68b5586"
+  },
+  {
+    "originalFilename": "Pluck Bass G2.wav",
+    "path": "Bass/Pluck Bass G2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "84ab75ba94023faf89239389e530c989392eaf00ae9018c369973bd8db19a0fc"
+  },
+  {
+    "originalFilename": "Pulse Bass C2.wav",
+    "path": "Bass/Pulse Bass C2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "1692a0c9f72e604204c1c491c7158ec2a319735249ac4c5c70ab9d38474805c0"
+  },
+  {
+    "originalFilename": "Pulse Bass Eb2.wav",
+    "path": "Bass/Pulse Bass Eb2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "5f24818c1007a34fc09357c6d03cab1f4a3066b0e9bf5210a1ec08975e20bb3e"
+  },
+  {
+    "originalFilename": "Pulse Bass F2.wav",
+    "path": "Bass/Pulse Bass F2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "9c4e845c0cde00da2034156c58dba812070984b4ceb1b947b315cb55dc0f7417"
+  },
+  {
+    "originalFilename": "Pulse Bass G2.wav",
+    "path": "Bass/Pulse Bass G2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "aafe332ee2a894966705f4003ee8e7fedff09ba059eb6d9ba4c46f1a56a4db02"
+  },
+  {
+    "originalFilename": "Reese Bass C2.wav",
+    "path": "Bass/Reese Bass C2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "1c937cf6d71f930d8a1f569773d9fb8271ce0e89d007376440b2a1191180d36c"
+  },
+  {
+    "originalFilename": "Reese Bass Eb2.wav",
+    "path": "Bass/Reese Bass Eb2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "c4eed1215c8e18482f8ecd5e029d0fbb2c7002cffc55df8d19b6b369939a0c06"
+  },
+  {
+    "originalFilename": "Reese Bass F2.wav",
+    "path": "Bass/Reese Bass F2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "275ae8c83342136e1a9403875bc2fc62b3b7ab4a811276469243c77225f68d9c"
+  },
+  {
+    "originalFilename": "Reese Bass G2.wav",
+    "path": "Bass/Reese Bass G2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "ba2dc97baf472982876afcbdbd5a039f0a7c7b527f3fea16fdb1306c4343daa2"
+  },
+  {
+    "originalFilename": "Rubber Bass C2.wav",
+    "path": "Bass/Rubber Bass C2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "2f5c2bb70e122ab51f7fa4ac285e9067278b660a06ba3aed705c57867fb524d2"
+  },
+  {
+    "originalFilename": "Rubber Bass Eb2.wav",
+    "path": "Bass/Rubber Bass Eb2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "bc5ac109b117b05026e2fe28610b62554aeb4146347a0758fad0827c6aa43920"
+  },
+  {
+    "originalFilename": "Rubber Bass F2.wav",
+    "path": "Bass/Rubber Bass F2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "decc3d8ee374fa62f388fae10fd0b06bb46f19b3cac0a0977bde22bfa78c678e"
+  },
+  {
+    "originalFilename": "Rubber Bass G2.wav",
+    "path": "Bass/Rubber Bass G2.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "94756de24e6d7039acde8af1b532fe6f8f03a7a482e755d408edf087a01dca86"
+  },
+  {
+    "originalFilename": "Cluster Clap 01.wav",
+    "path": "Claps/Cluster Clap 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "b94cb56edff3764916a8860a3940d839d90dd59eca8f897abc2afbf212fbc966"
+  },
+  {
+    "originalFilename": "Cluster Clap 02.wav",
+    "path": "Claps/Cluster Clap 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "818ef40f34b163cc40678d0ff2d74b91f64024abbebf878dbe1f4616d336e7dc"
+  },
+  {
+    "originalFilename": "Cluster Clap 03.wav",
+    "path": "Claps/Cluster Clap 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "e015c452a0028bd7d8a1908edc2f35eb1dcc2fc3edb8ad6181f34d0546bf9d99"
+  },
+  {
+    "originalFilename": "Cluster Clap 04.wav",
+    "path": "Claps/Cluster Clap 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "b6b3cf035b5baf8670e9475a6e21a00719f60374e636889f0ffdb5e28a51f7e8"
+  },
+  {
+    "originalFilename": "Palm Clap 01.wav",
+    "path": "Claps/Palm Clap 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "0d5c026170a3251d0e69ef5498af1d0e3d21e4c9a17b1cf1c324db35546f84e1"
+  },
+  {
+    "originalFilename": "Palm Clap 02.wav",
+    "path": "Claps/Palm Clap 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "a65e019903bccb9d184f29ed5a235b446e0ce6a85f0243f01fd1726a27f4772a"
+  },
+  {
+    "originalFilename": "Palm Clap 03.wav",
+    "path": "Claps/Palm Clap 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4f8ac4df69d5f1c9e1e6466f62f3f3f9ab3130869df1122952a1a3b88645ce80"
+  },
+  {
+    "originalFilename": "Palm Clap 04.wav",
+    "path": "Claps/Palm Clap 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "005b11db2651d89c43ddec3d5508f11bfcc1b06844bd93e46ec749974799cb1d"
+  },
+  {
+    "originalFilename": "Room Clap 01.wav",
+    "path": "Claps/Room Clap 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "7042b81cc441f1d3fbff021c1ab71975f394d2a34b5e7e41d05e2751e858e828"
+  },
+  {
+    "originalFilename": "Room Clap 02.wav",
+    "path": "Claps/Room Clap 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8b98aba9304b948d726401014e1bd0719f77f6c22c2f491f7d80fc6939171e74"
+  },
+  {
+    "originalFilename": "Room Clap 03.wav",
+    "path": "Claps/Room Clap 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "11df8ca0ec03b85789bca2ba8af93e8eb128df36d08ac9c285eaaa0cd18846c4"
+  },
+  {
+    "originalFilename": "Room Clap 04.wav",
+    "path": "Claps/Room Clap 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "32072c8f97a72dbb509c4fd1134a5bced735124780c2901c489f13ed90352676"
+  },
+  {
+    "originalFilename": "Stack Clap 01.wav",
+    "path": "Claps/Stack Clap 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "6b4ac3d81c24f6f4e38f2899f43774c33b0e9cc969eeced9f68fd6d7fddc7575"
+  },
+  {
+    "originalFilename": "Stack Clap 02.wav",
+    "path": "Claps/Stack Clap 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "c26cff2524bddadb747dcf66a5bb06b89f3f3765f0087a035ac147f238971e83"
+  },
+  {
+    "originalFilename": "Stack Clap 03.wav",
+    "path": "Claps/Stack Clap 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "c34636736df5263bceecec0955b9c021fd694759d4b2ffecfa95db52cd065cec"
+  },
+  {
+    "originalFilename": "Stack Clap 04.wav",
+    "path": "Claps/Stack Clap 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "30011113433dc6a0bf73a18d6ef781e22b1cb7f58f4495a499545c3a1808e0f0"
+  },
+  {
+    "originalFilename": "Bell Cymbal 01.wav",
+    "path": "Cymbals/Bell Cymbal 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "17220a1ddad6cc74932b1b7421ad2cfb62c8667610a24ed12e532925458a53f5"
+  },
+  {
+    "originalFilename": "Bell Cymbal 02.wav",
+    "path": "Cymbals/Bell Cymbal 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "d85a0755f2ce7bebb688e4035bdb4fe0eef28808d1da5a544b767ab7ebe80104"
+  },
+  {
+    "originalFilename": "Bell Cymbal 03.wav",
+    "path": "Cymbals/Bell Cymbal 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "c66bef96f43d165de9d81c627be4cd9f840906b3b144ab460baab593c56844a5"
+  },
+  {
+    "originalFilename": "Bell Cymbal 04.wav",
+    "path": "Cymbals/Bell Cymbal 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "31a6c1bd852ece2d6caed521a57000bc14f96dd47591e309a38999a691b950e7"
+  },
+  {
+    "originalFilename": "Crash Cymbal 01.wav",
+    "path": "Cymbals/Crash Cymbal 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "d301e425671ae0ca485b85c4ef2c8de79a549c3b5f0d8e14033de62ca18579ee"
+  },
+  {
+    "originalFilename": "Crash Cymbal 02.wav",
+    "path": "Cymbals/Crash Cymbal 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "68e4317a2220522ecb69da31895e069fd55bdf16edc2dcd318466af8690670e1"
+  },
+  {
+    "originalFilename": "Crash Cymbal 03.wav",
+    "path": "Cymbals/Crash Cymbal 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "eebc85e4337c763cbea9a395cc9a3a6c7c361d1ac342605cd8b1e7628c0a3c66"
+  },
+  {
+    "originalFilename": "Crash Cymbal 04.wav",
+    "path": "Cymbals/Crash Cymbal 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "ae24e5284cdd163e936f2f6bdaccd964455af511432ca31acc817a73ff939cc3"
+  },
+  {
+    "originalFilename": "Ride Cymbal 01.wav",
+    "path": "Cymbals/Ride Cymbal 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "1e8aa8bc163a096e8b2d56b8138aa6ca8f279cf2c93caedc226db65b5417b08c"
+  },
+  {
+    "originalFilename": "Ride Cymbal 02.wav",
+    "path": "Cymbals/Ride Cymbal 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "92e6a6a183237465d5e75b6051bed690e841634770b13b67c3f504588d5e5368"
+  },
+  {
+    "originalFilename": "Ride Cymbal 03.wav",
+    "path": "Cymbals/Ride Cymbal 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "51d2110612f275bcca1f87e78370df35b422c467788f1dcb6e05a5cd3c06fc0d"
+  },
+  {
+    "originalFilename": "Ride Cymbal 04.wav",
+    "path": "Cymbals/Ride Cymbal 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "b255da091876297953ea0873d55f8244c2d541806635231b92779dff18da2a0c"
+  },
+  {
+    "originalFilename": "Splash Cymbal 01.wav",
+    "path": "Cymbals/Splash Cymbal 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "623c1801511482aa69061397b67396ad1a594e4842c846656da3be6e450a596e"
+  },
+  {
+    "originalFilename": "Splash Cymbal 02.wav",
+    "path": "Cymbals/Splash Cymbal 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "9c5514d59516fd5994043095fc3e3dc9d71fcbe6ee51a65c140ea6eaba1a5298"
+  },
+  {
+    "originalFilename": "Splash Cymbal 03.wav",
+    "path": "Cymbals/Splash Cymbal 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "5f8596703d284f64d285a634260a52379c8c04168b0e9762f1156a965bdc5fc5"
+  },
+  {
+    "originalFilename": "Splash Cymbal 04.wav",
+    "path": "Cymbals/Splash Cymbal 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "5503c3b23620932ad1fa02e162c6bb67e86769cf36023b7febeccf352e7926a0"
+  },
+  {
+    "originalFilename": "Closed Hat 01.wav",
+    "path": "Hi-hats/Closed Hat 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "f3023484dec885390c901d7126efead94cabf67ed9be927aacddc2ae885ead43"
+  },
+  {
+    "originalFilename": "Closed Hat 02.wav",
+    "path": "Hi-hats/Closed Hat 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8543afce7e362743caedb5f27684cd5f19e0d454ab8cd363b0b3b8ab49422df9"
+  },
+  {
+    "originalFilename": "Closed Hat 03.wav",
+    "path": "Hi-hats/Closed Hat 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "521c1b5cf27d56260aabd752a84c3f90926e3623a3b0c1b72a87d996d6718593"
+  },
+  {
+    "originalFilename": "Closed Hat 04.wav",
+    "path": "Hi-hats/Closed Hat 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "cdc78393df6561413d428afe4371039771ca53d8df626f0fc682a9cfec77645a"
+  },
+  {
+    "originalFilename": "Loose Hat 01.wav",
+    "path": "Hi-hats/Loose Hat 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "9d51f035140c7403643e3c114c49f39aef660820bd757a9c600f56d1b6a7b8c8"
+  },
+  {
+    "originalFilename": "Loose Hat 02.wav",
+    "path": "Hi-hats/Loose Hat 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "6a846529f3af51cf04a8186767bf66688111b12bf5bfc2d9c481fa4a5d20f415"
+  },
+  {
+    "originalFilename": "Loose Hat 03.wav",
+    "path": "Hi-hats/Loose Hat 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "95249f4265b44c19e6c43350613f4b6defa6158d35d0c92ef359a854dedc2db5"
+  },
+  {
+    "originalFilename": "Loose Hat 04.wav",
+    "path": "Hi-hats/Loose Hat 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "aa594b12f1e53106b24384785e4301665ae95d23259e0cf9b81a9ec6628171bd"
+  },
+  {
+    "originalFilename": "Open Hat 01.wav",
+    "path": "Hi-hats/Open Hat 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4d0709582a1bde0503635f377ec42d654f0e0e3e947e5428428816c0973c1bb3"
+  },
+  {
+    "originalFilename": "Open Hat 02.wav",
+    "path": "Hi-hats/Open Hat 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "b4cd0164ab3a5f4ec1d7fc90aba6b0070a51a85688e46f9f71a8435da57fe4ff"
+  },
+  {
+    "originalFilename": "Open Hat 03.wav",
+    "path": "Hi-hats/Open Hat 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "bcda81f0dd6385f7befb3758813d93514c004f471ab0d0ea3f2080e87983ff80"
+  },
+  {
+    "originalFilename": "Open Hat 04.wav",
+    "path": "Hi-hats/Open Hat 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4fc0498ce100f7e5f75b6b203238cf4f781d90276a22955f2ad968c1ac6eef8f"
+  },
+  {
+    "originalFilename": "Pedal Hat 01.wav",
+    "path": "Hi-hats/Pedal Hat 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "29d09b7e80b92992fc384da985c90365db127e03fec9bc4f6c67b4b8c2319d2a"
+  },
+  {
+    "originalFilename": "Pedal Hat 02.wav",
+    "path": "Hi-hats/Pedal Hat 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8055297103d4a5b31c67deb431ae37d937220995bdf3f25388d698ab65466ad5"
+  },
+  {
+    "originalFilename": "Pedal Hat 03.wav",
+    "path": "Hi-hats/Pedal Hat 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "02b8cf4a069ec9bac361cd15bfba7e8aa18f2bbb5ea6620c4049a5bbaa1b7bed"
+  },
+  {
+    "originalFilename": "Pedal Hat 04.wav",
+    "path": "Hi-hats/Pedal Hat 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "87c090c8a3bd8ae2d1d45a384edb07b8a2573eaf469822b9bd7cea6ba298eb48"
+  },
+  {
+    "originalFilename": "Chime Tone C4.wav",
+    "path": "Instrument One-shots/Chime Tone C4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "397120b4f5f3a0024496e28e23a075ef93758223556a57b37764608c8167332c"
+  },
+  {
+    "originalFilename": "Chime Tone Eb4.wav",
+    "path": "Instrument One-shots/Chime Tone Eb4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4779b10dad728cc4a0acf9e308e8762e0c50d8c790b284dc261c61cfb0a72f38"
+  },
+  {
+    "originalFilename": "Chime Tone F4.wav",
+    "path": "Instrument One-shots/Chime Tone F4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "be493bd9e6eb11e2f8faf0b91021cbad363ff60f0f94c6d13e88189159458181"
+  },
+  {
+    "originalFilename": "Chime Tone G4.wav",
+    "path": "Instrument One-shots/Chime Tone G4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "b198ad8aa7661d7249761a4d98476aa27b6c4bd22ea275f18b96d5b35ec74958"
+  },
+  {
+    "originalFilename": "Halo Bell A.wav",
+    "path": "Instrument One-shots/Halo Bell A.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "b78a04d54eba0ae02ed99b5cbce459ccc89167ef7b743598687ec25142aacab4"
+  },
+  {
+    "originalFilename": "Halo Bell C.wav",
+    "path": "Instrument One-shots/Halo Bell C.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "9ed97d38ed33a39748e4a0e3ecac61c8d94ac5e00f81efc6ea2dcf57984f1dc0"
+  },
+  {
+    "originalFilename": "Halo Bell D.wav",
+    "path": "Instrument One-shots/Halo Bell D.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "d6c9851cd7a7243ae386e43d22d1a63694be8de4bdc4b454e0fac0d7987fc2f2"
+  },
+  {
+    "originalFilename": "Halo Bell E.wav",
+    "path": "Instrument One-shots/Halo Bell E.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "022fe971c14b904bcd0697e9519171ee032177db9ef9e3d0943c122b9631dcfe"
+  },
+  {
+    "originalFilename": "Keys Tone C4.wav",
+    "path": "Instrument One-shots/Keys Tone C4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "def1212fb2e9095bd20e1075761a2172677e0421a12c39d09201f4ca25d75f86"
+  },
+  {
+    "originalFilename": "Keys Tone Eb4.wav",
+    "path": "Instrument One-shots/Keys Tone Eb4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "a39c5eb58344e3ca78745f34e2010ec8fb4570b67eacfcba8ef018b3490882be"
+  },
+  {
+    "originalFilename": "Keys Tone F4.wav",
+    "path": "Instrument One-shots/Keys Tone F4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "66abace1ff7dc4a986a4f7ebbe9e06d8d969241d55be73735bfa927db7eb5687"
+  },
+  {
+    "originalFilename": "Keys Tone G4.wav",
+    "path": "Instrument One-shots/Keys Tone G4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "58363169ac185016f94dc985a949f12f7dfbe5ef9340c8de12aece944f1292e6"
+  },
+  {
+    "originalFilename": "Mallet Tone C4.wav",
+    "path": "Instrument One-shots/Mallet Tone C4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "2da9395b2e9c012e7a4d9f2b78a779fc09ccd5fa5449d830998641d54d141fd5"
+  },
+  {
+    "originalFilename": "Mallet Tone Eb4.wav",
+    "path": "Instrument One-shots/Mallet Tone Eb4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "3dd66cefe2239f7b44cb0a3af3f92f8144fcd7f911045855782b3c797808f69a"
+  },
+  {
+    "originalFilename": "Mallet Tone F4.wav",
+    "path": "Instrument One-shots/Mallet Tone F4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "2592cadab357b782bae25703c9ac714657eaee50b12d1901a35cd56af99ff20b"
+  },
+  {
+    "originalFilename": "Mallet Tone G4.wav",
+    "path": "Instrument One-shots/Mallet Tone G4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "222949029792a4db64544b86926da97f0ce6688bf00621165b9579587b0c7f7e"
+  },
+  {
+    "originalFilename": "String Tone C4.wav",
+    "path": "Instrument One-shots/String Tone C4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "1a67fb388d6eb4295f44d54075f1d04891fcf50e0f9efc00b2b8b44b2e28ceb5"
+  },
+  {
+    "originalFilename": "String Tone Eb4.wav",
+    "path": "Instrument One-shots/String Tone Eb4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "50697249261a8e16d7254314ad73eed784bacf16aa175c7951556fdb31daa15a"
+  },
+  {
+    "originalFilename": "String Tone F4.wav",
+    "path": "Instrument One-shots/String Tone F4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "e94b5985fa983be02165a33705acfa9a621e1d1b760ac56e5597672d97401cee"
+  },
+  {
+    "originalFilename": "String Tone G4.wav",
+    "path": "Instrument One-shots/String Tone G4.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "b5d9a08c890741aef78c2e747c98a262dab590efc5ce393a55c38fba3141c168"
+  },
+  {
+    "originalFilename": "Knock Kick 01.wav",
+    "path": "Kicks/Knock Kick 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8018c4f7be8ee75b1647765a0192464c57306d7f57a20bbebd28105adb4e67c9"
+  },
+  {
+    "originalFilename": "Knock Kick 02.wav",
+    "path": "Kicks/Knock Kick 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "332c6f06955f1c5b33e6abf2c33e32d1449508d717b9ac153d09a8071c3234d7"
+  },
+  {
+    "originalFilename": "Knock Kick 03.wav",
+    "path": "Kicks/Knock Kick 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8d78971ac5586bcfa07e48066a20865c80e92a1211bb9867de2a2c2b30613cfb"
+  },
+  {
+    "originalFilename": "Knock Kick 04.wav",
+    "path": "Kicks/Knock Kick 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "95b93f1e49d13c221268d46e6cb170f4766f442f5f6c3e5b89e5c8095a94ef0a"
+  },
+  {
+    "originalFilename": "Punch Kick 01.wav",
+    "path": "Kicks/Punch Kick 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "7c644152d2e8b1a17383b07a82cd6a53aad500ef194fecb69b0ce6dfe3305959"
+  },
+  {
+    "originalFilename": "Punch Kick 02.wav",
+    "path": "Kicks/Punch Kick 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "7ce40805cbbda195b03a0ced06b8773af8738514910a50a62072b868c3297a04"
+  },
+  {
+    "originalFilename": "Punch Kick 03.wav",
+    "path": "Kicks/Punch Kick 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "50a28e9edf29a7c68010d059054d9f6ab1649c2c0c04d3047afe681623dbb14b"
+  },
+  {
+    "originalFilename": "Punch Kick 04.wav",
+    "path": "Kicks/Punch Kick 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "a1580fc4451f0df04f73ac42c2381bfa32c0c86ac95e4fffc90a2390a3bb36f0"
+  },
+  {
+    "originalFilename": "Sub Kick 01.wav",
+    "path": "Kicks/Sub Kick 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "3b0deae4640f5a949b2a2f2e315c407d21d52ae83b61214f3a0ba2e322c50691"
+  },
+  {
+    "originalFilename": "Sub Kick 02.wav",
+    "path": "Kicks/Sub Kick 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "81acce4c722ed4a16fd9a5c1addda5d2109e524e71701fb516fb3f0962d516fd"
+  },
+  {
+    "originalFilename": "Sub Kick 03.wav",
+    "path": "Kicks/Sub Kick 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "57dcbf008e2108673702fae44226d47d881caea113c9cf75b27999d78d928e46"
+  },
+  {
+    "originalFilename": "Sub Kick 04.wav",
+    "path": "Kicks/Sub Kick 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "aed422ae7c78df6dbf675436f6a0cb9bc0de4a3988afbf6294b2764a2cad98da"
+  },
+  {
+    "originalFilename": "Velvet Kick 01.wav",
+    "path": "Kicks/Velvet Kick 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4c6a53cc13ddfce3723607f9971f589b8a5cd045b2aa783ba8da6aaf60954e36"
+  },
+  {
+    "originalFilename": "Velvet Kick 02.wav",
+    "path": "Kicks/Velvet Kick 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "b0f401570652c623a7deef89b95a547cfb8b799579f184cac10c10dd80e4013e"
+  },
+  {
+    "originalFilename": "Velvet Kick 03.wav",
+    "path": "Kicks/Velvet Kick 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "f7670128e322cc26e4bf9ce0904daf52d43ab2a4aa753a3ccdc63444f07363b0"
+  },
+  {
+    "originalFilename": "Velvet Kick 04.wav",
+    "path": "Kicks/Velvet Kick 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "c23aff71be37414d629a1b56de36b48d2230c6d1ca75b6c950a940ede93ef26d"
+  },
+  {
+    "originalFilename": "Break Beat 100 BPM.wav",
+    "path": "Loops/Break Beat 100 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "6f1d8378b9cb31c9f50b5fe9f1982a79e4d40d380cda10fb91cf4508273e360f"
+  },
+  {
+    "originalFilename": "Break Beat 120 BPM.wav",
+    "path": "Loops/Break Beat 120 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "0b29754713a34f354ae194ef97f396949c8935a7b11195c007ab43124e1a756b"
+  },
+  {
+    "originalFilename": "Break Beat 150 BPM.wav",
+    "path": "Loops/Break Beat 150 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "79bb31d853435ff397162c210f7d13f3395a020e85143165efac19dfc7316fc9"
+  },
+  {
+    "originalFilename": "Break Beat 80 BPM.wav",
+    "path": "Loops/Break Beat 80 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "f66cb923d4f0c3a3d8932907fbc6876231b5ce387dbb301afff755322db0307f"
+  },
+  {
+    "originalFilename": "HalfTime Beat 100 BPM.wav",
+    "path": "Loops/HalfTime Beat 100 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "051afb7112491beac0c5fdb212f02db650659765de29eecd0cecd34a7cfea86d"
+  },
+  {
+    "originalFilename": "HalfTime Beat 120 BPM.wav",
+    "path": "Loops/HalfTime Beat 120 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "78ec9ffa1ab0ea8830fddd38ce1a5f49fa8b87d53de2f29b1717fdd3158fa516"
+  },
+  {
+    "originalFilename": "HalfTime Beat 150 BPM.wav",
+    "path": "Loops/HalfTime Beat 150 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4189f01225f46eda711436ade440a72ae2d515147b9a08b7d1ceac2161d00571"
+  },
+  {
+    "originalFilename": "HalfTime Beat 80 BPM.wav",
+    "path": "Loops/HalfTime Beat 80 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "a5a8757ee9620053a029d981033f956b4ac2a09566f2621436acf61d91aa89b8"
+  },
+  {
+    "originalFilename": "Pocket Beat 100 BPM.wav",
+    "path": "Loops/Pocket Beat 100 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "dc879cb3744ba6bbe5a60cdfcd7fc452ab8eff703767d26212735bda85b68f7a"
+  },
+  {
+    "originalFilename": "Pocket Beat 120 BPM.wav",
+    "path": "Loops/Pocket Beat 120 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "5c42a7faf129fc1c0f8952e99ca7b3d0c4b80cfbdedd925bba69e6234bd4d997"
+  },
+  {
+    "originalFilename": "Pocket Beat 150 BPM.wav",
+    "path": "Loops/Pocket Beat 150 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "37a3451d49bc0b1591ef58daa375c25aa30bb4bda941624067f11c0d26338d3e"
+  },
+  {
+    "originalFilename": "Pocket Beat 80 BPM.wav",
+    "path": "Loops/Pocket Beat 80 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "157404e885e4e1be30a359f22e0bcb005b9831b0e7e4556ce8feafb12277fc3a"
+  },
+  {
+    "originalFilename": "Shuffle Beat 100 BPM.wav",
+    "path": "Loops/Shuffle Beat 100 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "bb466e6cf57ae4bb0d0e57dbe8510a5465be8193220ae1a0e5e4dd3b88e3c9e8"
+  },
+  {
+    "originalFilename": "Shuffle Beat 120 BPM.wav",
+    "path": "Loops/Shuffle Beat 120 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "9f8446f887ece602e9a7bb0b49d4a3dd61fbb7f7a333541524239eb1e9fff18e"
+  },
+  {
+    "originalFilename": "Shuffle Beat 150 BPM.wav",
+    "path": "Loops/Shuffle Beat 150 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "d15f7a0cc7021c5629f2d6644bc04905c762370ada427563382da991bf9670af"
+  },
+  {
+    "originalFilename": "Shuffle Beat 80 BPM.wav",
+    "path": "Loops/Shuffle Beat 80 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "67df4386f2388bdfb5a6e7debf2e7b39b3513cc38d22819b5a0f06f708a063ca"
+  },
+  {
+    "originalFilename": "Twilight Arp C minor 120 BPM.wav",
+    "path": "Loops/Twilight Arp C minor 120 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "595c76af6449952274c79231e717f2ed3ef28376fb35a7f1881f311c697ca53b"
+  },
+  {
+    "originalFilename": "Twilight Arp C minor 90 BPM.wav",
+    "path": "Loops/Twilight Arp C minor 90 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "f05fb0e743b4ccaea4289c7bf642823e37d9ad5655a35be0e4d4f3b04efbc202"
+  },
+  {
+    "originalFilename": "Twilight Arp Eb minor 120 BPM.wav",
+    "path": "Loops/Twilight Arp Eb minor 120 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "fdef4fe26f5e11dad02352e8e4946539fe13887be834923f8e1e4a40149bbb78"
+  },
+  {
+    "originalFilename": "Twilight Arp Eb minor 90 BPM.wav",
+    "path": "Loops/Twilight Arp Eb minor 90 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "f1054de8a5e7854b2b05672ce553aa5851f7ec640483dfc59bc768643bed8787"
+  },
+  {
+    "originalFilename": "Twilight Arp F minor 120 BPM.wav",
+    "path": "Loops/Twilight Arp F minor 120 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "24f1ac845cb59676fa6f31ed6b99e566cebb53c96dfb502128acac842167ca20"
+  },
+  {
+    "originalFilename": "Twilight Arp F minor 90 BPM.wav",
+    "path": "Loops/Twilight Arp F minor 90 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "2437e6b8a818eadade424028eef1fff238a172efb7befa62d686bc3551e97bf1"
+  },
+  {
+    "originalFilename": "Twilight Arp G minor 120 BPM.wav",
+    "path": "Loops/Twilight Arp G minor 120 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "9ddf602b5b7fa2e0a971840afa9ffd09e243f4135b74a5cec12e669ea6318887"
+  },
+  {
+    "originalFilename": "Twilight Arp G minor 90 BPM.wav",
+    "path": "Loops/Twilight Arp G minor 90 BPM.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4d49bde9a8d7dce1668c1b1f72331bcd4845005ac657115a16a13657577741e3"
+  },
+  {
+    "originalFilename": "Rim Perc 01.wav",
+    "path": "Percussion/Rim Perc 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "7ef5be859626ca0f3caa012fea736571f450ff10d083439eb263dedf62b6ad30"
+  },
+  {
+    "originalFilename": "Rim Perc 02.wav",
+    "path": "Percussion/Rim Perc 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "66be787956f4fa5376b4b728dce1a351d40b4945e03f44678f68b8d01933a2d0"
+  },
+  {
+    "originalFilename": "Rim Perc 03.wav",
+    "path": "Percussion/Rim Perc 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "3f57e18a62007d74f9c308a1edfcc4293d913dd3b79322f30e9d88634570f6f7"
+  },
+  {
+    "originalFilename": "Rim Perc 04.wav",
+    "path": "Percussion/Rim Perc 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "374be4e1990c39d96be0a4306cb169eacc859fac8512a354da8c9550cefed376"
+  },
+  {
+    "originalFilename": "Shaker Perc 01.wav",
+    "path": "Percussion/Shaker Perc 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "0faf562804d73c8f1850a5f6061d25ee889c29e99818968cb1e74b50fc814c60"
+  },
+  {
+    "originalFilename": "Shaker Perc 02.wav",
+    "path": "Percussion/Shaker Perc 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "dd1f063d0efef1b1faf64d94a62322f8e41008f4f471e5dce665162627103514"
+  },
+  {
+    "originalFilename": "Shaker Perc 03.wav",
+    "path": "Percussion/Shaker Perc 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "70ffb29450ab06fc06e6235ed8b4cc0eb2ea33f5007052c4dbe4ccfee1245502"
+  },
+  {
+    "originalFilename": "Shaker Perc 04.wav",
+    "path": "Percussion/Shaker Perc 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "975b955e51b195a70c28677029a828ffd1701f0b13143641740693dc0e840604"
+  },
+  {
+    "originalFilename": "Tom Perc 01.wav",
+    "path": "Percussion/Tom Perc 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4b8ad6232eeb5aa69e270d49ce2737b512ba9f0391d0dcd756c91285d089ffe5"
+  },
+  {
+    "originalFilename": "Tom Perc 02.wav",
+    "path": "Percussion/Tom Perc 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "a45acaa5bbb3d9d2ea9f48b0f7785eaaa8269f797588d6eeebf55c8ca446a984"
+  },
+  {
+    "originalFilename": "Tom Perc 03.wav",
+    "path": "Percussion/Tom Perc 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4617d65e25a21b4fe9f5027c38b6f7542ef45af8894be6e1046cd70aa922223e"
+  },
+  {
+    "originalFilename": "Tom Perc 04.wav",
+    "path": "Percussion/Tom Perc 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "606fa7b21bd64677932e9c5ac5b24f2f667099562d5057c99782349fdc236f59"
+  },
+  {
+    "originalFilename": "Wood Perc 01.wav",
+    "path": "Percussion/Wood Perc 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "921aef9e025797c39405027232521d4f4224468e77cf86acd3e74a3b20ba2def"
+  },
+  {
+    "originalFilename": "Wood Perc 02.wav",
+    "path": "Percussion/Wood Perc 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "a21ff0851cd49f7f6b3360621f7677edb02dfb7175d397747d090822b0f306e5"
+  },
+  {
+    "originalFilename": "Wood Perc 03.wav",
+    "path": "Percussion/Wood Perc 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "57257246f364f351650d36135108924d7be2d4580d1d00bcd81e29b17b7c3362"
+  },
+  {
+    "originalFilename": "Wood Perc 04.wav",
+    "path": "Percussion/Wood Perc 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "1c4f2706a33a3c155d85f72ea5444e71646c3b4acb6512ff9579eb151be61d1c"
+  },
+  {
+    "originalFilename": "Aurora Lift A.wav",
+    "path": "Risers/Aurora Lift A.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8db59fb18c28dd294ddc09d0b7767c9ab4cac6a85c163d55c7580e67f4ca60a2"
+  },
+  {
+    "originalFilename": "Aurora Lift C.wav",
+    "path": "Risers/Aurora Lift C.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "09e0fd3efb506f31108a2475dea766cf88c724908f1b0d722e201662332530eb"
+  },
+  {
+    "originalFilename": "Aurora Lift D.wav",
+    "path": "Risers/Aurora Lift D.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "db3f16164f5792750eb476ae028468f5b238c8506b0133dbdaf2dc49cb7dfb9f"
+  },
+  {
+    "originalFilename": "Aurora Lift E.wav",
+    "path": "Risers/Aurora Lift E.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "9b52585c919d04372bc7a6f705202651577c92f06f4adc56b54a58b35bfef1ce"
+  },
+  {
+    "originalFilename": "Arena Snare 01.wav",
+    "path": "Snares/Arena Snare 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "c5e02bfff4f1c0c802632b3cb766abbac634c4f83021c5be5f4fe684899c5823"
+  },
+  {
+    "originalFilename": "Arena Snare 02.wav",
+    "path": "Snares/Arena Snare 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8b4ec4f2526720cd82e32a92395c5f199d99228fcedd371cc18ba38e1a79ea37"
+  },
+  {
+    "originalFilename": "Arena Snare 03.wav",
+    "path": "Snares/Arena Snare 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "05163bbd95ec6f50bdca7549dd860c06658ac5f123ca855abfcbd5a9c2103f35"
+  },
+  {
+    "originalFilename": "Arena Snare 04.wav",
+    "path": "Snares/Arena Snare 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "3b4667d8d44d57f3d0151a896128a5361be36b942a25f19a95a52c51dc12c0c1"
+  },
+  {
+    "originalFilename": "Maple Snare 01.wav",
+    "path": "Snares/Maple Snare 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "0580b61212f87a321b3f0b6294240c365e8da7b27bbd8d0aa32b8ebdde4dcf28"
+  },
+  {
+    "originalFilename": "Maple Snare 02.wav",
+    "path": "Snares/Maple Snare 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "5a62fb2abef42e64c24f05d7100cfce3a6c1a6ea42848d913d935423eca0762f"
+  },
+  {
+    "originalFilename": "Maple Snare 03.wav",
+    "path": "Snares/Maple Snare 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "56a4d0a1f965c0ae29c256c1a72e2382f98b8e00e1144a3f4302c2e80b9f140a"
+  },
+  {
+    "originalFilename": "Maple Snare 04.wav",
+    "path": "Snares/Maple Snare 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "671e3ed4be8af170a41c6d8d0ce1c354cfa362e42b2f3996c6c2401dedc02394"
+  },
+  {
+    "originalFilename": "Snap Snare 01.wav",
+    "path": "Snares/Snap Snare 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "df954b3aba1c1ee10a2a9345820826cf7f26f032871e7b2e1b2372afa2fc92a6"
+  },
+  {
+    "originalFilename": "Snap Snare 02.wav",
+    "path": "Snares/Snap Snare 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "47bf611c6b1d273fe24ac1ce16d588de16741dfac230db733b49bd85803de28e"
+  },
+  {
+    "originalFilename": "Snap Snare 03.wav",
+    "path": "Snares/Snap Snare 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "4c3764fc7a80bc5b79a07a9cc795f753fd19313ebe868756d7a8da8237456db7"
+  },
+  {
+    "originalFilename": "Snap Snare 04.wav",
+    "path": "Snares/Snap Snare 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "d23035bad59f69bdfd9e58bc5ec388c8d2ab75471f7b8aa72ab14e76b59be3e2"
+  },
+  {
+    "originalFilename": "Wire Snare 01.wav",
+    "path": "Snares/Wire Snare 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "c848dc72ff36c2c22abaca464bf2b49b6165ebb050b07ac825db66c6fd348f3a"
+  },
+  {
+    "originalFilename": "Wire Snare 02.wav",
+    "path": "Snares/Wire Snare 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "1c1b7a0d8ffabd0b804d7017f0b05076c86230e895b5123eb2ca477321883516"
+  },
+  {
+    "originalFilename": "Wire Snare 03.wav",
+    "path": "Snares/Wire Snare 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "629b21aa2f609517a87839768cf7e6f9d2ce13e155d308c43071720fb95a7701"
+  },
+  {
+    "originalFilename": "Wire Snare 04.wav",
+    "path": "Snares/Wire Snare 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "1bdba11459790fafffe7754e15bc8d262d0924824772a195cbadc94d1ffd6ac9"
+  },
+  {
+    "originalFilename": "Dive FX 01.wav",
+    "path": "Sound FX/Dive FX 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8065ee5d3bc817c22cb1c45a3f369e46928f169b5975a02dc8082dc4e1bca86e"
+  },
+  {
+    "originalFilename": "Dive FX 02.wav",
+    "path": "Sound FX/Dive FX 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "eb553cc83678a399f796a1e1cba29a7934f3cdcba2d706fa70eacb691d3f9ae6"
+  },
+  {
+    "originalFilename": "Dive FX 03.wav",
+    "path": "Sound FX/Dive FX 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "695192ecd585dfefe0f7ea87b893920911a788a12a133dc06f95051f9c85718a"
+  },
+  {
+    "originalFilename": "Dive FX 04.wav",
+    "path": "Sound FX/Dive FX 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "de6c29ae6e614681a185e87ab96c58ac8091eea90e1e40db6ad7a33d39f3e9ef"
+  },
+  {
+    "originalFilename": "Laser FX 01.wav",
+    "path": "Sound FX/Laser FX 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "30ef1e09d5b2f57f440b06b1514f5e687fffff923e881de56525e75cb9aacb59"
+  },
+  {
+    "originalFilename": "Laser FX 02.wav",
+    "path": "Sound FX/Laser FX 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "2108e7af1d712de8986cbc39b61d5b2c811358aec433a36de57d528be625fb55"
+  },
+  {
+    "originalFilename": "Laser FX 03.wav",
+    "path": "Sound FX/Laser FX 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "27d03d176ecba22f97484b9de4647e62a6efdd0b3d9687b045d246ad8b65956b"
+  },
+  {
+    "originalFilename": "Laser FX 04.wav",
+    "path": "Sound FX/Laser FX 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "f28160801ece775285da34de19ff459501581cf0e09a3037636e03a169c6e2a9"
+  },
+  {
+    "originalFilename": "Lift FX 01.wav",
+    "path": "Sound FX/Lift FX 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "383a8d26de80c3e34426160364b231ea60e6d3e9b03bdcf14cc9a57fab53a00e"
+  },
+  {
+    "originalFilename": "Lift FX 02.wav",
+    "path": "Sound FX/Lift FX 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "92740c5a8f62940bde1aba31c968bbbadbe9bc71210edccd142f23294cf7b525"
+  },
+  {
+    "originalFilename": "Lift FX 03.wav",
+    "path": "Sound FX/Lift FX 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "eb241274e383b711db5964bb9c0f3d72d27d68c45d7d05980523ee0f65a981cf"
+  },
+  {
+    "originalFilename": "Lift FX 04.wav",
+    "path": "Sound FX/Lift FX 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "fb9855cdafedf7ee7b62c18f62ac6373968c2730b3aa03ef468769b3ed2a708b"
+  },
+  {
+    "originalFilename": "Static FX 01.wav",
+    "path": "Sound FX/Static FX 01.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "11c13cd02d11798c2e8cae1f58e202ff1b7ed98cfc4463a1408987a57e35e62c"
+  },
+  {
+    "originalFilename": "Static FX 02.wav",
+    "path": "Sound FX/Static FX 02.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "d44429f3c3a6cfe692ceb3ce7a694732627b128f8f0458679771e5b109d9bea4"
+  },
+  {
+    "originalFilename": "Static FX 03.wav",
+    "path": "Sound FX/Static FX 03.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8b7763008aa8065a5974ecbe51f49935765deab4431e6814b5eb3f4b2fad1ce5"
+  },
+  {
+    "originalFilename": "Static FX 04.wav",
+    "path": "Sound FX/Static FX 04.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "f412577c5bc1c3dff37e89d17d73973a850a53322c595d34cbde20ec73880a6e"
+  },
+  {
+    "originalFilename": "Dusk Pluck C.wav",
+    "path": "Synth One-shots/Dusk Pluck C.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "52201c6380f2a5a924f51753718447edfa39a47670444a6797f813a47efe4ed8"
+  },
+  {
+    "originalFilename": "Dusk Pluck Eb.wav",
+    "path": "Synth One-shots/Dusk Pluck Eb.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "5b1b2c992bb6e207577ecadfa6f9c0beea7af991c9c087fce8de495c3af471be"
+  },
+  {
+    "originalFilename": "Dusk Pluck F.wav",
+    "path": "Synth One-shots/Dusk Pluck F.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8ec21c30dcdcada8ab7b1750bd4b5c78812e3afdb0567625b785d319912cb5cc"
+  },
+  {
+    "originalFilename": "Dusk Pluck G.wav",
+    "path": "Synth One-shots/Dusk Pluck G.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "cee41a2acb1e4e2073b10875657cb0a6f7e0b5fee663dba3df28ade6c764014b"
+  },
+  {
+    "originalFilename": "Glass Keys C.wav",
+    "path": "Synth One-shots/Glass Keys C.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "ac26433647412eb631e96fa0aae731d06a90ac0747698e7f92445cb7c6499913"
+  },
+  {
+    "originalFilename": "Glass Keys Eb.wav",
+    "path": "Synth One-shots/Glass Keys Eb.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "e6da8dc0774568a9d1441650c3f166de9af46d94beae989cb5a05f1dd8030cd0"
+  },
+  {
+    "originalFilename": "Glass Keys F.wav",
+    "path": "Synth One-shots/Glass Keys F.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "e2376331607b4e33fa7fe366d1e85808a550690120f3deaa4770cfdf3521e5ba"
+  },
+  {
+    "originalFilename": "Glass Keys G.wav",
+    "path": "Synth One-shots/Glass Keys G.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8e05a314bc24e1f3e5971312809e007ddb41cedf17132fc82c23efcc4614ad81"
+  },
+  {
+    "originalFilename": "Orbit Lead C.wav",
+    "path": "Synth One-shots/Orbit Lead C.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "3b38912cdeed93c35909e362d0b29b7bd3f96616afeee21879ebbf39ebc12e54"
+  },
+  {
+    "originalFilename": "Orbit Lead Eb.wav",
+    "path": "Synth One-shots/Orbit Lead Eb.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "9eeea532d30f50bff1c7c65cc5f263bbe4bd81c1e9350c3b67b4d8a289dabdf5"
+  },
+  {
+    "originalFilename": "Orbit Lead F.wav",
+    "path": "Synth One-shots/Orbit Lead F.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "7b0c408037adc855727a2727d5bed20982d9a3bdde2380aac89a5f348e2a35dd"
+  },
+  {
+    "originalFilename": "Orbit Lead G.wav",
+    "path": "Synth One-shots/Orbit Lead G.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "8190f99ffeb5abffa8a8519c37c6ba173553df78d484b41b56e34e48ac3ba653"
+  },
+  {
+    "originalFilename": "Reed Stack C.wav",
+    "path": "Synth One-shots/Reed Stack C.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "6a6b284f26881b8300ee151af9a55277e8d4d696e34f0d6ed6300a5e16b7b61b"
+  },
+  {
+    "originalFilename": "Reed Stack Eb.wav",
+    "path": "Synth One-shots/Reed Stack Eb.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "636455d43b66df6e93e3154d8fbff96ccc5b17d3486cbd067c9fa16d47951aba"
+  },
+  {
+    "originalFilename": "Reed Stack F.wav",
+    "path": "Synth One-shots/Reed Stack F.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "f0f2c20944ee0dc6a4de818a3ac696cd27c8d34d63f99f5dc51be7894dae20e0"
+  },
+  {
+    "originalFilename": "Reed Stack G.wav",
+    "path": "Synth One-shots/Reed Stack G.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Factory.py",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "7ac7d5e988b865275d9fa7110ace357485396525f2cbc01f98741e74f16da29c"
+  },
+  {
+    "originalFilename": "Granite Tom A.wav",
+    "path": "Toms/Granite Tom A.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "e635163c3fc36db5376291c157fe9a5bb923596f78f6fff710fb300ddcd1dcef"
+  },
+  {
+    "originalFilename": "Granite Tom C.wav",
+    "path": "Toms/Granite Tom C.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "d3add28a78ca78c61876551cba1d849e14c25f16a6a81ab6dfd60632b23c07b3"
+  },
+  {
+    "originalFilename": "Granite Tom D.wav",
+    "path": "Toms/Granite Tom D.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "d535cb906b12447aca8b74019e0b35cddb25fa133beecde95534ce6f38d99d8a"
+  },
+  {
+    "originalFilename": "Granite Tom E.wav",
+    "path": "Toms/Granite Tom E.wav",
+    "author": "KingKStudio",
+    "sourceURL": "https://github.com/kingkcheifre/KingKStudio-Suite/blob/v1.0.2-beta.1/DAW/Expansion.ps1",
+    "license": "AGPL-3.0-only",
+    "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
+    "sha256": "3c558d2f81e10dd4bff351b074245dca4fdab15689b8db39369128235a7d7e10"
+  }
+]

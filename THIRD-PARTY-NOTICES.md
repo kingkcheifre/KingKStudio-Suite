@@ -22,3 +22,6 @@ The public guitar build uses procedurally drawn materials and contains none of t
 
 ## Matching source
 The source archive includes JUCE modules and build support for this target, the NAM inference library and required headers, and the ASIO interface headers under the GPLv3 option. See deps/juce/LICENSE.md, deps/juce/modules/juce_audio_processors/format_types/VST3_SDK/LICENSE.txt, deps/asio/LICENSE.txt and deps/nam/LICENSE. Unused AAX and AudioUnit SDK directories are omitted. The build script makes the Windows ASIO integer typedef adjustment at configure time. The source of the substituted guitar artwork is in KKG/Source/PluginProcessor.cpp. The complete GPLv3 and AGPLv3 texts are installed in Notices/DAW.
+
+## v1.0.2 optional mda VST3 component
+See MDA-LICENSE.txt for Paul Kellett and Steinberg MIT notices and pinned upstream revisions. The component uses the Microsoft x64 VC++ runtime. OGG uses the existing JUCE codec module and its Xiph notices.

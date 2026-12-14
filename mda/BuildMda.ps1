@@ -1,0 +1,2 @@
+cmake -S . -B ../../mb -G Ninja -DCMAKE_BUILD_TYPE=Release -DSMTG_CREATE_PLUGIN_LINK=OFF -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF
+if(!$LASTEXITCODE){cmake --build ../../mb --target mda-vst3 -j 4}

@@ -433,13 +433,19 @@ void wire(Internal &w) {
       refreshPage();
   };
 }
+AudioProcessorEditor* editorFor(const Insert& fx){
+  if(auto* ed=fx->plugin->createEditorIfNeeded())return ed;
+  if(fx->desc.name=="mda JX10"||fx->desc.name=="mda Limiter")
+    return new GenericAudioProcessorEditor(*fx->plugin);
+  return nullptr;
+}
 void openEditor(Insert fx) {
   if (!fx || !fx->plugin)
     return;
   for (auto &w : editors)
     if (w->effect == fx) {
       if (!w->viewer.getViewedComponent()) {
-        auto *ed = fx->plugin->createEditorIfNeeded();
+        auto *ed = editorFor(fx);
         if (!ed) {
           message = "No editor available";
           return;
@@ -449,7 +455,7 @@ void openEditor(Insert fx) {
       w->show();
       return;
     }
-  auto *e = fx->plugin->createEditorIfNeeded();
+  auto *e = editorFor(fx);
   if (!e) {
     message = "This plug-in has no editor.";
     return;

@@ -6,8 +6,8 @@
 [Setup]
 AppId=KingKStudio.Suite.Beta
 AppName=KingKStudio Suite
-AppVersion=1.0.1-beta.1
-AppVerName=KingKStudio Suite 1.0.1 {#Edition} Beta
+AppVersion=1.0.2-beta.1
+AppVerName=KingKStudio Suite 1.0.2 {#Edition} Beta
 AppPublisher=KingKStudio
 DefaultDirName={autopf}\KingKStudio\Suite
 DisableDirPage=no
@@ -18,7 +18,7 @@ WizardStyle=modern
 ShowLanguageDialog=yes
 Compression=lzma2/fast
 SolidCompression=no
-OutputBaseFilename=KingKStudio-Suite-V1.0.1-{#Edition}-Beta
+OutputBaseFilename=KingKStudio-Suite-V1.0.2-{#Edition}-Beta
 #ifdef Probe
 OutputDir=..\publish\test
 PrivilegesRequired=lowest
@@ -66,12 +66,16 @@ Name: drumsv; Description: "KingKDrums VST3"; Types: full
 Name: sound; Description: "{cm:sound}"; Types: full
 Name: samples; Description: "{cm:samples}"; Types: full
 Name: docs; Description: "{cm:docs}"; Types: full
+Name: extras; Description: "mda JX10 + mda Limiter (VST3 x64, VC++ 2015-2022)"; Types: full
 [Tasks]
 Name: deskdaw; Description: "{cm:desktop} - KingKStudio DAW"; Components: daw; Flags: unchecked
 Name: deskvox; Description: "{cm:desktop} - KingKVox"; Components: vox; Flags: unchecked
 Name: deskguitar; Description: "{cm:desktop} - KingKGuitar"; Components: guitar; Flags: unchecked
 Name: deskdrums; Description: "{cm:desktop} - KingKDrums"; Components: drums; Flags: unchecked
 [Files]
+Source: "MDA-LICENSE.txt"; DestDir: "{app}\Notices"; Flags: ignoreversion
+Source: "DAW\SampleManifest.json"; DestDir: "{app}\Notices"; Flags: ignoreversion
+Source: "..\pubbin\VST3\mda-vst3.vst3\*"; DestDir: "{#V}\KingKStudio Extras\mda-vst3.vst3"; Components: extras; Flags: onlyifdoesntexist recursesubdirs; Check: IncludeMDA
 Source: "COPYRIGHT.md"; DestDir: "{app}\Notices"; Flags: ignoreversion
 Source: "TRADEMARKS.md"; DestDir: "{app}\Notices"; Flags: ignoreversion
 
@@ -117,6 +121,10 @@ Name: "{group}\English"; Filename: "{app}\docs\EN.md"; Components: docs
 Name: "{group}\Español"; Filename: "{app}\docs\ES.md"; Components: docs
 #endif
 [Code]
+function IncludeMDA: Boolean;
+begin
+  Result := not DirExists(ExpandConstant('{#V}\mda-vst3.vst3'));
+end;
 var Existing: TStringList;
 function WasPresent(Path: String): Boolean;
 begin Result := Existing.IndexOf(ExpandConstant(Path)) >= 0; end;
@@ -141,3 +149,4 @@ begin
  Remember('{#V}\KingKDrums.vst3\Contents\x86_64-win\KingKDrums.vst3');
  if Existing.Count>0 then SuppressibleMsgBox(CustomMessage('warn'),mbInformation,MB_OK,IDOK);
 end;
+

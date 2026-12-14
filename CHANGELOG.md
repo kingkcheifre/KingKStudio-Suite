@@ -1,0 +1,2 @@
+# v1.0.0-beta.1 • candidate
+First combined installer. DAW 0.9.0 includes Plugin Manager and drum integration. Vox 0.5.1 and Guitar 0.2.1 retain their existing processors and identities. Drums 1.0.4 includes editable seeded grooves, keyboard pads, reviewed kit import and multi-output routing. New English and Spanish guides. No new audio processing or preset migration in this packaging revision.

@@ -1,0 +1,446 @@
+#pragma once
+#include "Project.h"
+namespace kks {
+struct StripFilter {
+  struct Peak {
+    double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1[2]{}, z2[2]{};
+    void tune(ChannelEQ::Band b, double sr) {
+      double w = MathConstants<double>::twoPi * jmin(b.hz, .475 * sr) / sr, A = std::pow(10., b.db / 40),
+             alpha = std::sin(w) / (2 * b.q), inv = 1 / (1 + alpha / A);
+      b0 = (1 + alpha * A) * inv;
+      b1 = a1 = -2 * std::cos(w) * inv;
+      b2 = (1 - alpha * A) * inv;
+      a2 = (1 - alpha / A) * inv;
+    }
+    double gain(double w) const {
+      auto power = [&](double a, double b, double c) {
+        auto r = (a + c) * std::cos(w) + b, i = (a - c) * std::sin(w);
+        return r * r + i * i;
+      };
+      return 10 * std::log10(power(b0, b1, b2) / power(1, a1, a2));
+    }
+  } peaks[3];
+  std::array<float, 2048> history{};
+  unsigned head = 0;
+  void apply(Buffer &audio, const ChannelEQ &eq, double sr, int n, bool reset) {
+    if (reset) {
+      for (auto &p : peaks)
+        p = Peak{};
+      head = 0;
+      history.fill(0);
+    }
+    for (int i = 0; i < 3; i++) {
+      auto &p = peaks[i];
+      auto b = eq.bands[i];
+      if (eq.bypass || b.bypass || b.db == 0) {
+        p = Peak{};
+        continue;
+      }
+      p.tune(b, sr);
+      for (int c = 0; c < 2; c++) {
+        auto *x = audio.getWritePointer(c);
+        for (int j = 0; j < n; j++) {
+          double v = x[j], y = p.b0 * v + p.z1[c];
+          p.z1[c] = p.b1 * v - p.a1 * y + p.z2[c];
+          p.z2[c] = p.b2 * v - p.a2 * y;
+          x[j] = float(y);
+        }
+      }
+    }
+    for (int j = 0; j < n; j++)
+      history[head++ % 2048] = (audio.getSample(0, j) + audio.getSample(1, j)) * .5f;
+  }
+};
+struct MixGraph {
+  ChannelEQ masterEQ;
+  StripFilter outputEQ;
+  struct Hit {
+    Audio audio;
+    double rate, start, length;
+    float gain, pan;
+    int pitch, velocity;
+    String dest;
+  };
+  struct Channel {
+    Lane lane;
+    StripFilter filter;
+    std::unique_ptr<Player> player;
+    Buffer work;
+    MidiBuffer midi;
+    std::vector<Hit> hits;
+    int bus = -1, send = -1, parent = -1;
+    int delay = 0, write = 0;
+    Buffer delayLine;
+    bool audible = true;
+  };
+  std::vector<std::unique_ptr<Channel>> channels;
+  std::vector<int> order;
+  double end = 0;
+  int beats = 4, unit = 4;
+  int pdc = 0, missing = 0;
+  bool reset = true;
+  int index(String id) {
+    if (id.isNotEmpty())
+      for (int i = 0; i < int(channels.size()); i++)
+        if (channels[i]->lane.rack->id == id)
+          return i;
+    return -1;
+  }
+  void build(const Song &song, Library &lib) {
+    double spb = 60 / song.bpm;
+    masterEQ = song.eq;
+    beats = song.numerator;
+    unit = song.denominator;
+    end = song.end();
+    bool solo = false;
+    for (auto &l : song.lanes)
+      solo |= l.solo && !l.mute;
+    for (auto &l : song.lanes) {
+      auto &ch = *channels.emplace_back(std::make_unique<Channel>());
+      ch.lane = l;
+      if (l.sound.valid()) {
+        ch.player = std::make_unique<Player>(l.sound);
+        if (!ch.player->synth.fontSamples)
+          missing++;
+      }
+      ch.lane.peaks.clear();
+      ch.audible = !l.mute && (!solo || l.solo || l.kind == "bus");
+      for (auto &target : song.lanes)
+        if (target.solo && (target.rack->id == l.bus || target.rack->id == l.send))
+          ch.audible = !l.mute;
+      int count = 2;
+      for (auto &fx : l.rack->slots)
+        if (auto *p = fx->plugin.get())
+          count = jmax(count, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels());
+      ch.work.setSize(count, 512);
+      ch.midi.ensureSize(65536);
+      if (l.file != File() && !l.data)
+        missing++;
+    }
+    auto schedule = [&](Channel &ch, const Lane &l) {
+      auto pat = song.patterns.getChildWithProperty("id", l.pattern);
+      if (!pat.isValid() || l.length() <= 0)
+        return;
+      int steps = jlimit(1, 1024, int(pat["steps"]));
+      double loop = steps * .25 * spb;
+      bool isolated = false;
+      for (auto c : pat.getChildWithName("Channels"))
+        isolated |= bool(c["solo"]);
+      for (auto sample : pat.getChildWithName("Channels")) {
+        if (bool(sample["mute"]) || (isolated && !bool(sample["solo"])))
+          continue;
+        Lane item;
+        auto path = sample["path"].toString();
+        bool midi = path.isEmpty();
+        if (!midi) {
+          if (!File::isAbsolutePath(path)) {
+            missing++;
+            continue;
+          }
+          item.file = File(path);
+          if (!lib.read(item)) {
+            missing++;
+            continue;
+          }
+        }
+        Lane layer;
+        auto path2 = sample["layer"].toString();
+        if (File::isAbsolutePath(path2)) {
+          layer.file = File(path2);
+          if (!lib.read(layer))
+            missing++;
+        }
+        int base = jlimit(0, 127, int(sample.getProperty("root", 60)));
+        for (auto note : sample) {
+          if (!note.hasType("Note"))
+            continue;
+          int key = jlimit(0, 127, int(note["pitch"])), vel = jlimit(1, 127, int(note["velocity"]));
+          double at = double(note["beat"]) * spb, len = double(note["length"]) * spb;
+          if (int(double(note["beat"]) * 4 + .001) % 2)
+            at += double(pat["swing"]) * spb * .00125;
+          if (!std::isfinite(at + len) || at < 0 || len <= 0 || at >= loop)
+            continue;
+          double rate = item.rate * std::exp2((key - base) / 12.);
+          int repeats = jlimit(1, 1024, int(std::ceil(l.length() / loop)));
+          for (int j = 0; j < repeats; j++) {
+            double t = at + j * loop;
+            if (t >= l.length() - 1.e-8)
+              break;
+            double duration = jmin(l.length() - t, midi ? len : item.data->getNumSamples() / rate);
+            ch.hits.push_back({item.data, rate, l.start + t, duration,
+                               float(vel / 127.) * float(sample.getProperty("volume", 1.)),
+                               float(sample.getProperty("pan", 0.)), key,
+                               jlimit(1, 127, int(vel * double(sample.getProperty("volume", 1.)))),
+                               midi ? sample["instrument"].toString() : sample["dest"].toString()});
+            if (layer.data) {
+              auto hit = ch.hits.back();
+              hit.audio = layer.data;
+              hit.rate = layer.rate * std::exp2((key - base) / 12.);
+              hit.length = jmin(l.length() - t, layer.data->getNumSamples() / hit.rate);
+              hit.gain *= .7f;
+              ch.hits.push_back(hit);
+            }
+          }
+        }
+      }
+    };
+    for (auto &c : channels)
+      if (c->lane.trim > 0 && c->lane.pattern.isNotEmpty())
+        schedule(*c, c->lane);
+    if (!song.clips.empty()) {
+      auto &dry = *channels.emplace_back(std::make_unique<Channel>());
+      dry.work.setSize(2, 512);
+      dry.midi.ensureSize(65536);
+      dry.audible = !solo;
+      for (auto &c : song.clips)
+        if (!c.muted) {
+          Lane l;
+          l.pattern = c.pattern;
+          l.start = c.start;
+          l.trim = song.length(c);
+          schedule(dry, l);
+        }
+    }
+    for (auto &ch : channels)
+      std::erase_if(ch->hits, [&](Hit &h) {
+        if (h.dest.isEmpty())
+          return false;
+        int ix = index(h.dest);
+        if (ix < 0 || channels[ix].get() == ch.get())
+          return false;
+        h.dest.clear();
+        channels[ix]->hits.push_back(h);
+        return true;
+      });
+    // Build a stable topological order off the audio thread. Drop invalid cycles in imported projects.
+    std::vector<int> state(channels.size());
+    std::function<void(int)> visit = [&](int i) {
+      if (state[i])
+        return;
+      state[i] = 1;
+      auto &c = *channels[i];
+      auto &l = c.lane;
+      auto destination = [&](String id) {
+        int ix = index(id);
+        if (ix < 0 || state[ix] == 1)
+          return -1;
+        auto kind = channels[ix]->lane.kind;
+        if (kind != "strip" && kind != "bus" && kind != "audio")
+          return -1;
+        visit(ix);
+        return ix;
+      };
+      c.bus = destination(l.bus);
+      c.send = destination(l.send);
+      if (l.kind != "bus" && l.kind != "return") {
+        for (auto &f : l.rack->slots)
+          if (!f->bypass && f->plugin)
+            c.delay += f->plugin->getLatencySamples();
+        pdc = jmax(pdc, c.delay);
+      }
+      for (int j = 0; j < int(channels.size()); ++j)
+        if (!state[j] && channels[j]->lane.kind == "return" && channels[j]->lane.parent == l.rack->id) {
+          channels[j]->parent = i;
+          visit(j);
+        }
+      state[i] = 2;
+      order.push_back(i);
+    };
+    for (int i = int(channels.size()); --i >= 0;)
+      if (channels[i]->lane.kind != "return")
+        visit(i);
+    for (int i = int(channels.size()); --i >= 0;)
+      visit(i);
+    std::reverse(order.begin(), order.end());
+    for (auto &c : channels)
+      if (c->lane.kind != "bus" && c->lane.kind != "return") {
+        c->delay = jlimit(0, 384000, pdc - c->delay);
+        c->delayLine.setSize(2, c->delay);
+        c->delayLine.clear();
+      }
+  }
+  void prepare(double sr) {
+    for (auto &c : channels)
+      c->lane.rack->prepare(sr);
+  }
+  static void mix(Buffer &b, Audio &data, double rate, double at, double len, double skip, float g,
+                  float pan, double pos, double sr, int n, Lane *lane = nullptr, double tempo = 120) {
+    if (!data || pos + n / sr <= at || pos >= at + len)
+      return;
+    int first = jlimit(0, n, int(std::ceil((at - pos) * sr - 1.e-6)));
+    if (lane && !lane->edit.bypass) {
+      const auto &a = lane->edit;
+      double stride = lane->ratio(), pitch = a.speed * std::exp2(a.pitch / 12.),
+             omega = MathConstants<double>::twoPi * a.hz * (a.sync ? tempo / 60 : 1);
+      double end = jmin(double(data->getNumSamples()), (skip + len * stride) * rate);
+      float level = g * (a.invert ? -1 : 1) *
+                    (a.normal && lane->sourcePeak > 1.e-8f ? .98f / lane->sourcePeak : 1.f);
+      for (int i = first; i < n; i++) {
+        double t = jmax(0., pos - at + i / sr);
+        if (t >= len)
+          break;
+        double mod = (a.trem || a.autoPan) ? std::sin(omega * t) : 0;
+        double bal = jlimit(-1., 1., a.balance + a.autoPan * mod);
+        double gain = level * (1 - a.trem * (1 - mod) * .5);
+        if (t < lane->fadeIn)
+          gain *= t / lane->fadeIn;
+        if (len - t < lane->fadeOut)
+          gain *= (len - t) / lane->fadeOut;
+        double local = std::fmod(t, .04),
+               weight =
+                   pitch == stride ? 1 : .5 + .5 * std::cos(MathConstants<double>::pi * local / .04);
+        auto sample = [&](int c, double delta) {
+          double u = t * stride + delta * (pitch - stride);
+          double x = lane->reverse ? end - 1 - u * rate : (skip + u) * rate;
+          if (x < skip * rate || x >= end)
+            return 0.;
+          int j = int(x);
+          auto p = data->getReadPointer(jmin(c, data->getNumChannels() - 1));
+          return double(p[j] + (p[j + 1 < end ? j + 1 : j] - p[j]) * (x - j));
+        };
+        auto voice = [&](int c) {
+          if (pitch == stride)
+            return sample(c, 0);
+          return weight * sample(c, local) + (1 - weight) * sample(c, local - .04);
+        };
+        double left = voice(0), right = voice(1), mid = (left + right) * .5,
+               side = (left - right) * a.width * .5;
+        b.addSample(0, i, float((mid + side) * gain * jmin(1., 1 - bal)));
+        b.addSample(1, i, float((mid - side) * gain * jmin(1., 1 + bal)));
+      }
+      return;
+    }
+    if (lane) {
+      g = 1;
+      lane = nullptr;
+    }
+    for (int i = first; i < n; i++) {
+      double t = jmax(0., pos - at + i / sr);
+      if (t >= len)
+        break;
+      double x = (t + skip) * rate;
+      if (lane && lane->reverse)
+        x = (skip + len - t) * rate - 1;
+      if (x < 0 || x >= data->getNumSamples())
+        continue;
+      int j = int(x);
+      float f = float(x - j), gain = g;
+      if (lane) {
+        if (lane->fadeIn > t)
+          gain *= float(t / lane->fadeIn);
+        if (lane->fadeOut > len - t)
+          gain *= float((len - t) / lane->fadeOut);
+      }
+      for (int c = 0; c < 2; c++) {
+        auto p = data->getReadPointer(jmin(c, data->getNumChannels() - 1));
+        b.addSample(c, i,
+                    (p[j] + (p[jmin(j + 1, data->getNumSamples() - 1)] - p[j]) * f) * gain *
+                        jmin(1.f, 1 + (c ? pan : -pan)));
+      }
+    }
+  }
+  void render(Buffer &sum, double pos, double sr, double bpm, int n, bool play, int armed,
+              const float *inL, const float *inR, bool listen, int stem = -1, int live = -1,
+              MidiBuffer *keys = nullptr, Buffer *played = nullptr, int output = -1,
+              int panicStrip = -1) {
+    sum.clear();
+    for (auto &c : channels)
+      c->work.clear();
+    if (played) {
+      auto &dst = isPositiveAndBelow(output, int(channels.size())) ? channels[output]->work : sum;
+      for (int c = 0; c < 2; c++)
+        dst.addFrom(c, 0, *played, c, 0, n);
+    }
+    for (int id : order) {
+      auto &ch = *channels[id];
+      auto &l = ch.lane;
+      auto &rack = *l.rack;
+      auto &b = ch.work;
+      auto &midi = ch.midi;
+      midi.clear();
+      if (id == panicStrip) {
+        midi.addEvent(MidiMessage::controllerEvent(1, 64, 0), 0);
+        midi.addEvent(MidiMessage::allSoundOff(1), 0);
+      }
+      if (reset) {
+        midi.addEvent(MidiMessage::allNotesOff(1), 0);
+        ch.delayLine.clear();
+      }
+      if (ch.parent >= 0 && l.pair > 0 && l.pair < 512) {
+        auto &parent = channels[ch.parent]->work;
+        if (l.pair * 2 + 1 < parent.getNumChannels())
+          for (int c = 0; c < 2; c++)
+            b.copyFrom(c, 0, parent, 2 * l.pair + c, 0, n);
+      }
+      if (play) {
+        mix(b, l.data, l.rate, l.start, l.length(), l.offset, Decibels::decibelsToGain(l.clipGain), 0,
+            pos, sr, n, &l, bpm);
+        for (auto &hit : ch.hits) {
+          if (hit.audio)
+            mix(b, hit.audio, hit.rate, hit.start, hit.length, 0, hit.gain, hit.pan, pos, sr, n);
+          else {
+            auto on = int64(std::llround((hit.start - pos) * sr)),
+                 off = int64(std::llround((hit.start + hit.length - pos) * sr));
+            if (on >= 0 && on < n)
+              midi.addEvent(MidiMessage::noteOn(1, hit.pitch, uint8(hit.velocity)), int(on));
+            if (off > 0 && off <= n)
+              midi.addEvent(MidiMessage::noteOff(1, hit.pitch), int(off) - 1);
+          }
+        }
+      }
+      if (id == live && keys)
+        midi.addEvents(*keys, 0, n, 0);
+      if (ch.player) {
+        ch.player->process(b, midi, n, sr);
+        midi.clear();
+      }
+      if (listen && id == armed && inL && inR) {
+        b.addFrom(0, 0, inL, n);
+        b.addFrom(1, 0, inR, n);
+      }
+      for (auto &fx : rack.slots)
+        if (auto *p = fx->plugin.get(); p && !fx->bypass) {
+          fx->clock.update(pos, sr, bpm, play, beats, unit);
+          int count = jmax(2, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels());
+          if (count > b.getNumChannels() || count > 30)
+            continue;
+          Buffer block(b.getArrayOfWritePointers(), count, n);
+          p->processBlock(block, midi);
+        }
+      ch.filter.apply(b, l.eq, sr, n, reset);
+      if (ch.delay)
+        for (int i = 0; i < n; i++) {
+          for (int c = 0; c < 2; c++)
+            std::swap(b.getWritePointer(c)[i], ch.delayLine.getWritePointer(c)[ch.write]);
+          ch.write = (ch.write + 1) % ch.delay;
+        }
+      float peak = 0;
+      for (int c = 0; c < 2; c++) {
+        float gain = ch.audible
+                         ? Decibels::decibelsToGain(l.gain, -60.f) * jmin(1.f, 1 + (c ? l.pan : -l.pan))
+                         : 0;
+        if (l.ramp != 0 && l.length() > 0) {
+          auto level = [&](double t) {
+            return gain *
+                   Decibels::decibelsToGain(l.ramp * float(jlimit(0., 1., (t - l.start) / l.length())));
+          };
+          b.applyGainRamp(c, 0, n, level(pos), level(pos + n / sr));
+        } else
+          b.applyGain(c, 0, n, gain);
+        rack.stereo[c] = jmax(b.getMagnitude(c, 0, n), rack.stereo[c].load() * .94f);
+        peak = jmax(peak, b.getMagnitude(c, 0, n));
+        if (ch.bus >= 0)
+          channels[ch.bus]->work.addFrom(c, 0, b, c, 0, n);
+        if (ch.send >= 0)
+          channels[ch.send]->work.addFrom(c, 0, b, c, 0, n, l.wet);
+        if ((stem < 0 && ch.bus < 0) || id == stem)
+          sum.addFrom(c, 0, b, c, 0, n);
+      }
+      rack.peak.store(jmax(peak, rack.peak.load() * .95f));
+    }
+    if (stem < 0)
+      outputEQ.apply(sum, masterEQ, sr, n, reset);
+    reset = false;
+  }
+};
+} // namespace kks

@@ -1,0 +1,16 @@
+KingKDrums | KingKStudio Suite
+The following recordings are included in modified form. The full license texts accompany this notice.
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+metal.zip | MuldjordKit v1.0 | Lars Muldjord / DrumGizmo, SFZ conversion by kinwie
+https://github.com/sfzinstruments/DrumGizmo.MuldjordKit
+drs.zip | DRSKit v1.0 | DrumGizmo team and Jes Eiler of DRSDrums, SFZ conversion by kinwie
+https://github.com/sfzinstruments/DrumGizmo.DRSKit
+naked.zip | Naked Drums | Wilkinson Audio, SFZ conversion by kinwie
+https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums
+CC0 1.0 https://creativecommons.org/publicdomain/zero/1.0/
+rust.zip | Big Rusty Drums 1.100 | Karoryfer Samples
+https://github.com/sfzinstruments/karoryfer.big-rusty-drums/releases/tag/v1.100
+frank.zip | Frankensnare 2.100 | Karoryfer Samples
+https://github.com/sfzinstruments/karoryfer.frankensnare/releases/tag/v2.100
+Processing includes take selection, velocity grouping, common gain within each take, stereo pairing, length limits, fades and 16-bit FLAC encoding. Each entry in Factory/manifest.json identifies original microphone files and the derived file hash. No endorsement is implied.
+Chakra Petch and Russo One from Google Fonts under the SIL Open Font License. Kit artwork generated for this project using OpenAI image generation. Crown adapted from the user's KingKStudio framework. See JUCE notice for framework terms. Review licensing before commercial distribution.

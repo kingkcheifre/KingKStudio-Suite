@@ -1,0 +1,1 @@
+int checks(); int main(){return checks();}

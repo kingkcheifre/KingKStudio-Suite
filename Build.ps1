@@ -1,0 +1,27 @@
+param([string]$Asio="$PSScriptRoot/deps/asio",[string]$ISCC='ISCC.exe',[switch]$Probe)
+$ErrorActionPreference='Stop'
+$Asio=(Resolve-Path $Asio).Path
+if(!(Test-Path "$Asio/common/iasiodrv.h")){throw 'ASIO SDK root required'}
+Push-Location $PSScriptRoot
+try {
+ & ./DAW/GetBank.ps1
+ $stage=Join-Path (Split-Path $PSScriptRoot) pubbin
+ if(Test-Path $stage){throw 'Use a fresh parent directory with no pubbin sibling'}
+ New-Item -ItemType Directory "$stage/Standalone","$stage/VST3"|Out-Null
+ foreach($key in 'DAW','KKV','KKG','KKD'){
+  $project=@{DAW='KingKStudio';KKV='KingKVox';KKG='KingKGuitar';KKD='KingKDrums'}[$key]
+  $build="../build/$key"
+  cmake -S $key -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DKKS_ASIO_SDK=$Asio" "-DFETCHCONTENT_SOURCE_DIR_JUCE=$PSScriptRoot/deps/juce" "-DFETCHCONTENT_SOURCE_DIR_NAMCORE=$PSScriptRoot/deps/nam" -DKKD_CHECKS=ON -DKKG_CHECKS=ON
+  if($LASTEXITCODE){throw "Configure $key"}
+  cmake --build $build --parallel 2
+  if($LASTEXITCODE){throw "Build $key"}
+  $art="$build/$($project)_artefacts/Release"
+  if($key -eq 'DAW'){Copy-Item "$art/KingKStudio DAW.exe" "$stage/Standalone"}
+  else {
+   Copy-Item "$art/Standalone/$project.exe" "$stage/Standalone"
+   Copy-Item "$art/VST3/$project.vst3" "$stage/VST3" -Recurse
+  }
+ }
+ $defines=if($Probe){@('/DProbe')}else{@('/DPublic','/DPersonal')}
+ foreach($d in $defines){& $ISCC $d Suite.iss;if($LASTEXITCODE){throw "Installer $d"}}
+}finally{Pop-Location}

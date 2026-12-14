@@ -1,0 +1,2 @@
+# Security
+Do not post exploitable details, crash dumps, private libraries or credentials in public issues. Use GitHub Security > Report a vulnerability when private reporting is enabled. During review contact the maintainer through the existing private review channel. If neither is available request a confidential contact without details. Provide versions, affected component, impact and a minimal harmless reproduction. Enable and verify private vulnerability reporting before launch.

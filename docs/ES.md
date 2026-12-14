@@ -1,6 +1,4 @@
 # Tu primera canción con KingKStudio
-
-**Vista previa. Las descargas aún no están disponibles.**
 **Beta experimental para Windows.** Guarda con frecuencia y mantén copias independientes. Puede haber cierres inesperados, cortes de audio, incompatibilidades de controladores o complementos, funciones parciales, problemas de escala y errores al recuperar proyectos. Conserva un sistema probado para trabajos críticos. Sin afiliación con Image-Line, Focusrite, Toontrack ni Steven Slate. Lee [Instalación](INSTALL.md). Se conservan los nombres de los botones en inglés para que puedas localizarlos.
 
 ## Conectar y escuchar
@@ -58,3 +56,6 @@ Abre la versión independiente para tocar con ratón o MIDI o carga el instrumen
 Usa Save para cambios y Save as para versiones. Copia junto al proyecto las grabaciones, muestras, preajustes, IR y modelos cuando esté permitido. El proyecto por sí solo no garantiza portabilidad. Si falta un archivo restaura su ruta original, vuelve a vincular la muestra o selecciónala otra vez y guarda una copia. Si falla, recupera una copia fechada. El MIDI de KKD contiene eventos y no audio.
 
 Instala VST3 y vuelve a analizar. En FL Studio busca Manage plugins, en Live las preferencias de Plug-Ins, en Cubase VST Plug-in Manager, en REAPER Preferences > VST, en Studio One Locations > VST Plug-Ins, en Bitwig Locations, en Mixcraft las preferencias de complementos y en versiones compatibles de Reason el administrador de complementos. Los menús dependen de la versión. KKD va en una pista de instrumento y KKG o KKV en una ranura de audio. Son orientaciones sin certificación de compatibilidad. No se incluyen AU ni AAX.
+
+## Licencias
+El software original se distribuye bajo AGPL-3.0-only. El nombre y el logotipo de KingKStudio se reservan por separado. Consulta Notices/TRADEMARKS.md y Notices/COPYRIGHT.md en la instalación.

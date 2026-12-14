@@ -1,0 +1,5 @@
+KKS Factory 01 | Sample provenance and permissions
+
+All 200 WAV files listed in Factory-SHA256.txt were synthesized for this project by the supplied Factory.py generator using mathematical oscillators, envelopes, deterministic noise and nonlinear shaping. The rhythmic loops sequence this bank. The new Twilight loops use original oscillator arpeggios. The generator uses Python and NumPy and reads no recordings, presets, sample libraries or third-party media. It uses seed 4081. No material from SampleRadar, Freesound or any external collection was incorporated.
+
+The samples are original project outputs. No third-party audio licence or attribution requirement applies. The project owner can include the raw WAV files in KingKStudio installers and source archives and use, change and redistribute them commercially. The original synthesized factory WAVs in this release are offered under AGPL-3.0-only. See COPYRIGHT.md.

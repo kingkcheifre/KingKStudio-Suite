@@ -1,6 +1,4 @@
 # Install • Instalar
-
-**Documentation preview. Downloads are pending. / Vista previa. Descargas pendientes.**
 **Experimental beta / Beta experimental.** Keep independent backups. Conserva copias independientes. Screens and shortcuts inside the apps may remain in English. La selección de idioma se aplica al instalador y las guías.
 
 ## English

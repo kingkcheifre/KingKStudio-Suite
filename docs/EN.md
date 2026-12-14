@@ -1,6 +1,4 @@
 # Your first song in KingKStudio
-
-**Documentation preview. Downloads are pending. / Vista previa. Descargas pendientes.**
 **Experimental Windows beta.** Save frequently and keep independent backups. Crashes, dropouts, driver and plug-in incompatibility, scaling faults, unfinished features and unexpected recall are possible. Keep critical work on a proven setup. No affiliation with Image-Line, Focusrite, Toontrack or Steven Slate. Read [Installation](INSTALL.md) first.
 
 ## Connect and listen
@@ -59,3 +57,6 @@ Save updates with Save and milestones with Save as. Copy linked recordings, samp
 
 ## Other Windows hosts
 Install VST3 and rescan. In FL Studio use Manage plugins. In Live use Plug-Ins preferences. Cubase offers VST Plug-in Manager. REAPER uses Preferences > VST. In Studio One use Locations > VST Plug-Ins. In Bitwig use Locations. In Mixcraft use plug-in preferences. In VST3-capable Reason versions use the plug-in manager. Names vary by version. Add KKD to an instrument track and KKG or KKV to an audio insert. These are orientation tips, not host certifications. No AU or AAX build is included.
+
+## Licensing
+Original software is AGPL-3.0-only. The KingKStudio name and logo are reserved separately. See Notices/TRADEMARKS.md and Notices/COPYRIGHT.md in the installed suite.

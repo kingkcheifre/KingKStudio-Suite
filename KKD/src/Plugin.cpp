@@ -1,0 +1,1154 @@
+#include <juce_audio_utils/juce_audio_utils.h>
+#include <BinaryData.h>
+#include <array>
+#include <regex>
+#include <mutex>
+#include <map>
+#include <set>
+#include <tuple>
+using namespace juce;
+using Buf = AudioBuffer<float>;
+using Rect = Rectangle<int>;
+const StringArray drums = {"Kick R",    "Kick L",   "Snare",     "Rimshot", "Side stick", "Hat closed",
+                           "Hat loose", "Hat open", "Hat foot",  "Rack 1",  "Rack 2",     "Rack 3",
+                           "Floor 1",   "Floor 2",  "Crash L",   "Crash R", "Ride",       "Ride bell",
+                           "China",     "Splash",   "Overheads", "Room",    "Master"};
+const StringArray kits = {"Modern Warfare", "Extinction", "Concrete", "Precision"};
+const StringArray maps = {"General MIDI", "MT Power 2", "GGD M&M Halpern", "Superior 3",
+                          "EZdrummer 3",  "E-kit CC4",  "SSD5 / GM core"};
+const int gm[] = {36, 35, 38, 40, 37, 42, 23, 46, 44, 50, 48, 45, 43, 41, 49, 57, 51, 53, 52, 55};
+const StringArray params = {"Gain", "Pan",   "Low",   "Air",     "Comp",      "Attack", "Drive",
+                            "Tune", "Decay", "Layer", "OH send", "Room send", "Fade in"};
+enum { Gain, Pan, Low, Air, Comp, Punch, Drive, Tune, Decay, Layer, OH, Room, Fade, NP };
+const float lo[] = {-60, -1, -12, -12, 0, -1, 0, -12, .08, 0, 0, 0, 0},
+            hi[] = {12, 1, 12, 12, 1, 1, 1, 12, 6, 1, 1, 1, 100};
+const StringArray returns04 = {"Master",     "Kick",    "Snare",     "Toms", "Hi-Hat",
+                               "Crashes",    "Room",    "Overheads", "Ride", "China + Splash",
+                               "Percussion", "Group A", "Group B"};
+int destination04(int i) {
+  constexpr int paths[] = {1, 1, 2, 2, 2, 4, 4, 4, 4, 3, 3,  3,  3,
+                           3, 5, 5, 8, 8, 9, 9, 7, 6, 0, 10, 11, 12};
+  return i < 26 ? paths[i] : 0;
+}
+struct Strip {
+  float start = 0, end = 1;
+  int group = -1;
+  String name;
+  float p[NP] = {0, 0, 0, 0, 0, 0, 0, 0, 4, 0, .7f, .35f, 0};
+  bool mute = false, solo = false, flip = false;
+  int bus = 0;
+  float bass[2]{}, smooth[2]{}, env = 0, fast = 0;
+};
+struct Sample {
+  Buf pcm;
+  double rate = 0;
+  File file;
+  bool read(File f) {
+    static AudioFormatManager formats;
+    static std::once_flag once;
+    std::call_once(once, [] { formats.registerBasicFormats(); });
+    std::unique_ptr<AudioFormatReader> r(formats.createReaderFor(f));
+    if (!r || r->lengthInSamples < 2 || r->sampleRate < 8000 || r->sampleRate > 192000 ||
+        r->lengthInSamples > r->sampleRate * 30)
+      return false;
+    rate = r->sampleRate;
+    pcm.setSize(2, (int)r->lengthInSamples);
+    file = f;
+    return r->read(&pcm, 0, pcm.getNumSamples(), 0, true, true);
+  }
+};
+using Sound = std::shared_ptr<Sample>;
+File home() {
+  auto test = SystemStats::getEnvironmentVariable("KKD_HOME", "");
+  if (File::isAbsolutePath(test))
+    return File(test);
+  return File::getSpecialLocation(File::userApplicationDataDirectory)
+      .getChildFile("KingKStudio/KingKDrums");
+}
+File root() {
+  auto installed = File::getSpecialLocation(File::commonApplicationDataDirectory)
+                       .getChildFile("KingKStudio/KingKDrums/Factory");
+  auto f = File::getCurrentWorkingDirectory().getChildFile("bank");
+  if (f.getChildFile("manifest.json").existsAsFile())
+    return f;
+  return installed;
+}
+struct Library {
+  Sound s[22][6][3];
+  int count = 0;
+  Library() {
+    auto folder = root();
+    for (int i = 0; i < 22; i++)
+      for (int j = 0; j < 6; j++)
+        for (int k = 0; k < 3; k++) {
+          auto f = folder.getChildFile(String(i) + "-" + String(j) + "-" + String(k) + ".flac");
+          if (!f.existsAsFile())
+            continue;
+          auto x = std::make_shared<Sample>();
+          if (x->read(f)) {
+            s[i][j][k] = x;
+            count++;
+          }
+        }
+  }
+};
+struct Zone {
+  Sound sound;
+  int low = 1, high = 127;
+  bool layer = false;
+  int mic = 0;
+};
+struct Voice {
+  Sample *sample = nullptr;
+  double pos = 0, step = 0;
+  int id = 0, mic = 0;
+  float amp = 0, release = 1;
+  bool stop = false;
+};
+struct Hit {
+  double beat;
+  int key, vel;
+};
+struct Clip {
+  String name;
+  double length = 8;
+  std::vector<Hit> notes;
+  int bpm = 0;
+  bool expressive = false;
+  double from = 0, to = 0;
+};
+#include "Feel.h"
+std::vector<Clip> patterns() {
+  StringArray styles = {"Breakdown", "Double bass", "Blast",         "Two-step",
+                        "Skank",     "Half-time",   "Djent",         "Progressive",
+                        "Tom run",   "Cymbal fill", "Triplet stomp", "Gravity"};
+  std::vector<Clip> all;
+  for (int t = 0; t < 12; t++)
+    for (int v = 0; v < 10; v++) {
+      Clip c;
+      c.name = styles[t] + "  /  " + String(v + 1).paddedLeft('0', 2);
+      int div = t == 10 ? 6 : 4;
+      c.length = t == 7 ? 7 : 8;
+      int n = int(c.length) * div;
+      for (int k = 0; k < n; k++) {
+        int b = k / div, r = k % div;
+        bool fill = (t == 8 || t == 9) && k >= n - 8;
+        auto hit = [&](int id, int strength) {
+          c.notes.push_back({k / double(div), gm[id], jlimit(1, 127, strength - (k * 7 + v) % 10)});
+        };
+        if (fill) {
+          hit(t == 8 ? 9 + (k - n + 8) * 5 / 8 : (k % 2 ? 18 : 15), 122);
+          if (k % 2 == 0)
+            hit(0, 114);
+          continue;
+        }
+        if (k == 0 || k == n - div && v % 2)
+          hit(v % 3 == 0 ? 18 : 14, 124);
+        else if (k % (t == 2 || t == 4 || v == 9 ? 2 : div) == 0)
+          hit(t == 0 ? 18 : t == 11 ? 17 : v % 3 == 1 ? 16 : v % 3 == 2 ? 7 : 5, r ? 88 : 110);
+        if (t == 2              ? k % 2 == 1
+            : t == 11 || t == 4 ? k % 2 == 0
+            : t == 3            ? r == 0 && b % 2
+            : t == 7            ? b % 4 == 2 && !r
+                                : !r && (t == 0 || t == 5 || t == 6 ? b % 4 == 2 : b % 2 == 1))
+          hit(v > 6 ? 3 : 2, 122);
+        else if (k % 8 == 3 && v % 2)
+          hit(2, 40);
+        bool kick = !k || (t == 1              ? (v % 3 != 1 || k % 8 != 7)
+                           : t == 2 || t == 11 ? k % 2 == 0
+                           : t == 4            ? k % 4 == 2
+                           : t == 6            ? (k + v) % (5 + v % 3) < 2
+                           : t == 10 ? k % 3 == 0
+                                     : (!r && b % 2 == 0) || ((k * 13 + v * 7) % 31) < (t == 0 ? 4 : 7));
+        if (kick)
+          hit(0, r ? 108 : 124);
+        if (k == n - 1 - v * 2)
+          hit(v % 2 ? 19 : 17, 98);
+      }
+      all.push_back(c);
+    }
+  modern(all);
+  return all;
+}
+#include "KitScan.h"
+struct Engine : AudioProcessor {
+  static BusesProperties layout() {
+    auto b = BusesProperties().withOutput("Master", AudioChannelSet::stereo(), true);
+    for (int i = 1; i <= 12; i++)
+      b = b.withOutput(returns04[i], AudioChannelSet::stereo(), false);
+    return b;
+  }
+  SharedResourcePointer<Library> lib;
+  Strip mix[32];
+  std::atomic<float> meters[32]{}, flash[24]{};
+  int groups = 0;
+  bool separate = true, stereoOnly = false;
+  Sound audition;
+  double listenPos = 0;
+  StringArray missing;
+  void listen(File file) {
+    auto a = std::make_shared<Sample>();
+    if (!a->read(file))
+      return;
+    const ScopedLock lock(getCallbackLock());
+    audition = a;
+    listenPos = 0;
+  }
+  void outputs(bool multi) {
+    const ScopedLock lock(getCallbackLock());
+    stereoOnly = !multi;
+    if (multi) {
+      separate = true;
+      for (int i = 0; i < 32; i++)
+        mix[i].bus = destination04(i);
+    }
+  }
+
+  std::vector<Zone> zones[24];
+  Voice voices[128];
+  int rr[24][3]{}, map[128], foot = -1, alternate = 0;
+  std::atomic<int> learn{-1}, last{-1}, preview{-1};
+  int kit = 0, mode = 0, pattern = 0;
+  float human = .04f, tempo = 165;
+  bool follow = false, play = false, arrange = false;
+  std::atomic<double> reportedBpm{0};
+  std::atomic<bool> hostPlaying{false};
+  bool sync() const { return follow && wrapperType != wrapperType_Standalone; }
+  void setTempo(double value) {
+    if (!std::isfinite(value))
+      return;
+    const ScopedLock lock(getCallbackLock());
+    if (!sync())
+      tempo = float(jlimit(40., 300., value));
+  }
+  void togglePreview() {
+    const ScopedLock lock(getCallbackLock());
+    if (sync())
+      return;
+    play = !play;
+    beat = 0;
+  }
+  double sr = 48000, beat = 0;
+  Random random{813};
+  std::vector<Clip> clips = patterns();
+  std::vector<int> song;
+  Buf scratch;
+  Feel feel;
+  bool autoPlay = false;
+  int padStrength = 108;
+  bool keyboard = false;
+  int pads[29] = {0, 2,  5, 7, 9, 10, 12, 14, 15, 16, 17, 18, 19, 3, 4,
+                  8, 13, 1, 0, 3, 12, 5,  2,  9,  14, 7,  16, 8,  18};
+  std::atomic<bool> panic05{false};
+  std::atomic<int> padVel[24]{};
+  bool runBefore = false;
+  void reseed() {
+    random.setSeed(feel.seed);
+    for (auto &a : rr)
+      for (auto &b : a)
+        b = 0;
+    alternate = 0;
+  }
+  Engine() : AudioProcessor(layout()) {
+    mapping(0);
+    factory(0);
+    pattern = 121;
+  }
+  void mapping(int m) {
+    const ScopedLock lock(getCallbackLock());
+    mode = m;
+    std::fill_n(map, 128, -1);
+    for (int i = 0; i < 20; i++)
+      map[gm[i]] = i;
+    for (int key : {39, 54, 56, 58, 60, 61, 62, 63, 64, 65, 66, 67, 68,
+                    69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81})
+      map[key] = 40;
+    if (m == 6) {
+      map[35] = 0;
+      map[39] = 2;
+      map[40] = 3;
+      map[44] = 8;
+    }
+    map[47] = 10;
+    map[59] = 16;
+    map[83] = 99;
+    if (m == 1) {
+      map[33] = map[35] = 0;
+      map[39] = map[40] = 2;
+      map[43] = 13;
+      map[47] = 11;
+      map[48] = 9;
+      map[44] = map[61] = 6;
+      map[65] = 8;
+      map[62] = map[63] = 5;
+      map[60] = 7;
+      map[58] = 35;
+    }
+    if (m == 2) {
+      std::fill_n(map, 128, -1);
+      for (auto [n, id] :
+           std::map<int, int>{{36, 0},  {37, 2},  {38, 2},  {39, 2},  {40, 4},  {41, 2},  {42, 9},
+                              {43, 12}, {45, 12}, {46, 13}, {48, 5},  {49, 5},  {52, 6},  {53, 6},
+                              {54, 7},  {55, 8},  {57, 8},  {58, 14}, {59, 34}, {61, 15}, {62, 35},
+                              {71, 18}, {72, 38}, {73, 16}, {74, 17}, {76, 16}, {77, 19}, {83, 39}})
+        map[n] = id;
+    }
+    if (m == 3 || m == 4) {
+      map[34] = 0;
+      map[48] = 9;
+      map[50] = 34;
+      map[58] = 35;
+      map[83] = 34;
+      map[52] = m == 3 ? 18 : 16;
+      map[54] = m == 3 ? 38 : 36;
+      map[55] = m == 3 ? 15 : 19;
+      map[56] = m == 3 ? 35 : 39;
+      for (int n : {7, 8, 9, 18, 19, 20, 22, 61, 62, 63})
+        map[n] = 5;
+      map[10] = map[21] = 8;
+      map[24] = map[25] = map[64] = 6;
+      map[26] = map[60] = 7;
+      map[30] = 17;
+      map[76] = m == 3 ? 4 : 3;
+      map[67] = 4;
+    }
+  }
+  void factory(int k) {
+    const ScopedLock lock(getCallbackLock());
+    int oldBus[32];
+    for (int i = 0; i < 32; i++)
+      oldBus[i] = mix[i].bus;
+    kit = k;
+    silence();
+    groups = 0;
+    missing.clear();
+    for (int j = 23; j < 32; j++)
+      mix[j] = Strip{};
+    for (auto &z : zones)
+      z.clear();
+    for (int i = 0; i < 23; i++) {
+      auto &ch = mix[i];
+      ch = Strip{};
+      auto p = ch.p;
+      stripDefaults(i, k, p);
+    }
+    for (int i = 0; i < 24; i++)
+      mix[i].bus = oldBus[i];
+  }
+  static void stripDefaults(int i, int k, float *p) {
+    float pans[] = {0,     0,    0,    0,    0,     -.34f, -.34f, -.34f, -.34f, -.38f,
+                    -.17f, .05f, .28f, .46f, -.55f, .5f,   .3f,   .3f,   .55f,  -.1f};
+    if (i < 20)
+      p[Pan] = pans[i];
+    p[Gain] = i == 22   ? (k == 2 ? -1 : 1)
+              : i == 21 ? (k == 2 ? -2 : -6)
+              : i == 20 ? -2
+              : i < 2   ? 0
+              : i < 5   ? 1.5f
+              : i < 9   ? -10
+              : i < 14  ? -2
+                        : -5;
+    p[Comp] = k == 1 ? .55f : k == 3 ? .16f : .35f;
+    p[Drive] = k == 2 ? .37f : .09f;
+    if (i < 20) {
+      p[Room] = k == 2 ? .64f : k == 3 ? .15f : .34f;
+      p[OH] = i >= 14 ? 1 : .48f;
+      if (i < 5 || i >= 9 && i <= 13) {
+        p[Tune] = k == 1 ? -1.4f : k == 2 ? -2 : k == 3 ? 1 : 0;
+        p[Punch] = k == 1 ? .65f : k == 3 ? .36f : .25f;
+        p[Decay] = k == 3 ? .64f : k == 1 ? .88f : 2.5f;
+      }
+      if (i == 1)
+        p[Gain] += 2.5f;
+      if (i == 3)
+        p[Gain] += 2;
+      if (i == 13)
+        p[Tune] -= 3;
+      if (i < 2) {
+        p[Layer] = k == 0 ? .37f : k == 1 ? .65f : k == 2 ? .15f : .25f;
+        p[Air] = k == 1 ? 5 : 3;
+        p[Low] = 2;
+      }
+      if (i == 2) {
+        p[Layer] = k == 2 ? .82f : k == 3 ? .12f : k == 1 ? .62f : .36f;
+        p[Air] = k == 1 ? 4 : 2;
+        p[Tune] += k == 2 ? -1 : k == 1 ? 3 : 0;
+      }
+    }
+  }
+  void silence() {
+    for (auto &v : voices)
+      v.sample = nullptr;
+    alternate = 0;
+    foot = -1;
+    for (auto &a : mix) {
+      a.bass[0] = a.bass[1] = a.smooth[0] = a.smooth[1] = a.env = a.fast = 0;
+    }
+    for (auto &a : flash)
+      a = 0;
+    for (auto &a : meters)
+      a = 0;
+  }
+  void choke(int id) {
+    for (auto &v : voices)
+      if (v.sample &&
+          (v.id == id || (id == 99 && v.id >= 14 && v.id <= 19) || (id == 5 && v.id >= 5 && v.id <= 8)))
+        v.stop = true;
+  }
+  void hit(int id, int vel, bool autoFoot = true) {
+    if (id == 40)
+      id = 23;
+    else if (id >= 20) {
+      choke(id == 99 ? 99 : id - 20);
+      return;
+    }
+    if (id < 0)
+      return;
+    if (feel.v[Feel::RR] && autoFoot && id == 0 && zones[0].empty() && zones[1].empty())
+      id = alternate++ % 2;
+    if (id >= 5 && id <= 8)
+      choke(5);
+    int l = vel < 51   ? 0
+            : vel < 97 ? 1
+                       : 2,
+        seq = feel.v[Feel::RR] ? rr[id][l]++ : 0, variant = l * 2 + (seq & 1);
+    float amp = .44f * std::pow(vel / 127.f, 1.18f) * (1 - human * random.nextFloat());
+    flash[id] = 1;
+    auto p = mix[id].p;
+    double speed = std::exp2((p[Tune] + human * (random.nextFloat() - .5f)) / 12.);
+    auto add = [&](Sample *s, int mic, float weight) {
+      if (!s || weight <= 0)
+        return;
+      auto v = &voices[0];
+      for (auto &a : voices) {
+        if (!a.sample) {
+          v = &a;
+          break;
+        }
+        if (a.pos > v->pos)
+          v = &a;
+      }
+      *v = {s,
+            double(mix[id].start) * (s->pcm.getNumSamples() - 2),
+            speed * s->rate / sr,
+            id,
+            mic,
+            amp * weight,
+            1,
+            false};
+    };
+    bool custom = false, explicitMic[3]{};
+    for (bool layer : {false, true})
+      for (int mic = 0; mic < (id == 23 ? 1 : 3); mic++) {
+        int count = 0;
+        auto eligible = [&](auto &z) {
+          return z.mic == mic && z.layer == layer && vel >= z.low && vel <= z.high;
+        };
+        for (auto &z : zones[id])
+          if (eligible(z))
+            count++;
+        if (count) {
+          int pick = seq % count;
+          for (auto &z : zones[id])
+            if (eligible(z) && !pick--) {
+              if (z.sound->pcm.getNumSamples() > 1)
+                add(z.sound.get(), mic, layer ? p[Layer] : 1);
+              if (!layer) {
+                explicitMic[mic] = true;
+                if (!mic)
+                  custom = true;
+              }
+              break;
+            }
+        }
+      }
+    if (id != 23 && !custom)
+      for (int m = 0; m < 3; m++) {
+        if (explicitMic[m])
+          continue;
+        bool carry = m == 1 && !lib->s[id][variant][0] && mix[id].bus && !stereoOnly && separate;
+        add(lib->s[id][variant][m].get(), carry ? 0 : m,
+            carry                 ? p[OH]
+            : id == 2 && kit == 2 ? .42f
+                                  : 1.f);
+        if (id <= 2 && zones[id].empty())
+          add(lib->s[id < 2 ? 20 : kit == 1 ? 3 : 21][variant][m].get(), m, p[Layer]);
+      }
+  }
+  void message(const MidiMessage &m) {
+    if (m.isController() && m.getControllerNumber() == 4) {
+      foot = m.getControllerValue();
+      if (foot > 95)
+        choke(5);
+    }
+    if (m.isAftertouch() && m.getAfterTouchValue() > 0) {
+      int id = map[m.getNoteNumber()];
+      if (id >= 14 && id <= 19)
+        choke(id);
+      else if (id >= 5 && id <= 7)
+        choke(5);
+    }
+    if (m.isAllNotesOff() || m.isAllSoundOff()) {
+      silence();
+      reseed();
+    }
+    if (!m.isNoteOn())
+      return;
+    int n = m.getNoteNumber(), target = learn.exchange(-1);
+    last = n;
+    if (target >= 0)
+      map[n] = target;
+    int id = map[n];
+    if (foot >= 0 && id >= 5 && id <= 7)
+      id = foot > 90 ? 5 : foot > 35 ? 6 : 7;
+    hit(id, m.getVelocity());
+  }
+  void render(int begin, int end) {
+    for (auto &v : voices)
+      if (v.sample) {
+        auto &s = *v.sample;
+        auto &b = s.pcm;
+        int id = v.id;
+        auto p = mix[id].p;
+        float gain = v.amp * (v.mic == 1 ? p[OH] : v.mic == 2 ? p[Room] : 1.f);
+        float dec = float(std::exp(-v.step / (s.rate * p[Decay])));
+        double first = mix[id].start * (b.getNumSamples() - 2);
+        int last = jmax(1, int(mix[id].end * (b.getNumSamples() - 1)));
+        float e = std::exp(float(-(v.pos - first) / (s.rate * p[Decay])));
+        for (int k = begin; k < end; k++) {
+          int a = int(v.pos);
+          if (a >= last || v.release <= .0001f) {
+            v.sample = nullptr;
+            break;
+          }
+          float frac = float(v.pos - a);
+          if (v.stop)
+            v.release = jmax(0.f, v.release - float(1. / (.014 * sr)));
+          float scale =
+              e * gain * v.release *
+              (p[Fade] > 0 ? jmin(1.f, float((v.pos - first) * 1000 / (s.rate * p[Fade]))) : 1);
+          for (int c = 0; c < 2; c++) {
+            auto x = b.getReadPointer(c) + a;
+            float y = scale * (x[0] + frac * (x[1] - x[0]));
+            scratch.addSample(id == 23 ? 126 + c : v.mic * 40 + id * 2 + c, k, y);
+          }
+          v.pos += v.step;
+          e *= dec;
+        }
+      }
+  }
+  void processMix(Buf &out, int offset, int n) {
+    bool solo = false, ms = false;
+    solo = mix[23].solo;
+    for (int i = 0; i < 20; i++)
+      solo |= mix[i].solo;
+    for (int i = 20; i <= 21; i++)
+      ms |= mix[i].solo;
+    float lp = 1 - std::exp(-1256.f / float(sr)), hp = 1 - std::exp(-30160.f / float(sr));
+    bool gs = false;
+    for (int j = 24; j < 24 + groups; j++)
+      gs |= mix[j].solo;
+    for (int step = 0; step < 24 + groups; step++) {
+      int i = step == 23 + groups ? 22 : step >= 22 ? step + 1 : step;
+      auto &ch = mix[i];
+      auto p = ch.p;
+      if ((i >= 24 && gs && !ch.solo) || (gs && i < 24 && i != 22 && ch.group < 24) ||
+          (i == 23 && solo && !ch.solo) || ch.mute || (i < 20 && solo && !ch.solo) ||
+          (i >= 20 && i < 22 && ms && !ch.solo))
+        continue;
+      int bus = stereoOnly ? 0 : ch.bus;
+      bool grouped = i != 22 && i < 24 && ch.group >= 24 && ch.group < 24 + groups;
+      if (grouped)
+        bus = 0;
+      if (bus < 0 || bus >= getBusCount(false) || !getBus(false, bus)->isEnabled() || i == 22)
+        bus = 0;
+      int dest = getChannelIndexInProcessBlockBuffer(false, bus, 0);
+      float g = Decibels::decibelsToGain(p[Gain], -59.9f) * (ch.flip ? -1 : 1), peak = 0;
+      float bass = Decibels::decibelsToGain(p[Low]) - 1, bright = Decibels::decibelsToGain(p[Air]) - 1;
+      float rel = std::exp(-1.f / float(.09 * sr)), fast = std::exp(-1.f / float(.006 * sr));
+      for (int k = 0; k < n; k++) {
+        int base = i < 20 ? i * 2 : 120 + (i - 20) * 2;
+        float level =
+            jmax(std::abs(scratch.getSample(base, k)), std::abs(scratch.getSample(base + 1, k)));
+        ch.env = jmax(ch.env * rel, level);
+        ch.fast = jmax(ch.fast * fast, level);
+        float f = g * (1 + p[Punch] * ch.fast / (.03f + ch.env)) /
+                  (1 + p[Comp] * jmax(0.f, ch.env - .18f) * 3);
+        for (int c = 0; c < 2; c++) {
+          int ix = base + c;
+          float x = scratch.getSample(ix, k);
+          ch.bass[c] += lp * (x - ch.bass[c]);
+          ch.smooth[c] += hp * (x - ch.smooth[c]);
+          float vol = f * jmin(1.f, 1 + (c ? 1 : -1) * p[Pan]);
+          float y = (x + bass * ch.bass[c] + bright * (x - ch.smooth[c])) * vol;
+          if (p[Drive] > 0)
+            y = y * (1 + p[Drive]) / (1 + p[Drive] * std::abs(y) * 2);
+          if (i < 20) {
+            for (int mic = 1; mic <= 2; mic++) {
+              float send = scratch.getSample(ix + mic * 40, k) * vol;
+              peak = jmax(peak, std::abs(send));
+              if (bus && (!separate || (!mix[19 + mic].bus && mix[19 + mic].group < 24)))
+                y += send;
+              else
+                scratch.addSample(118 + mic * 2 + c, k, send);
+            }
+            if (ms)
+              y = 0;
+          }
+          if (i == 22)
+            y = std::tanh(y);
+          peak = jmax(peak, std::abs(y));
+          if (grouped)
+            scratch.addSample(120 + (ch.group - 20) * 2 + c, k, y);
+          else if (bus || i == 22)
+            out.addSample(dest + c, offset + k, y);
+          else
+            scratch.addSample(124 + c, k, y);
+        }
+      }
+      meters[i] = jmax(peak, meters[i].load() * .94f);
+    }
+  }
+  double length() const {
+    if (!arrange || song.empty()) {
+      auto &c = clips[pattern];
+      return c.to > c.from ? c.to - c.from : c.length;
+    }
+    double n = 0;
+    for (auto j : song)
+      n += clips[j].length;
+    return n;
+  }
+  template <typename Fn> void sequence(Fn fn) const {
+    if (!arrange || song.empty()) {
+      fn(clips[pattern], 0.);
+      return;
+    }
+    double t = 0;
+    for (int j : song) {
+      fn(clips[j], t);
+      t += clips[j].length;
+    }
+  }
+  template <class Fn> void performed(Fn fn) const {
+    sequence([&](const Clip &c, double t) {
+      bool range = (!arrange || song.empty()) && c.to > c.from;
+      for (auto h : c.notes) {
+        if (c.expressive)
+          h = feel.shape(h, c.length);
+        if (!h.vel)
+          continue;
+        if (range) {
+          if (h.beat < c.from || h.beat >= c.to)
+            continue;
+          h.beat -= c.from;
+        }
+        fn(h, t);
+      }
+    });
+  }
+  void processBlock(Buf &out, MidiBuffer &midi) override {
+    ScopedNoDenormals denorm;
+    out.clear();
+    if (panic05.exchange(false))
+      silence();
+    for (int i = 0; i < 24; i++)
+      if (auto vel = padVel[i].exchange(0))
+        hit(i == 23 ? 40 : i, vel, false);
+    int tap = preview.exchange(-1);
+    if (tap >= 0)
+      hit(tap, 115, false);
+    double bpm = tempo;
+    const bool synced = sync();
+    bool run = !synced && play, transport = false;
+    double hostTempo = 0;
+    if (auto host = getPlayHead())
+      if (auto pos = host->getPosition()) {
+        transport = pos->getIsPlaying();
+        if (auto t = pos->getBpm(); t && std::isfinite(*t) && *t > 0)
+          hostTempo = *t;
+        if (synced) {
+          run = transport;
+          if (hostTempo > 0)
+            bpm = hostTempo;
+          if (auto q = pos->getPpqPosition(); q && std::isfinite(*q))
+            beat = *q;
+        }
+      }
+    if (run && !runBefore)
+      reseed();
+    runBefore = run;
+    reportedBpm.store(hostTempo);
+    hostPlaying.store(transport);
+    // Keep the cursor in quarter notes. A BPM edit changes only the next block's slope.
+    const double step = bpm / (60. * sr);
+    auto it = midi.begin();
+    for (int start = 0; start < out.getNumSamples(); start += 512) {
+      int n = jmin(512, out.getNumSamples() - start);
+      scratch.clear(0, n);
+      std::array<std::pair<int, Hit>, 256> events;
+      int count = 0;
+      if (run) {
+        double len = length();
+        beat = std::fmod(beat, len);
+        if (beat < 0)
+          beat += len;
+        performed([&](Hit h, double t) {
+          double delta = h.beat + t - beat;
+          if (delta < -1.e-9)
+            delta += len;
+          else if (delta < 0)
+            delta = 0;
+          if (delta >= n * step - 1.e-9)
+            return;
+          int at = int(std::floor(delta / step));
+          if (at >= 0 && at < n && count < 256)
+            events[count++] = {at, h};
+        });
+        std::sort(events.begin(), events.begin() + count,
+                  [](auto &a, auto &b) { return a.first < b.first; });
+        beat += n * step;
+      }
+      int cursor = 0, j = 0;
+      while (j < count || (it != midi.end() && (*it).samplePosition < start + n)) {
+        int a = j < count ? events[j].first : n,
+            b = it == midi.end() ? n : jmax(0, (*it).samplePosition - start);
+        int next = jmin(a, b);
+        render(cursor, next);
+        cursor = next;
+        if (a <= b && j < count) {
+          auto h = events[j++].second;
+          int id = h.key < 0 ? map[-h.key - 1] : -1;
+          for (int z = 0; z < 20; z++)
+            if (gm[z] == h.key)
+              id = z;
+          hit(id, h.vel);
+        } else {
+          message((*it).getMessage());
+          ++it;
+        }
+      }
+      render(cursor, n);
+      processMix(out, start, n);
+      if (audition)
+        for (int k = 0; k < n && listenPos < audition->pcm.getNumSamples();
+             k++, listenPos += audition->rate / sr)
+          for (int c = 0; c < 2; c++)
+            out.addSample(c, start + k, .6f * audition->pcm.getSample(c, int(listenPos)));
+    }
+    midi.clear();
+  }
+  void prepareToPlay(double r, int) override {
+    sr = r;
+    scratch.setSize(144, 512);
+    silence();
+    reseed();
+    runBefore = false;
+  }
+  void reset() override {
+    silence();
+    reseed();
+    runBefore = false;
+    beat = 0;
+    preview = -1;
+    for (auto &pad : padVel)
+      pad = 0;
+    if (audition)
+      listenPos = audition->pcm.getNumSamples();
+  }
+  void releaseResources() override { silence(); }
+  bool isBusesLayoutSupported(const BusesLayout &b) const override {
+    if (b.getMainOutputChannelSet() != AudioChannelSet::stereo())
+      return false;
+    for (auto &o : b.outputBuses)
+      if (!o.isDisabled() && o != AudioChannelSet::stereo())
+        return false;
+    return true;
+  }
+  const String getName() const override { return "KingKDrums"; }
+  bool acceptsMidi() const override { return true; }
+  bool producesMidi() const override { return false; }
+  double getTailLengthSeconds() const override { return 6; }
+  int getNumPrograms() override { return 4; }
+  int getCurrentProgram() override { return kit; }
+  void setCurrentProgram(int i) override {
+    if (isPositiveAndBelow(i, 4))
+      factory(i);
+  }
+  const String getProgramName(int i) override { return kits[i]; }
+  void changeProgramName(int, const String &) override {}
+  bool hasEditor() const override { return true; }
+  AudioProcessorEditor *createEditor() override;
+  bool importMidi(File f) {
+    FileInputStream in(f);
+    MidiFile file;
+    if (!file.readFrom(in) || file.getTimeFormat() <= 0)
+      return false;
+    Clip c;
+    c.name = f.getFileNameWithoutExtension();
+    c.length = 4;
+    for (int t = 0; t < file.getNumTracks(); t++)
+      for (auto e : *file.getTrack(t)) {
+        auto &m = e->message;
+        if (!m.isNoteOn())
+          continue;
+        double time = m.getTimeStamp() / file.getTimeFormat();
+        if (time > 4096 || c.notes.size() >= 32000)
+          return false;
+        c.notes.push_back({time, -1 - m.getNoteNumber(), m.getVelocity()});
+        c.length = jmax(c.length, 4 * (1 + std::floor(time / 4)));
+      }
+    if (c.notes.empty())
+      return false;
+    const ScopedLock lock(getCallbackLock());
+    pattern = (int)clips.size();
+    clips.push_back(c);
+    beat = 0;
+    return true;
+  }
+  bool exportMidi(File f) {
+    MidiMessageSequence seq;
+    performed([&](Hit h, double t) {
+      double at = (t + h.beat) * 960;
+      if (h.key < 0)
+        h.key = -h.key - 1;
+      else {
+        int target = -1;
+        for (int j = 0; j < 20; j++)
+          if (gm[j] == h.key)
+            target = j;
+        if (map[h.key] != target)
+          for (int n = 0; n < 128; n++)
+            if (map[n] == target) {
+              h.key = n;
+              break;
+            }
+      }
+      seq.addEvent(MidiMessage::noteOn(10, h.key, (uint8)h.vel), at);
+      seq.addEvent(MidiMessage::noteOff(10, h.key), at + 64);
+    });
+    seq.addEvent(MidiMessage::endOfTrack(), length() * 960);
+    MidiFile file;
+    file.setTicksPerQuarterNote(960);
+    file.addTrack(seq);
+    FileOutputStream out(f);
+    out.setPosition(0);
+    out.truncate();
+    return file.writeTo(out, 0);
+  }
+  String mapText() const {
+    String s;
+    for (int i = 0; i < 128; i++)
+      s << i << "," << map[i] << "\n";
+    return s;
+  }
+  void readMap(String text) {
+    const ScopedLock lock(getCallbackLock());
+    for (auto row : StringArray::fromLines(text))
+      if (row.contains(",")) {
+        int n = row.getIntValue(), v = row.fromFirstOccurrenceOf(",", false, false).getIntValue();
+        if (isPositiveAndBelow(n, 128) && (v == -1 || v == 99 || isPositiveAndBelow(v, 41)))
+          map[n] = v;
+      }
+  }
+  bool addFile(File f, int id, bool layer, bool replace, int low = 1, int high = 127) {
+    if ((id != 23 && !isPositiveAndBelow(id, 20)) || (!replace && zones[id].size() >= 128))
+      return false;
+    auto x = std::make_shared<Sample>();
+    if (!x->read(f))
+      return false;
+    const ScopedLock lock(getCallbackLock());
+    silence();
+    auto &list = zones[id];
+    if (replace)
+      std::erase_if(list, [&](auto &a) { return a.layer == layer; });
+    list.push_back({x, low, high, layer});
+    if (layer)
+      mix[id].p[Layer] = .5f;
+    return true;
+  }
+  Plan sfzPlan(File f) {
+    Plan rows;
+    if (f.getSize() > 4000000)
+      return {};
+    auto text = f.loadFileAsString().toStdString();
+    std::regex regions("<(group|region)>([^<]*)"), opcode(R"((\w+)\s*=\s*(.*?)(?=\s+\w+\s*=|\r|\n|$))");
+    std::map<std::string, String> group;
+    int added = 0;
+    for (std::sregex_iterator it(text.begin(), text.end(), regions), end; it != end; ++it) {
+      auto part = (*it)[2].str();
+      if (part.size() > 2048)
+        continue;
+      bool isGroup = (*it)[1].str() == "group";
+      if (isGroup)
+        group.clear();
+      auto fields = group;
+      for (std::sregex_iterator q(part.begin(), part.end(), opcode); q != end; ++q)
+        fields[(*q)[1].str()] = String((*q)[2].str()).trim().unquoted();
+      if (isGroup) {
+        group = fields;
+        continue;
+      }
+      auto key = fields.count("key") ? fields["key"] : fields["lokey"];
+      if (key.isEmpty() || !key.containsOnly("0123456789"))
+        continue;
+      int n = key.getIntValue();
+      if (n < 0 || n > 127)
+        continue;
+      if (fields["sample"].isEmpty() || File::isAbsolutePath(fields["sample"]))
+        continue;
+      auto file = f.getSiblingFile(fields["sample"].replaceCharacter('\\', '/'));
+      if (file.isAChildOf(f.getParentDirectory()))
+        rows.push_back({file, map[n] == 40 ? 23 : map[n], jlimit(1, 127, fields["lovel"].getIntValue()),
+                        fields.count("hivel") ? jlimit(1, 127, fields["hivel"].getIntValue()) : 127,
+                        fields["seq_position"].getIntValue()});
+    }
+    orderTakes(rows);
+    return rows;
+  }
+  int sfz(File f) {
+    int count = 0;
+    for (auto r : sfzPlan(f))
+      if (addFile(r.file, r.id, false, false, r.low, r.high))
+        count++;
+    return count;
+  }
+  int applyPlan(Plan rows, bool layer = false) {
+    orderTakes(rows);
+    std::vector<Zone> pending[24];
+    int count = 0;
+    int64 frames = 0;
+    for (auto &r : rows) {
+      if (r.id < 0)
+        continue;
+      if ((r.id >= 20 && r.id != 23) || r.low > r.high || r.low < 1 || r.high > 127 || r.mic < 0 ||
+          r.mic > 2 || (r.id == 23 && r.mic))
+        return 0;
+      auto a = std::make_shared<Sample>();
+      if (!a->read(r.file))
+        return 0;
+      frames += a->pcm.getNumSamples();
+      if (frames > 100000000)
+        return 0;
+      pending[r.id].push_back({a, r.low, r.high, layer, r.mic});
+      count++;
+    }
+    const ScopedLock guard(getCallbackLock());
+    silence();
+    for (int i = 0; i < 24; i++)
+      if (!pending[i].empty()) {
+        auto &z = zones[i];
+        std::erase_if(z, [&](auto &old) {
+          return old.layer == layer && std::any_of(pending[i].begin(), pending[i].end(),
+                                                   [&](auto &t) { return t.mic == old.mic; });
+        });
+        z.insert(z.end(), pending[i].begin(), pending[i].end());
+        if (layer)
+          mix[i].p[Layer] = .5f;
+      }
+    return count;
+  }
+  int relink(File dir) {
+    auto doc = state();
+    int n = 0;
+    for (auto *el : doc->getChildWithTagNameIterator("strip"))
+      for (auto *node : el->getChildWithTagNameIterator("sample")) {
+        File old(node->getStringAttribute("path"));
+        if (old.existsAsFile())
+          continue;
+        Array<File> found;
+        for (auto &e :
+             RangedDirectoryIterator(dir, true, "*", File::findFiles, File::FollowSymlinks::no))
+          if (e.getFile().getFileName().equalsIgnoreCase(old.getFileName()))
+            found.add(e.getFile());
+        if (found.size() == 1) {
+          node->setAttribute("path", found[0].getFullPathName());
+          n++;
+        }
+      }
+    return n && recall(*doc) ? n : 0;
+  }
+  std::unique_ptr<XmlElement> state(File folder = {}) {
+    auto x = std::make_unique<XmlElement>("KingKDrums");
+    x->setAttribute("kit", kit);
+    x->setAttribute("mode", mode);
+    x->setAttribute("map", mapText());
+    x->setAttribute("human", human);
+    x->setAttribute("tempo", tempo);
+    x->setAttribute("follow", follow);
+    x->setAttribute("pattern", pattern);
+    x->setAttribute("arrange", arrange);
+    x->setAttribute("routing04", separate);
+    x->setAttribute("stereoOnly", stereoOnly);
+    x->setAttribute("groups", groups);
+    for (int i = 0; i < 24 + groups; i++) {
+      auto y = x->createNewChildElement("strip");
+      auto &a = mix[i];
+      y->setAttribute("id", i);
+      for (int k = 0; k < NP; k++)
+        y->setAttribute("p" + String(k), a.p[k]);
+      y->setAttribute("group", a.group);
+      y->setAttribute("name", a.name);
+      y->setAttribute("start", a.start);
+      y->setAttribute("end", a.end);
+      y->setAttribute("bus", a.bus);
+      y->setAttribute("mute", a.mute);
+      y->setAttribute("solo", a.solo);
+      y->setAttribute("flip", a.flip);
+      if (i < 20 || i == 23) {
+        int j = 0;
+        for (auto &z : zones[i]) {
+          auto file = z.sound->file;
+          String path = file.getFullPathName();
+          if (folder != File()) {
+            path = String(i) + "-" + String(j++) + file.getFileExtension();
+            auto to = folder.getChildFile(path);
+            if (to != file && !file.copyFileTo(to))
+              return {};
+          }
+          auto q = y->createNewChildElement("sample");
+          q->setAttribute("path", path);
+          q->setAttribute("low", z.low);
+          q->setAttribute("high", z.high);
+          q->setAttribute("layer", z.layer);
+          q->setAttribute("mic", z.mic);
+        }
+      }
+    }
+    x->setAttribute("velocity05", padStrength);
+    x->setAttribute("keyboard", keyboard);
+    feel.save(*x);
+    x->setAttribute("groove05", true);
+    x->setAttribute("autoPlay", autoPlay);
+    for (int j = 0; j < 29; j++)
+      x->setAttribute("pad" + String(j), pads[j]);
+    for (size_t i = 0; i < clips.size(); i++) {
+      auto &c = clips[i];
+      auto el = x->createNewChildElement("clip");
+      el->setAttribute("bpm", c.bpm);
+      el->setAttribute("feel", c.expressive);
+      el->setAttribute("from", c.from);
+      el->setAttribute("to", c.to);
+      el->setAttribute("name", c.name);
+      el->setAttribute("length", c.length);
+      for (auto h : c.notes) {
+        auto n = el->createNewChildElement("hit");
+        n->setAttribute("beat", h.beat);
+        n->setAttribute("key", h.key);
+        n->setAttribute("vel", h.vel);
+      }
+    }
+    for (int j : song)
+      x->createNewChildElement("section")->setAttribute("id", j);
+    return x;
+  }
+  bool recall(XmlElement &x, File folder = {}) {
+    if (!x.hasTagName("KingKDrums"))
+      return false;
+    StringArray lost;
+    std::vector<Zone> pending[24];
+    for (auto el : x.getChildIterator())
+      if (el->hasTagName("strip")) {
+        int i = el->getIntAttribute("id");
+        if (i != 23 && !isPositiveAndBelow(i, 20))
+          continue;
+        for (auto q : el->getChildIterator()) {
+          auto path = q->getStringAttribute("path");
+          if (path.isEmpty())
+            return false;
+          if (!File::isAbsolutePath(path) && folder == File())
+            return false;
+          File f = File::isAbsolutePath(path) ? File(path) : folder.getChildFile(path);
+          if (!f.hasFileExtension("wav;flac;ogg;aif;aiff"))
+            return false;
+          auto s = std::make_shared<Sample>();
+          if (!s->read(f)) {
+            s->pcm.setSize(0, 0);
+            s->file = f;
+            lost.add(f.getFullPathName());
+          }
+          pending[i].push_back({s, q->getIntAttribute("low"), q->getIntAttribute("high"),
+                                q->getBoolAttribute("layer"), jlimit(0, 2, q->getIntAttribute("mic"))});
+        }
+      }
+    const ScopedLock lock(getCallbackLock());
+    factory(jlimit(0, 3, x.getIntAttribute("kit")));
+    missing = lost;
+    separate = x.getBoolAttribute("routing04");
+    stereoOnly = x.getBoolAttribute("stereoOnly");
+    groups = jlimit(0, 8, x.getIntAttribute("groups"));
+    mode = jlimit(0, 6, x.getIntAttribute("mode"));
+    readMap(x.getStringAttribute("map"));
+    human = jlimit(0.f, .5f, float(x.getDoubleAttribute("human")));
+    tempo = jlimit(40.f, 300.f, float(x.getDoubleAttribute("tempo", 165)));
+    follow = x.getBoolAttribute("follow");
+    arrange = x.getBoolAttribute("arrange");
+    keyboard = x.getBoolAttribute("keyboard");
+    padStrength = jlimit(1, 127, x.getIntAttribute("velocity05", 108));
+    feel.load(x);
+    autoPlay = x.getBoolAttribute("autoPlay");
+    for (int j = 0; j < 29; j++)
+      pads[j] = jlimit(0, 19, x.getIntAttribute("pad" + String(j), pads[j]));
+    reseed();
+    runBefore = false;
+    song.clear();
+    if (x.getBoolAttribute("groove05"))
+      clips.clear();
+    else {
+      clips = patterns();
+      clips.resize(120);
+    }
+    play = false;
+    beat = 0;
+    for (auto el : x.getChildIterator()) {
+      int i = el->getIntAttribute("id");
+      if (el->hasTagName("strip") && isPositiveAndBelow(i, 24 + groups)) {
+        auto &a = mix[i];
+        for (int k = 0; k < NP; k++)
+          a.p[k] = jlimit(lo[k], hi[k], float(el->getDoubleAttribute("p" + String(k))));
+        a.name = el->getStringAttribute("name");
+        a.group = el->getIntAttribute("group", -1);
+        a.start = jlimit(0.f, .999f, float(el->getDoubleAttribute("start")));
+        a.end = jlimit(a.start + .0001f, 1.f, float(el->getDoubleAttribute("end", 1)));
+        a.bus = jlimit(0, 12, el->getIntAttribute("bus"));
+        a.mute = el->getBoolAttribute("mute");
+        a.solo = el->getBoolAttribute("solo");
+        a.flip = el->getBoolAttribute("flip");
+        if (i < 20 || i == 23)
+          zones[i].swap(pending[i]);
+      } else if (el->hasTagName("clip")) {
+        Clip c;
+        c.bpm = el->getIntAttribute("bpm");
+        c.expressive = el->getBoolAttribute("feel");
+        c.from = el->getDoubleAttribute("from");
+        c.to = el->getDoubleAttribute("to");
+        c.name = el->getStringAttribute("name");
+        c.length = jlimit(1., 4100., el->getDoubleAttribute("length"));
+        for (auto q : el->getChildIterator())
+          c.notes.push_back({q->getDoubleAttribute("beat"), jlimit(-128, 127, q->getIntAttribute("key")),
+                             jlimit(1, 127, q->getIntAttribute("vel"))});
+        clips.push_back(c);
+      } else if (el->hasTagName("section") && isPositiveAndBelow(i, int(clips.size())))
+        song.push_back(i);
+    }
+    if (clips.empty())
+      clips = patterns();
+    else if (!x.getBoolAttribute("groove05"))
+      modern(clips);
+    pattern = jlimit(0, int(clips.size()) - 1, x.getIntAttribute("pattern"));
+    return true;
+  }
+  void getStateInformation(MemoryBlock &b) override {
+    const ScopedLock lock(getCallbackLock());
+    auto x = state();
+    copyXmlToBinary(*x, b);
+  }
+  void setStateInformation(const void *d, int n) override {
+    if (auto x = getXmlFromBinary(d, n))
+      recall(*x);
+  }
+};
+AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new Engine; }
+#include "View.h"
+#include "SuiteChecks.h"
+#include "Tests.h"

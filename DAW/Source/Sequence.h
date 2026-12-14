@@ -37,6 +37,7 @@ void publish() {
 void activatePattern(ValueTree p) {
   if (!p.isValid())
     return;
+  audioSource.clear();
   beat.choose(p);
   song.active = p["id"].toString();
   bound = chosen;

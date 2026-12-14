@@ -6,8 +6,8 @@
 [Setup]
 AppId=KingKStudio.Suite.Beta
 AppName=KingKStudio Suite
-AppVersion=1.0.0-beta.1
-AppVerName=KingKStudio Suite 1.0 {#Edition} Beta
+AppVersion=1.0.1-beta.1
+AppVerName=KingKStudio Suite 1.0.1 {#Edition} Beta
 AppPublisher=KingKStudio
 DefaultDirName={autopf}\KingKStudio\Suite
 DisableDirPage=no
@@ -18,7 +18,7 @@ WizardStyle=modern
 ShowLanguageDialog=yes
 Compression=lzma2/fast
 SolidCompression=no
-OutputBaseFilename=KingKStudio-Suite-V1.0-{#Edition}-Beta
+OutputBaseFilename=KingKStudio-Suite-V1.0.1-{#Edition}-Beta
 #ifdef Probe
 OutputDir=..\publish\test
 PrivilegesRequired=lowest

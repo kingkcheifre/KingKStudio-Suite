@@ -10,7 +10,7 @@
 6. Open the new Suite shortcut, rescan and play a project copy. Old standalone apps may coexist. Standard VST3 modules are updated in place. Old uninstallers can remove shared files. Keep rollback packages and reinstall the desired version after removing an older product. No settings migration is run. For external libraries, reconnect drives and relink files.
 7. In Windows Settings > Apps > Installed apps remove KingKStudio Suite. Keep backups. Previously existing modules can remain at the updated version. Restore earlier bundles from backup to roll back. Do not remove personal folders.
 
-    Get-FileHash .\KingKStudio-Suite-V1.0-Public-Beta.exe -Algorithm SHA256
+    Get-FileHash .\KingKStudio-Suite-V1.0.1-Public-Beta.exe -Algorithm SHA256
 
 ## Español
 1. Usa el EXE público para Windows x64 de la versión revisada o extrae el ZIP. Personal es de uso privado. Ambas ediciones comparten identidad y aplicaciones. Personal no añade capturas, bibliotecas de pago, complementos externos ni controladores.
@@ -20,3 +20,8 @@
 5. Las aplicaciones quedan bajo el destino elegido. KKS Factory 01 y FluidR3_GM.sf2 van junto al DAW. USER PACKS suele estar en Documentos\KingKStudio\USER PACKS. VST3 usa Common Files\VST3 en Program Files de 64 bits. El banco acústico usa ProgramData\KingKStudio\KingKDrums\Factory. Estas dos rutas compartidas son fijas. Guarda tus importaciones aparte.
 6. Abre el acceso nuevo, analiza complementos y prueba una copia del proyecto. Las aplicaciones anteriores pueden coexistir. Se actualizan los VST3 estándar en su ruta. Los desinstaladores antiguos pueden quitar archivos compartidos. Conserva instaladores anteriores y reinstala la versión deseada después de retirar otra. No se migran ajustes. Reconecta unidades y vuelve a vincular archivos.
 7. En Configuración > Aplicaciones > Aplicaciones instaladas quita KingKStudio Suite. Conserva tus copias. Los módulos preexistentes pueden quedar actualizados. Para volver atrás recupera las versiones anteriores. No borres carpetas personales.
+
+## v1.0.1
+The Windows installer is unsigned. An Avast CyberCapture conflict was observed during installation. If installation is interrupted, keep antivirus protection enabled, allow analysis to finish and verify the download against SHA256SUMS.txt. If it remains blocked, report the detection to Avast and the project. Do not bypass a security warning.
+
+El instalador no está firmado. Se observó un conflicto con Avast CyberCapture durante la instalación. Mantén la protección activa, espera el análisis y verifica SHA-256. Si continúa el bloqueo, comunica la detección a Avast y al proyecto. No omitas los avisos de seguridad.

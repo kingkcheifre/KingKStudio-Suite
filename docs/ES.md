@@ -59,3 +59,7 @@ Instala VST3 y vuelve a analizar. En FL Studio busca Manage plugins, en Live las
 
 ## Licencias
 El software original se distribuye bajo AGPL-3.0-only. El nombre y el logotipo de KingKStudio se reservan por separado. Consulta Notices/TRADEMARKS.md y Notices/COPYRIGHT.md en la instalación.
+
+
+## Playlist v1.0.1
+En Select, pulsa un patrón o clip de audio y después un espacio vacío para colocar otra instancia. Arrastra el clip para moverlo o su borde derecho para ajustar la duración. Usa la rueda para ampliar alrededor del puntero y las barras inferior y derecha para desplazarte.

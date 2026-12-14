@@ -9,6 +9,9 @@ struct Internal : Component {
       if (draw)
         draw(g);
     }
+    std::function<void()> hover;
+    void mouseMove(const MouseEvent&) override {if(hover)hover();}
+    void mouseEnter(const MouseEvent&) override {if(hover)hover();}
     void mouseDown(const MouseEvent &e) override {
       if (mouse)
         mouse(e, 0);
@@ -605,6 +608,7 @@ void initWindows() {
     if (i == 1)
       w.body.wheel = [this](auto &, const MouseWheelDetails &wheel) { scrollConsole(wheel); };
     if (!i) {
+      w.body.hover=[this]{refreshCursor();};
       w.body.mouse = [this](auto &e, int n) {
         if (n == 0)
           arrDown(e);
@@ -713,7 +717,7 @@ void drawPage() {
   roll.setBounds(0, 160, 814, 507);
   windows[2].resized();
   windows[3].resized();
-  x1 = windows[0].logical();
+  x1 = windows[0].logical()-rail;
   focusView(current);
 }
 TextButton typing{"Keys"}, octDown{"-"}, octUp{"+"}, writeNotes{"MIDI Rec"};

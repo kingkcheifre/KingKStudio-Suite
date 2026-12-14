@@ -566,6 +566,89 @@ int workspaceChecks() {
   ui.openView(0);
   snapshot("Playlist-front");
   {
+    ui.install(false,{});
+    ui.setMode(false);
+    ui.engine.seek(0);
+    ui.addFile(wav,false,0);
+    ui.drawPage();
+    auto oldBounds=w[0].getBounds();
+    w[0].setBounds(0,0,760,570);ui.drawPage();
+    ui.first=0;ui.origin=0;ui.zoom=8;ui.setTool(0);
+    auto& area=w[0].body;
+    int audio=int(ui.song.lanes.size())-1;
+    ui.song.lanes[audio].bus=ui.song.lanes[1].rack->id;
+    auto a=ui.beat.pattern;
+    auto b=ui.bank.addPattern("Placement B");
+    ui.stamp(a,1,0);ui.stamp(b,2,0);
+    auto tap=[&](int x,int y){auto evt=event(area,x,y);ui.arrDown(evt);ui.arrUp(evt);};
+    auto pick=[&](int r){tap(ui.x0+6,ui.top+ui.row*r+15);};
+    auto put=[&](int r){tap(ui.x0+(ui.x1-ui.x0)/2,ui.top+ui.row*r+15);};
+    int count=int(ui.song.lanes.size());
+    pick(1);pick(2);
+    check(ui.song.clips.size()==2 && ui.beat.pattern==b,"Select pattern B without duplicating A or B");
+    put(3);
+    check(ui.song.clips.size()==3 && ui.song.clips.back().pattern==b["id"].toString(),"Pattern to pattern placement");
+    pick(0);put(4);
+    bool added=int(ui.song.lanes.size())==count+1;
+    check(added && ui.song.lanes.back().data==ui.song.lanes[audio].data &&
+      ui.song.lanes.back().bus==ui.song.lanes[audio].bus && ui.song.lanes.back().playlistRow==4 &&
+      ui.song.lanes.back().rack->id!=ui.song.lanes[audio].rack->id,"Pattern to audio placement preserves routing and independent identity");
+    if(added){
+      ui.history(false);check(int(ui.song.lanes.size())==count,"Undo sample placement");
+      ui.history(true);check(int(ui.song.lanes.size())==count+1,"Redo sample placement");
+    }
+    pick(0);pick(1);put(5);
+    check(ui.song.clips.size()==4 && ui.song.clips.back().pattern==a["id"].toString(),"Audio to pattern placement");
+    for(int n=0;n<8;n++){
+      ui.setTool(n);
+      bool unique=true;
+      for(int other=0;other<n;other++)unique&=ui.modeCursor(other)!=ui.modeCursor(n);
+      check(unique && ui.modeAt(ui.x0+10,ui.top+ui.row+15)==n,"Playlist tool cursor "+String(n));
+    }
+    ui.setTool(0);
+    auto mid=event(area,ui.x0+(ui.x1-ui.x0)/2,ui.top+13);
+    auto t=ui.secondsAt(mid.x);
+    MouseWheelDetails wheel{};wheel.deltaY=1;
+    ui.arrWheel(mid,wheel);
+    check(ui.zoom>8 && std::abs(t-ui.secondsAt(mid.x))<1.e-7,"Wheel anchor in");
+    wheel.deltaY=-1;ui.arrWheel(mid,wheel);
+    check(std::abs(ui.zoom-8)<1.e-6 && std::abs(t-ui.secondsAt(mid.x))<1.e-7,"Wheel anchor out");
+    ui.origin=0;
+    for(int axis:{1,2}){
+      auto c=ui.handle(axis).getCentre();
+      ui.arrDown(event(area,c.x,c.y));
+      int dx=axis==1?45:0,dy=axis==2?32:0;
+      auto drag=event(area,c.x+dx,c.y+dy,1,0,true,dx,dy);
+      ui.arrDrag(drag);ui.arrUp(drag);
+      check(axis==1?ui.origin>0:ui.first>0,"Drag Playlist scrollbar "+String(axis));
+    }
+    ui.first=0;ui.origin=0;
+    check(ui.modeAt(ui.x0,ui.top+14)==9 && ui.modeAt(ui.x0+25,ui.top+ui.row-1)==10,"Header and track boundary cursors");
+    kks::Song reloaded;
+    auto path101=folder.getChildFile("Playlist101.kks");
+    check(ui.lib.save(ui.song,path101) && ui.lib.load(path101,reloaded) &&
+          reloaded.clips.size()==4 && reloaded.lanes.size()==size_t(count+1) &&
+          reloaded.lanes.back().data && reloaded.lanes.back().playlistRow==4 &&
+          reloaded.lanes.back().bus==reloaded.lanes[1].rack->id &&
+          reloaded.clips.back().pattern==ui.song.clips.back().pattern,"Playlist sources save, reopen and retain mixer route");
+    ui.zoom=1;
+    int edge=ui.x0+int(ui.song.length(ui.song.clips.front())*(ui.x1-ui.x0)/ui.span())-2;
+    int y=ui.top+ui.row+15;
+    check(ui.modeAt(edge,y)==9,"Pattern end cursor");
+    ui.arrDown(event(area,edge,y));
+    auto trim=event(area,edge-18,y,1,0,true,-18,0);
+    ui.arrDrag(trim);ui.arrUp(trim);
+    check(ui.song.clips.size()==4 && ui.song.clips.front().duration>0 &&
+          ui.song.clips.front().duration<ui.song.period(ui.song.clips.front().pattern),"Pattern edge trim without duplication");
+    auto total=ui.song.lanes.size();
+    ui.arrDown(event(area,ui.x0+6,ui.top+15));
+    auto shift=event(area,ui.x0+36,ui.top+15,1,0,true,30,0);
+    ui.arrDrag(shift);ui.arrUp(shift);
+    check(ui.song.lanes.size()==total && ui.song.lanes[audio].start>0,"Audio drag without duplication");
+    w[0].setBounds(oldBounds);ui.drawPage();
+  }
+
+  {
     using namespace kks;
     ui.install(false, {});
     ui.setMode(false);

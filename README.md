@@ -1,6 +1,6 @@
-# KingKStudio Suite V1.0 — Public Beta
+# KingKStudio Suite V1.0.1 — Public Beta
 
-**Windows x64 · v1.0.0-beta.1**
+**Windows x64 · v1.0.1-beta.1**
 
 KingKStudio brings a pattern-based digital audio workstation, a vocal processor, a guitar and bass rig and a drum instrument into one production environment. It is for beginners making their first beat, independent artists recording at home and producers looking for a familiar pattern workflow. Users of FL Studio may recognize the sequence of steps. KingKStudio has its own design and roadmap and no affiliation with Image-Line.
 
@@ -13,13 +13,13 @@ The creator guided the musical requirements, visual identity and testing through
 [English tutorial](docs/EN.md) · [Guía en español](docs/ES.md) · [Install / Instalar](docs/INSTALL.md) · [Gallery](GALLERY.md) · [Release notes](RELEASE.md)
 
 ## Downloads and installation
-Use the [GitHub release page](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v1.0.0-beta.1) for the public EXE, ZIP, full matching source and SHA256SUMS.txt and choose **KingKStudio-Suite-V1.0-Source.zip** for the complete build. GitHub’s automatic source snapshots omit large dependencies and content. Use the checksum instructions before opening any unsigned installer. Windows x64, administrator access for installation and an audio output are required. A compatible audio interface is useful for recording. MIDI hardware is optional. Leave space for factory content and recordings.
+Use the [GitHub release page](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v1.0.1-beta.1) for the public EXE, ZIP, full matching source and SHA256SUMS.txt and choose **KingKStudio-Suite-V1.0.1-Source.zip** for the complete build. GitHub’s automatic snapshots omit large dependencies and content. Use the checksum instructions before opening any unsigned installer. Windows x64, administrator access for installation and an audio output are required. A compatible audio interface is useful for recording. MIDI hardware is optional. Leave space for factory content and recordings.
 
 Select English or Spanish in Setup. Choose Complete or select individual components. Use the Start menu to launch the DAW. The application interfaces remain primarily English.
 
 | Product | Version | Standalone | VST3 | First task |
 |---|---|---|---|---|
-| KingKStudio DAW | 0.9.0 | Yes | Host | Sequence patterns, record, edit clips, route and export |
+| KingKStudio DAW | 0.9.1 | Yes | Host | Sequence patterns, record, edit clips, route and export |
 | KingKVox | 0.5.1 | Yes | Effect | Tune and shape a vocal with dynamics and ambience |
 | KingKGuitar | 0.2.1 | Yes | Effect | Tune guitar or bass, arrange pedals and choose an amp |
 | KingKDrums | 1.0.4 | Yes | Instrument | Play a kit, edit grooves and split drum outputs |
@@ -39,3 +39,16 @@ Select an audio device, open Plugin Manager and use Scan all. Drag KKD to Beat R
 Read [Build](BUILD.md), [software license](LICENSE), [dependencies and credits](THIRD-PARTY-NOTICES.md), [sample terms](DAW/Sample-Licensing.txt), [drum recording credits](KKD/notices/Attribution.txt) and [verification](Verification.md). Thanks to the JUCE, NAM, TinySoundFont, FluidR3 and drum-library contributors.
 
 [Report a reproducible issue](CONTRIBUTING.md) with versions, audio settings and minimal steps. Omit private media and personal paths. [Security](SECURITY.md) · [Community standards](CODE_OF_CONDUCT.md) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md)
+
+
+# KingKStudio Suite v1.0.1 Public Beta — Playlist Workflow Update
+
+This maintenance update improves arrangement editing and navigation following hands-on testing of the initial public beta.
+
+- Improved automatic pattern and audio clip selection for subsequent playlist placement.
+- Added distinct mouse cursors for playlist editing modes.
+- Added mouse-wheel arrangement zoom.
+- Added horizontal and vertical playlist navigation scrollbars.
+- Preserved existing recording, mixing, plugin hosting and export functionality.
+
+The Windows installer is unsigned. An Avast CyberCapture conflict was observed during installation. If installation is interrupted, keep antivirus protection enabled, allow analysis to finish and verify the download against SHA256SUMS.txt. If it remains blocked, report the detection to Avast and the project. Do not bypass a security warning.

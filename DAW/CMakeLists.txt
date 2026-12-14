@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(KingKStudio VERSION 0.9.0 LANGUAGES C CXX)
+project(KingKStudio VERSION 0.9.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_compile_options(/bigobj /utf-8)
@@ -11,7 +11,7 @@ juce_add_gui_app(KingKStudio PRODUCT_NAME "KingKStudio DAW" COMPANY_NAME "KingKS
 juce_generate_juce_header(KingKStudio)
 target_sources(KingKStudio PRIVATE Source/Main.cpp)
 target_link_libraries(KingKStudio PRIVATE StudioAssets juce::juce_audio_utils juce::juce_recommended_config_flags)
-target_compile_definitions(KingKStudio PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_WASAPI=1 JUCE_DIRECTSOUND=1 JUCE_APPLICATION_NAME_STRING="KingKStudio" JUCE_APPLICATION_VERSION_STRING="0.9.0")
+target_compile_definitions(KingKStudio PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_WASAPI=1 JUCE_DIRECTSOUND=1 JUCE_APPLICATION_NAME_STRING="KingKStudio" JUCE_APPLICATION_VERSION_STRING="0.9.1")
 set(KKS_ASIO_SDK "" CACHE PATH "Local ASIO 2.3.5 root")
 if(KKS_ASIO_SDK)
  # JUCE 8.0.6 expects long* in IASIO. Windows long is signed 32-bit even on x64.

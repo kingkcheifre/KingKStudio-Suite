@@ -8,3 +8,16 @@ Original software is licensed under AGPL-3.0-only. The KingKStudio name and logo
 
 ## Known limitations
 Focusrite USB ASIO was detected but could not open in the isolated test environment (0x5). Windows Audio opened at 44.1 kHz. Native driver operation, real recording, in-place upgrades and external host combinations require more testing. No signature or compatibility guarantee. See Verification.md.
+
+
+# KingKStudio Suite v1.0.1 Public Beta — Playlist Workflow Update
+
+This maintenance update improves arrangement editing and navigation following hands-on testing of the initial public beta.
+
+- Improved automatic pattern and audio clip selection for subsequent playlist placement.
+- Added distinct mouse cursors for playlist editing modes.
+- Added mouse-wheel arrangement zoom.
+- Added horizontal and vertical playlist navigation scrollbars.
+- Preserved existing recording, mixing, plugin hosting and export functionality.
+
+The Windows installer is unsigned. An Avast CyberCapture conflict was observed during installation. If installation is interrupted, keep antivirus protection enabled, allow analysis to finish and verify the download against SHA256SUMS.txt. If it remains blocked, report the detection to Avast and the project. Do not bypass a security warning.

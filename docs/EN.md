@@ -60,3 +60,7 @@ Install VST3 and rescan. In FL Studio use Manage plugins. In Live use Plug-Ins p
 
 ## Licensing
 Original software is AGPL-3.0-only. The KingKStudio name and logo are reserved separately. See Notices/TRADEMARKS.md and Notices/COPYRIGHT.md in the installed suite.
+
+
+## Playlist v1.0.1
+In Select, click a pattern or audio clip and then click an empty lane position to place another instance. Drag an existing clip to move it. Drag its right edge to adjust its length. Turn the wheel over the timeline to zoom around the pointer. Use the bottom and right scrollbars to navigate.

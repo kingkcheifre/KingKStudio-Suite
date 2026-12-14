@@ -2091,7 +2091,7 @@ void buildPanel(int page) {
       key(
           s, L() + n * 68, 126, 65,
           [this, n] {
-            tool = n;
+            setTool(n);
             refreshPage();
           },
           tool == n);

@@ -33,7 +33,7 @@ struct StudioApp final : JUCEApplication {
       g.setFont(skin.font(17));
       g.drawText("DIGITAL AUDIO WORKSTATION", 0, 139, 540, 24, Justification::centred);
       g.drawText(stage, 38, 201, 380, 26, Justification::centredLeft);
-      g.drawText("v0.9.0", 400, 201, 102, 26, Justification::centredRight);
+      g.drawText("v0.9.1", 400, 201, 102, 26, Justification::centredRight);
       g.setColour(Colour(0xff41414c));
       g.fillRect(38, 234, 464, 3);
       g.setColour(gold);
@@ -196,7 +196,7 @@ struct StudioApp final : JUCEApplication {
   };
   std::unique_ptr<Window> window;
   const String getApplicationName() override { return "KingKStudio DAW"; }
-  const String getApplicationVersion() override { return "0.9.0"; }
+  const String getApplicationVersion() override { return "0.9.1"; }
   bool moreThanOneInstanceAllowed() override { return true; }
   void initialise(const String &args) override {
     if (args == "--fit-check" && SystemStats::getEnvironmentVariable("KKS_PREVIEW", "") == "1" &&

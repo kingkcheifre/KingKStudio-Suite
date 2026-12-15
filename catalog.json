@@ -1,0 +1,206 @@
+{
+  "version": "1.1.0",
+  "bundled": [
+    "KingKVox",
+    "KingKGuitar",
+    "KingKDrums",
+    "Kars",
+    "mda JX10",
+    "mda Limiter"
+  ],
+  "plugins": [
+    {
+      "name": "DPF Plugins 1.7",
+      "url": "https://github.com/DISTRHO/DPF-Plugins/releases/download/v1.7/DPF-Plugins-v1.7-win64.zip",
+      "description": "Kars plucked strings, EQ and effects",
+      "formatAndTerms": "VST2 / VST3 · Win64   ·   Individual licenses · Kars ISC · 3BandEQ LGPLv3"
+    },
+    {
+      "name": "Dragonfly 3.2.10",
+      "url": "https://github.com/michaelwillis/dragonfly-reverb/releases/download/3.2.10/dragonfly-reverb-3.2.10-win64.zip",
+      "description": "Room, plate, hall and early reflections",
+      "formatAndTerms": "VST2 / VST3 · Win64   ·   GPL · see distribution license"
+    },
+    {
+      "name": "Dexed 1.1.1",
+      "url": "https://github.com/asb2m10/dexed/releases/download/v1.1.1/Dexed-1.1.1-win.zip",
+      "description": "Six-operator FM synthesizer",
+      "formatAndTerms": "VST3 · Win64   ·   GPLv3"
+    },
+    {
+      "name": "Airwindows",
+      "url": "https://www.airwindows.com/",
+      "description": "Mixing, coloration and dynamics",
+      "formatAndTerms": "Windows VST · choose x64   ·   MIT source · check each package"
+    },
+    {
+      "name": "Surge XT",
+      "url": "https://surge-synth-team.org/surge-xt/",
+      "description": "Hybrid synthesizer and effects",
+      "formatAndTerms": "Windows x64 · VST3   ·   GPL · see component licenses"
+    },
+    {
+      "name": "Helm",
+      "url": "https://tytel.org/helm/",
+      "description": "Subtractive synthesizer",
+      "formatAndTerms": "Windows VST · choose x64   ·   GPLv3"
+    },
+    {
+      "name": "TAL-NoiseMaker",
+      "url": "https://tal-software.com/products/tal-noisemaker",
+      "description": "Analog-style synthesizer",
+      "formatAndTerms": "Windows VST · verify current build   ·   Developer terms"
+    },
+    {
+      "name": "OB-Xd",
+      "url": "https://www.discodsp.com/obxd/",
+      "description": "Analog modeling · check edition and usage rights",
+      "formatAndTerms": "Windows VST2 / VST3 · verify edition   ·   Developer terms · paid options"
+    }
+  ],
+  "cabinets": {
+    "creator": "Jester Dyne",
+    "url": "https://www.jester-dyne-productions.com/brutal-ir-pack/",
+    "terms": "Free for commercial use per creator. No WAV redistribution assumed.",
+    "variants": [
+      "44100",
+      "48000"
+    ],
+    "names": [
+      "1_Cookie_Monster",
+      "2_Darth_Genocider",
+      "3_Kitten_Slayer",
+      "4_Kaiju_Tamer",
+      "5_Iceburn_Suicide",
+      "6_Vertical_Lip_Stabber",
+      "7_Manslaughter_Joe",
+      "8_Big_Bubba",
+      "9_Devils_Cunnilingus",
+      "10_October_32th",
+      "11_Wumbo",
+      "12_World_Collider",
+      "13_Cannibal_Choir",
+      "14_Cathode_Ray_Fleshburn",
+      "15_Impaler_Jim"
+    ]
+  },
+  "captureTerms": "T3K at inventory date. Download from the creator. Do not redistribute model files.",
+  "nam": [
+    {
+      "name": "Peavey 6505",
+      "creator": "OutmodedElectronics",
+      "url": "https://www.tone3000.com/tones/full-rig-amp-head-peavey-6505-1992-original-lead-evh-5150iii-4x12-115dbu-ttsv10-amp-head-64323",
+      "type": "Head / DI selection",
+      "pairing": "Metalcore · Cookie Monster"
+    },
+    {
+      "name": "Mesa Dual Rectifier",
+      "creator": "KTJ Tones",
+      "url": "https://www.tone3000.com/tones/mesaboogie-dual-rectifier-multi-watt-di-93329",
+      "type": "Head / DI selection",
+      "pairing": "High gain · Darth Genocider"
+    },
+    {
+      "name": "EVH 5150 III",
+      "creator": "Fig Audio / figrec",
+      "url": "https://www.tone3000.com/tones/evh-5150iii-50w-6l6-stealth-112548",
+      "type": "Head / DI selection",
+      "pairing": "Metalcore · Kaiju Tamer"
+    },
+    {
+      "name": "Friedman BE-100",
+      "creator": "mikesedani",
+      "url": "https://www.tone3000.com/tones/2016-friedman-be100-amp-head-only-4x12-mesa-as-load-98002",
+      "type": "Head / DI selection",
+      "pairing": "Crunch · World Collider"
+    },
+    {
+      "name": "Marshall JCM800",
+      "creator": "jesco",
+      "url": "https://www.tone3000.com/tones/marshall-jcm800-2203-updated-2534",
+      "type": "Head / DI selection",
+      "pairing": "Crunch · Big Bubba"
+    },
+    {
+      "name": "Orange Rockerverb",
+      "creator": "the6stringronin",
+      "url": "https://www.tone3000.com/tones/orange-rockerverb-50w-mkiii-101201",
+      "type": "Head / DI selection",
+      "pairing": "Distortion · Impaler Jim"
+    },
+    {
+      "name": "Diezel VH4",
+      "creator": "Deathblossomaudio",
+      "url": "https://www.tone3000.com/tones/diezel-vh4-53749",
+      "type": "Head / DI selection",
+      "pairing": "High gain · Vertical Lip Stabber"
+    },
+    {
+      "name": "Soldano SLO-100",
+      "creator": "2dor",
+      "url": "https://www.tone3000.com/tones/soldano-slo-100-6l6-community-pack-amp-head-64436",
+      "type": "Head / DI selection",
+      "pairing": "Lead · Cannibal Choir"
+    },
+    {
+      "name": "Fender Twin Reverb",
+      "creator": "Mad Hatter Amp Lab",
+      "url": "https://www.tone3000.com/tones/fender-twin-reverb-1992-di-106387",
+      "type": "Head / DI selection",
+      "pairing": "Clean · Iceburn Suicide"
+    },
+    {
+      "name": "Roland JC-120",
+      "creator": "rxguitar",
+      "url": "https://www.tone3000.com/tones/roland-jc-120-jazz-chorus-preamp-108863",
+      "type": "Preamp",
+      "pairing": "Clean · Wumbo"
+    },
+    {
+      "name": "Ampeg SVT",
+      "creator": "Deathblossomaudio",
+      "url": "https://www.tone3000.com/tones/ampeg-svt-cl-bass-head-45809",
+      "type": "Head / DI selection",
+      "pairing": "Bass · start with a bass IR or blend DI"
+    },
+    {
+      "name": "Vox AC30",
+      "creator": "Signal Theory Audio",
+      "url": "https://www.tone3000.com/tones/vox-ac306-top-boost-korg-era-direct-captures-102575",
+      "type": "Head / DI selection",
+      "pairing": "Chime · Kitten Slayer"
+    }
+  ],
+  "content": [
+    [
+      "DrumGizmo",
+      "https://drumgizmo.org/wiki/doku.php?id=kits",
+      "Multi-mic drums. Use exposed WAVs and the kit’s mapping notes. Check the license for the individual kit."
+    ],
+    [
+      "AVL Drumkits",
+      "https://www.bandshed.net/avldrumkits/",
+      "Glen MacArthur / AVL. Use the published note chart and readable WAV or SFZ editions. Check the pack notice."
+    ],
+    [
+      "Groove Monkee",
+      "https://groovemonkee.com/pages/free-midi-loops",
+      "Free MIDI groove collections. Follow Groove Monkee’s EULA."
+    ],
+    [
+      "Free MIDI Chords",
+      "https://github.com/ldrolez/free-midi-chords",
+      "L. Drolez and contributors. MIDI chords and progressions. See repository license."
+    ],
+    [
+      "Freesound",
+      "https://freesound.org/",
+      "Samples, loops and one-shots. Filter for CC0 or credit the author for CC BY. Check each recording."
+    ],
+    [
+      "Pianobook",
+      "https://www.pianobook.co.uk/",
+      "Community instruments. Choose open samples and check creator terms. Proprietary patches require their compatible player."
+    ]
+  ]
+}

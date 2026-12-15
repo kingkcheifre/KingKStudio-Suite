@@ -1,71 +1,18 @@
-# Runtime gallery
+![Catalog](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/Catalog.png)
 
-Component editor captures and isolated installer screens. The Guitar image shows the public procedural artwork. Some application captures come from the corresponding component regression runs. The installer probe redirects shared paths and omits system shortcuts.
+![Feature](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/Feature.png)
 
-## Channel-EQ
+![Hosted-KingKDrums](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/Hosted-KingKDrums.png)
 
-![Channel-EQ](docs/images/Channel-EQ.png)
+![Hosted-KingKGuitar](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/Hosted-KingKGuitar.png)
 
-## Complete
+![Hosted-KingKVox](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/Hosted-KingKVox.png)
 
-![Complete](docs/images/Complete.png)
+![Mixer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/Mixer.png)
 
-## Components
+![Piano-Roll](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/Piano-Roll.png)
 
-![Components](docs/images/Components.png)
+![Playlist-Automation](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/Playlist-Automation.png)
 
-## Default-1920
+![Workspace](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/Workspace.png)
 
-![Default-1920](docs/images/Default-1920.png)
-
-## Factory-Instruments
-
-![Factory-Instruments](docs/images/Factory-Instruments.png)
-
-## Groove05
-
-![Groove05](docs/images/Groove05.png)
-
-## KingKGuitar
-
-![KingKGuitar](docs/images/KingKGuitar.png)
-
-## KingKVox
-
-![KingKVox](docs/images/KingKVox.png)
-
-## Language
-
-![Language](docs/images/Language.png)
-
-## Mixer-front
-
-![Mixer-front](docs/images/Mixer-front.png)
-
-## Pads05
-
-![Pads05](docs/images/Pads05.png)
-
-## Piano-front
-
-![Piano-front](docs/images/Piano-front.png)
-
-## Placement
-
-![Placement](docs/images/Placement.png)
-
-## Rack-04
-
-![Rack-04](docs/images/Rack-04.png)
-
-## view0
-
-![view0](docs/images/view0.png)
-
-## view1
-
-![view1](docs/images/view1.png)
-## Español
-![Componentes](docs/images/Componentes.png)
-
-![Finalizar](docs/images/Finalizar.png)

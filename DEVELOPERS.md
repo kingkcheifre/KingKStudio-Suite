@@ -1,0 +1,5 @@
+# Developer hub
+
+Independent developers may build free, open-source or commercial compatible plug-ins without special permission. Target Windows x64. For VST3 use the [official SDK](https://github.com/steinbergmedia/vst3sdk) under the terms of the selected version. For legacy DLLs use a lawfully available interface such as the included FST headers under their own license. Do not upload proprietary SDKs. Test scan isolation, bus layouts, parameter IDs, state reload, MIDI, editor resizing and offline render. Keep plugin IDs stable. Compatibility grants no trademark rights or endorsement.
+
+Submit an issue or pull request with the author's name, official HTTPS source, version, formats, architecture, dependencies, license and test steps. For kits provide MIDI note and velocity mappings. For presets or templates list required instruments and use relative media paths. For NAM specify amp-only or full rig and tested IR pairs. Include attribution and permission for each asset or link to the creator only. Update catalog.json, Expand.md and the bundled Catalog.html together. Never submit personal session data, protected libraries or credentials.

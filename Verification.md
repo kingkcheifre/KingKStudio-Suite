@@ -1,46 +1,46 @@
-# Suite 1.0 • v1.0.0-beta.1 • 14 December 2026
-**Windows beta.** Tests cover release components and a redirected setup using the same payload. They do not certify production installation or audio hardware.
+# KingKStudio Suite v1.1.0 — Release verification
 
-## Inputs
-Private default branches checked for DAW 0.9.0, KKD 1.0.4, KKG 0.2.1 and KKV 0.5.1. Guitar and vocal source ZIP Git blob IDs matched. DAW and Drums use the source packages verified against their latest release trees. No previous Git history imported. The public guitar components and checks were recompiled with original procedural artwork. The other three products use their component release binaries. All four staged source projects passed CMake configuration and generation with local JUCE, NAM and ASIO dependencies. A fresh end-to-end compile from the source ZIP and binary reproducibility are outstanding.
+The isolated full installation returned 0. All 687 managed files matched the manifest. All three suite editors loaded without scrollbars at 1360×768. The cabinet importer grouped 30 WAV files into 15 cabinets.
 
-## Installer tests
-- Inno Setup produced both edition EXEs. Only the redirected Public test build was executed. That build omits machine registration and shortcuts and redirects shared destinations. It uses the production components and file list.
-- English full setup and Spanish standalone Vox plus guides passed. Automated interaction captured language, component and completion screens. Spanish screens also captured. Documentation-only setup exercised in both languages.
-- All four installed app hashes and three VST3 modules with metadata matched staging. Verified 200 WAVs, 360 FLACs, drum manifest, FluidR3 GM and three Markdown guides byte for byte.
-- Simulated upgrade used an older KKD module in the standard relative path and a user WAV. An uninstall retained the preexisting module at the updated version and user WAV. Separate custom uninstall removed Vox and kept a preset marker. No test against live individual-product registry entries, real prior uninstallers, custom VST3 paths, shortcuts or machine-wide upgrade. Back up shared modules before installation. Older standalone programs can coexist.
-- No migration is attempted. Existing settings and personal libraries are referenced at their original locations. A disconnected drive or custom location can require manual relinking. No duplicate scan across arbitrary third-party directories.
+## Final checks
 
-## Automated processing
-- Installed DAW core 86 PASS, workspace 183 PASS on the same release binary, isolated suite host 28 PASS. Zero failures in these three checks. DAW checks cover synthetic recording and recall, sample playback, mixer and WAV/stem rendering at 44.1, 48 and 96 kHz. Workspace exercised instruments, EQ, clip editor, plugin discovery and insert drops.
-- Installed modules were copied into the isolated host fixture with bank staged beside KKD. Hosted Vox and Guitar effects processed signals. Drums returned distinct scheduled audio on nine pairs. Repeated mix, kick and drum bus exports had identical PCM. This does not validate discovery under real machine paths.
-- KKD tests ended with zero failures including mapping, import and deterministic grooves. Guitar checks first reported a missing fixture. With the upstream LSTM test model supplied, the new standalone harness reported zero failures including local model and cabinet checks. No private test fixtures are distributed. Tuner harness ran. The initial Vox command mistakenly received a model file in the WAV argument. Corrected with a synthetic 224 Hz harmonic WAV and completed with zero failures. No claim of human vocal audition.
-- Focusrite appeared in enumeration. The installed DAW opened Windows Audio at 44100 Hz, 441 frames, monitoring off. **Focusrite USB ASIO failed to open with 0x5.** The same error appears in earlier tests. Cause unconfirmed. No driver changes.
+- Source coverage passed. All 5,126 archived files matched the staged originals at packaging. The ZIP includes the four projects, PowerShell and Inno scripts, dependencies, factory assets, licenses and notices. CMake configured all four. NAM builds from its source files directly. No bit-for-bit rebuild was attempted.
+- An isolated test executable linked against the DAW build imported two MIDI tracks and replaced KingKDrums with Kars through the Beat Rack drop handler. Both pitches, start times, durations, velocities, channel identity and mixer assignment survived replacement and project reopen.
+- Metronome enabled and disabled renders of the same synthetic arrangement were non-silent and identical at 48 kHz, 24 bit. Both WAVs had SHA-256 a914b9ee08271b3e67d00ec054b0f8a03893423da0f7255f546814c7b8492bb4.
+- In a redirected 1.0.2 beta QA installation upgraded with the release installer, settings, project, preset and Custom Packs fixtures survived. The upgraded VST3 and VST2 instruments loaded. This test excludes global registration, physical devices and listening tests.
 
-## Open checks
-Actual instrument and microphone recording, human listening, physical MIDI, a combined four-product production session, all external host combinations, all historic regression suites, fresh pluginval, manual NAM and cabinet file-picker workflows and a full privileged install and uninstall remain unverified. Do not use these results as a claim that all acceptance checks passed.
+This report supersedes the staging notes inside the immutable source archive.
+## Installed automated checks
+- OK buffer preference
+- OK click level
+- OK first free
+- OK middle pan
+- OK extend + edge
+- OK shorten
+- OK clip clipboard
+- OK undo
+- OK redo
+- OK erase
+- OK erase undo
+- OK note handle extended
+- OK note handle shortened
+- OK note copy
+- OK sample assignment
+- OK KKD assignment
+- OK FX identity
+- OK dedicated rack migration
+- OK live instrument
+- OK random preview
+- OK arp
+- OK native lowest free
+- OK session recall
+- OK hosted recall
+- OK recent
+- OK WAV both cycles
+- OK layout 0
+- OK layout 1
+- OK layout 2
+- OK layout 3
+- OK layout 4
+- OK layout 5
 
-## Publication review
-The gallery includes real regression screenshots and installer probe images. Path-bearing captures were omitted. Missing or incomplete views include Plugin Manager, recording and audio settings, Audio Clip Editor, dedicated routing, preset lists, pedal and NAM selection, and kit import. No mockups substituted.
-
-## Distribution audit
-The updated redirected installer matched the bundled software license, trademark policy, copyright scope, three user guides, SoundFont, 200 original WAVs and 361 drum bank files. Files in the private Personal package were not added. Full software license and notices are in the installer.
-Each of 360 drum hashes matched the manifest. Source breakdown by credited collection is 234 MuldjordKit, 72 DRSKit, 30 Naked Drums, 12 Frankensnare and 12 Big Rusty Drums. See KKD/notices. The 21 font hashes match the guitar notice, with identical shared fonts across products. Kit and microphone artwork matched the original AI output files byte for byte, with embedded OpenAI provenance tags. This is a provenance check, not a legal guarantee of originality.
-All 14 legacy guitar JPEGs were excluded. No personal NAM capture, IR library or recording is included. The release tree and staged binaries were checked for known local usernames, private paths, key markers and excluded file types. The source contains public GitHub URLs, a generic JUCE path example, and compatibility lookup names. An automated scan cannot guarantee detection of every secret or third-party claim.
-The source ZIP includes JUCE 8.0.6 modules and build support, NAM sources and headers, GPLv3 ASIO headers and applicable notices. The unneeded AAX SDK and separate proprietary license PDFs are excluded. This audit records project evidence, not legal advice.
-
-
-## v1.0.1-beta.1 • Playlist Workflow Update
-Automated Windows x64 tests. 206 workspace checks passed, including pattern-to-pattern, pattern-to-audio and audio-to-pattern placement, independent mixer route and rack identity, save/reopen, undo/redo, edge trim and move without duplication, eight tool cursors, cursor-anchored zoom and both scrollbar drags. These use synthetic mouse events in a running window. The populated Playlist was visually inspected.
-The redirected English v1.0 installer was upgraded with the Spanish v1.0.1 test installer in the same directory. All six user markers survived. Application, VST3, factory WAV, SoundFont and drum bank files matched. Installed core and suite host regressions passed, including simulated recording and playback, project recall, mixer routing and WAV/stem exports. Plugin binaries match the original public release. No live ASIO recording or privileged system upgrade was performed. The earlier beta limitations remain applicable.
-The Windows installer is unsigned. An Avast CyberCapture conflict was observed during installation. If installation is interrupted, keep antivirus protection enabled, allow analysis to finish and verify the download against SHA256SUMS.txt. If it remains blocked, report the detection to Avast and the project. Do not bypass a security warning.
-
-## v1.0.2-beta.1 • Windows x64
-
-The isolated English 1.0.1 to Spanish 1.0.2 full upgrade passed. The test installer redirected application, VST3 and shared data paths. Six test files representing settings, presets, projects, libraries, recordings and personal samples survived upgrade and silent uninstall. The DAW executable was removed. Previously present shared files are deliberately protected.
-
-- 236 workspace, 86 core and 28 hosting assertions passed with the installed DAW. Synthetic recording and playback, routing, single-click and sequential preview, Stop, drag badge, Rack and Playlist drops, Escape, background search, catalog scans, NEW and review persistence, favorite storage, effects, project recall and WAV/stem rendering were exercised. Automated mouse events in a JUCE window were used. The drag badge and export form were visually inspected.
-- All 216 factory WAVs passed hash, decode and non-silence checks. A separate harness checked sample relinking, and the current loader opened prior 1.0.0 and 1.0.1 four-lane test projects. Installed bank, 360 drum FLACs, standalone and VST3 binaries matched staging.
-- Independent RIFF INFO and Vorbis comment readback passed on 16 normalized range exports across 44.1, 48, 88.2 and 96 kHz. Stereo tested at 44.1 and 88.2, mono at 48 and 96. PCM 16/24, float 32 and Vorbis were decoded again. Eight WAV and seven Vorbis fields were checked. MP3 encoding is unavailable.
-- Steinberg validator passed 94 checks. The DAW scanned and reopened both mda parameter editors. MIDI input to JX10 produced peak 0.480. Limiter output peaked at 0.610 for a 1.4 peak test sine. Fresh instances restored OSC Mix and Thresh. The initial test applied a fractional value to a discrete parameter. The follow-up used continuous controls. JX10 exposes 52 programs. Limiter has no program bank.
-- Physical recording and Focusrite ASIO, live elevated installation, independent musical audition, other hosts, every optional component combination and rebuilding the entire source archive from scratch were not tested. Existing plug-in and asset limitations remain. See RELEASE.md.

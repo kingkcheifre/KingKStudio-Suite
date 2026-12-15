@@ -1,3 +1,5 @@
+## 1.1.0 • New device preferences, adjustable metronome, drag erase, Piano Roll randomization and arpeggiation, MIDI drop, cabinet library and Expand Your Studio.
+
 # v1.0.0-beta.1 • candidate
 First combined installer. DAW 0.9.0 includes Plugin Manager and drum integration. Vox 0.5.1 and Guitar 0.2.1 retain their existing processors and identities. Drums 1.0.4 includes editable seeded grooves, keyboard pads, reviewed kit import and multi-output routing. New English and Spanish guides. No new audio processing or preset migration in this packaging revision.
 
@@ -30,3 +32,4 @@ The Windows installer is unsigned. An Avast CyberCapture conflict was observed d
 Preview is limited to the first 30 seconds. Background search is limited to 5,000 matches and eight subfolder levels. Folder expansion and loading a dropped sample can still take time on slow disks. No MP3 encoder is bundled. OGG does not write copyright. WAV uses RIFF INFO. Metadata display depends on the player. The mda effects and instrument use host parameter controls. Existing mda installations in custom directories may share IDs, so deselect extras if already installed. No third-party vocals or commercial packs. Physical recording, Focusrite ASIO and an administrator upgrade on a live system require local testing.
 
 Unsigned Windows installer. Avast CyberCapture has interrupted installation. Keep protection enabled, allow analysis to finish, verify SHA256SUMS.txt and report persistent blocks to Avast and the project. Do not bypass warnings. Back up projects, plug-ins and presets before upgrading. Previous releases remain available.
+

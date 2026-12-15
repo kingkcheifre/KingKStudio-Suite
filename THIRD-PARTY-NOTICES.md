@@ -1,4 +1,4 @@
-# Dependency review • review build only
+# KingKStudio Suite 1.1.0 • Third-party notices
 See COPYRIGHT.md, LICENSE and TRADEMARKS.md. Installed notices are under Notices. Original software is AGPL-3.0-only. Third-party materials retain their own terms.
 
 | Item | Version and provenance | Terms and action |
@@ -25,3 +25,14 @@ The source archive includes JUCE modules and build support for this target, the 
 
 ## v1.0.2 optional mda VST3 component
 See MDA-LICENSE.txt for Paul Kellett and Steinberg MIT notices and pinned upstream revisions. The component uses the Microsoft x64 VC++ runtime. OGG uses the existing JUCE codec module and its Xiph notices.
+
+## Additional Windows x64 components
+
+FST 0.177.0, GPL-3.0-or-later, from https://deb.debian.org/debian/pool/main/f/fst/fst_0.177.0.orig.tar.bz2. Host compatibility headers with fixed MSVC backing storage for key names and eight inline speaker slots. See deps/fst for source and license. No proprietary VST2 SDK is included.
+
+DISTRHO Kars 1.1.0, Windows x64 VST2, Filipe Coelho, based on karplong by Chris Cannam. ISC license. DPF uses ISC and the Xaymar compatibility header uses BSD-3-Clause. See Kars/notices for notices and Kars/DPF-Plugins-1.7 for source and build files. No separate artwork or preset banks. The macOS pugl.mm symlink is materialized as its target pugl.cpp.
+Binary source https://github.com/DISTRHO/DPF-Plugins/releases/download/v1.7/DPF-Plugins-v1.7-win64.zip
+Source https://github.com/DISTRHO/DPF-Plugins/tree/v1.7
+Kars-vst.dll SHA256 39917bef20c3a1b854cf382b2b537f4f13047c57f3f5c6d20452fe622aee3eed
+Other external catalog entries link to publisher downloads. No rights to redistribute those binaries are granted by this package.
+

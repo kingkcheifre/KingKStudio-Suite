@@ -33,7 +33,7 @@ struct StudioApp final : JUCEApplication {
       g.setFont(skin.font(17));
       g.drawText("DIGITAL AUDIO WORKSTATION     /     EST. 2014", 0, 139, 540, 24, Justification::centred);
       g.drawText(stage, 38, 201, 380, 26, Justification::centredLeft);
-      g.drawText("Crown 2.0", 400, 201, 102, 26, Justification::centredRight);
+      g.drawText(String("Crown ") + JUCE_APPLICATION_VERSION_STRING, 372, 201, 130, 26, Justification::centredRight);
       g.setColour(Colour(0xff41414c));
       g.fillRect(38, 234, 464, 3);
       g.setColour(gold);
@@ -180,7 +180,7 @@ struct StudioApp final : JUCEApplication {
       removeKeyListener(this);
     }
     kks::Frame *frame;
-    Window(bool live = true) : DocumentWindow("KingKStudio DAW", Suite::base, allButtons) {
+    Window(bool live = true) : DocumentWindow("KingKStudio DAW v" JUCE_APPLICATION_VERSION_STRING, Suite::base, allButtons) {
       setUsingNativeTitleBar(true);
       setResizable(true, true);
       setResizeLimits(800, 450, 16384, 10000);
@@ -196,10 +196,14 @@ struct StudioApp final : JUCEApplication {
     }
     void closeButtonPressed() override { JUCEApplication::getInstance()->systemRequestedQuit(); }
   };
+  struct DiscoveryTimer : Timer {
+    std::function<void()> onTimer;
+    void timerCallback() override { onTimer(); }
+  } discovery;
   bool galleryMode=false;
   std::unique_ptr<Window> window;
   const String getApplicationName() override { return "KingKStudio Suite"; }
-  const String getApplicationVersion() override { return "2.0.0"; }
+  const String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
   bool moreThanOneInstanceAllowed() override { return true; }
   void initialise(const String &args) override {
 #include "../tests/PlaylistPass.h"
@@ -781,6 +785,14 @@ struct StudioApp final : JUCEApplication {
       return;
     }
     launch(true);
+    if(SystemStats::getEnvironmentVariable("KKS_PREVIEW","")!="1"){
+      discovery.onTimer=[]{
+        File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory()
+            .getChildFile("CrownUpdates.exe").startAsProcess("--discover");
+      };
+      discovery.onTimer();
+      discovery.startTimer(90000);
+    }
   }
   std::shared_ptr<kks::Slot> shot;
   void measureFit(String phase) {

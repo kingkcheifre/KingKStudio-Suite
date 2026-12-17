@@ -124,6 +124,80 @@ if(args=="--playlist-pass" && SystemStats::getEnvironmentVariable("KKS_PREVIEW",
     test(e.midiTarget!=prior&&sound(),"hosted instrument assigned new playable destination");
     u.rackPick(101,{src.file},{});
     test(e.sampleTarget.data&&e.sampleStrip>=0&&e.midiTarget<0,"sample picker assignment");
+    auto child=rack.active(),hosted=rack.channels().getChild(rack.selected-1),native=rack.channels().getChild(rack.selected-2);
+    int sampleIndex=e.sampleStrip,pluginIndex=u.number(hosted["instrument"].toString())-1;
+    u.addLayer();auto source=rack.active();
+    test(u.linkChild(source,child,true)&&u.linkChild(source,native,true)&&u.linkChild(source,hosted,true),"link sample, native and hosted");
+    test(!u.linkChild(source,child,true)&&!u.linkChild(source,source,true),"reject duplicate and recursive layer");
+    u.moveChild(source,2,-1);
+    auto children=kks::layerChildren(source);
+    test(children.size()==3&&children[1]==hosted,"child order");
+    child.setProperty("layerTune",12,nullptr);child.setProperty("layerVelocity",50,nullptr);
+    child.setProperty("pan",-1.,nullptr);child.setProperty("volume",.5,nullptr);
+    u.bank.addNote(source,60,0,1,100);
+    s.clips.clear();s.clips.push_back({rack.pattern["id"].toString(),0,0,1,false});
+    u.changed();
+    kks::MixGraph batch;batch.build(s,u.lib);
+    auto& sampleHits=batch.channels.at(sampleIndex)->hits;
+    test(sampleHits.size()==1&&sampleHits[0].pitch==72&&sampleHits[0].velocity==25&&sampleHits[0].pan==-1.f,"sample route tune velocity volume and pan");
+    test(batch.channels.at(pluginIndex)->hits.size()==1&&batch.channels.at(prior)->hits.size()==1,"one scheduled hit per instrument");
+    u.bank.addNote(child,72,0,1,90);
+    kks::MixGraph collision;collision.build(s,u.lib);
+    test(collision.channels.at(sampleIndex)->hits.size()==1,"direct child and layer collision");
+    child.removeChild(child.getNumChildren()-1,nullptr);
+    child.setProperty("layerSolo",true,nullptr);
+    test(kks::layerChildren(source).size()==1,"solo child");
+    child.setProperty("layerMute",true,nullptr);
+    test(kks::layerChildren(source).empty(),"muted solo silent");
+    child.setProperty("layerMute",false,nullptr);u.changed();
+    auto keyboard=[&](bool usb){
+      if(usb)e.handleIncomingMidiMessage(nullptr,MidiMessage::noteOn(1,60,uint8(100)));
+      else e.pianoKey(60,true,{},e.midiTarget,100);
+      float peak=0;
+      for(int block=0;block<12;++block){
+        e.audioDeviceIOCallbackWithContext(nullptr,0,out.getArrayOfWritePointers(),2,480,{});
+        peak=jmax(peak,out.getMagnitude(0,480));
+      }
+      if(usb)e.handleIncomingMidiMessage(nullptr,MidiMessage::noteOff(1,60));
+      else e.pianoKey(60,false,{},e.midiTarget);
+      return peak>.00001f;
+    };
+    test(e.midiTarget==-2&&keyboard(false),"live sample layer");
+    child.setProperty("layerSolo",false,nullptr);u.changed();
+    test(e.layerParts.size()==3&&keyboard(true),"simulated MIDI layer");
+    hosted.setProperty("layerSolo",true,nullptr);u.changed();
+    test(e.layerParts.size()==1&&e.layerParts[0].target==pluginIndex&&keyboard(false),"live hosted solo");
+    hosted.setProperty("layerSolo",false,nullptr);
+    u.changed();
+    u.releaseKeys();
+    auto& strip=s.lanes.at(pluginIndex);
+    auto oldRack=strip.rack;
+    strip.name="Batch A";strip.autoLabel.clear();strip.mixerColour=4;
+    strip.bus=s.lanes.at(sampleIndex).rack->id;
+    // Keep the send on a different destination from the main bus.
+    strip.send=s.lanes[0].rack->id;strip.wet=.4f;
+    auto& env=s.envelopes.emplace_back();env.rack=oldRack->id;
+    auto oldPos=u.mixerPosition(pluginIndex);
+    u.moveMixer(pluginIndex,-1);
+    u.moveMixer(pluginIndex,1);
+    test(u.mixerPosition(pluginIndex)==oldPos&&strip.send==s.lanes[0].rack->id&&strip.wet==.4f,"move right retains send");
+    u.moveMixer(pluginIndex,-1);
+    test(u.mixerPosition(pluginIndex)==oldPos-1&&s.lanes[pluginIndex].rack==oldRack&&
+         !oldRack->slots.empty()&&s.envelopes.back().rack==oldRack->id,"move preserves insert and automation");
+    std::set<int> seen;
+    test(u.reaches(pluginIndex,sampleIndex,seen),"reject inverse route");
+    u.chosen=sampleIndex;
+    auto project=dir.getChildFile("Batch.kks");kks::Song copy;
+    bool recalled=u.lib.save(s,project)&&u.lib.load(project,copy);
+    test(recalled&&copy.lanes.at(pluginIndex).name=="Batch A"&&copy.lanes.at(pluginIndex).mixerColour==4&&
+      copy.lanes.at(pluginIndex).bus==strip.bus&&copy.mixerOrder==s.mixerOrder,"mixer recall");
+    auto saved=copy.patterns.getChildWithProperty("id",rack.pattern["id"]).getChildWithName("Channels").getChild(rack.selected);
+    auto restored=kks::layerChildren(saved);
+    test(restored.size()==3&&int(restored[0]["layerTune"])==12&&int(restored[0]["layerVelocity"])==50&&
+      restored[1]["instrument"]==hosted["instrument"],"layer recall");
+    test(u.linkChild(source,child,false)&&kks::layerChildren(source).size()==2&&child.getParent()==rack.channels(),"unlink preserves original");
+    u.resetMixer(pluginIndex);
+    test(u.lane().rack->id==oldRack->id&&!u.lane().rack->slots.empty()&&u.lane().bus.isEmpty(),"reset keeps generator");
     setApplicationReturnValue(failures);quit();
   });return;
 }

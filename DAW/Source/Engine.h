@@ -41,6 +41,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   uint8 liveVel[128]{};
   int panicStrip = -1;
   int lead = 0, totalLead = 0;
+  std::vector<LayerPart> layerParts;
   Lane sampleTarget;
   int sampleStrip = -1;
   std::bitset<128> liveHeld;
@@ -85,7 +86,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
           if (v.sustained)
             v.active = v.sustained = false;
     }
-    if (ix < 0)
+    if (ix == -1)
       return;
     if (live != ix) {
       pending.clear();
@@ -131,7 +132,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       v = {sample.data, 0, sample.rate / sr * std::exp2((note - 60) / 12.), true, float(velocity) / 108};
       return;
     }
-    if (target < 0)
+    if (target == -1)
       return;
     if (target != live) {
       pending.clear();
@@ -151,6 +152,17 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     for (auto &v : voices)
       v.active = false;
     pending.clear();
+    if(live==-2){
+      for(auto& part:layerParts){
+        part.voices={};
+        if(!part.sample&&isPositiveAndBelow(part.target,int(graph.channels.size()))){
+          auto& ch=*graph.channels[part.target];
+          ch.releaseLayer=true;
+          if(ch.player)ch.player->panic();
+        }
+      }
+      live=-1;tail=512;
+    }
     if (live >= 0) {
       panicStrip = live;
       pending.addEvent(MidiMessage::allNotesOff(1), 0);
@@ -195,11 +207,14 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
             same = false;
           continue;
         }
-        if (a.player && b.player && a.lane.sound.id == b.lane.sound.id) {
+        if (a.player && b.player && a.lane.sound.id == b.lane.sound.id &&
+            a.lane.sound.external==b.lane.sound.external && a.lane.sound.sfPreset==b.lane.sound.sfPreset) {
           a.player->sound = b.lane.sound;
           a.player.swap(b.player);
         }
       }
+    if(same)for(size_t j=0;j<graph.channels.size();++j)
+      next.channels[j]->releaseLayer=graph.channels[j]->releaseLayer;
     if (same && !graph.reset)
       next.reset = false;
     std::swap(graph, next);
@@ -461,7 +476,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
               }
             }
           }
-          if (graph.reset && live >= 0 && pending.isEmpty() && !sampleTarget.data) {
+          if (graph.reset && live != -1 && pending.isEmpty() && !sampleTarget.data) {
             if (pedalling)
               pending.addEvent(MidiMessage::controllerEvent(1, 64, 127), 0);
             for (int k = 0; k < 128; k++)
@@ -470,7 +485,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
           }
           graph.render(sum, position, sr, bpm, len, running, arm, mono ? mono + i : nullptr,
                        other ? other + i : nullptr, listen, -1, live, &pending,
-                       voiceCount ? &sampleBus : nullptr, sampleStrip, panicStrip);
+                       voiceCount ? &sampleBus : nullptr, sampleStrip, panicStrip,live==-2?&layerParts:nullptr);
           panicStrip = -1;
           pending.clear();
           next = i + len;

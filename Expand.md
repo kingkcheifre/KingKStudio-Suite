@@ -2,6 +2,15 @@
 
 Open Plugin Manager → Expand Studio. This offline guide accompanies the [live catalog](https://github.com/kingkcheifre/KingKStudio-Suite/blob/main/catalog.json). Downloads are optional. The full installation includes KingKVox, KingKGuitar, KingKDrums, Kars, mda JX10, mda Limiter.
 
+## Automatic local discovery
+
+Acquire trusted, licensed assets through the original links. Provider sign-in and license terms still apply. The DAW checks Downloads, Documents/KingKStudio/Downloads, the personal KKG library and named NAM, SoundFonts, IR and Drum Kits directories under Documents, Public Documents and ProgramData at startup and about every 90 seconds. No inventory is uploaded. Managed copies may persist in the roaming profile after the original download is removed.
+
+- Open Help → Expand Your Studio / Content status. The private index and shared libraries use %APPDATA%\KingKStudio\Content. Incoming accepts ambiguous drum sample names.
+- Open KKG's NAM menu or cabinet library for discovered captures and cabinet WAVs. IRs use KingKGuitar/Cabinet Library. Refresh or reopen an existing editor.
+- Select folders or SFZ files in KKD Imported Kits to review inferred mappings. MIDI appears in MIDI Grooves. Choose Beat Rack → + → SoundFonts for SF2 presets.
+- Installed means indexed. File header and NAM checks are preliminary. The instrument loader determines final compatibility. Use recognizable drum and IR names. ZIPs are limited to 4096 entries, 512 MiB supported payload and 200 MB per file. Use manual import for larger libraries, complex mappings, unsupported archives and nonstandard paths. No installers are executed.
+
 ## Instruments and effects
 
 Install Windows x64 versions. In Plugin Manager choose Add plugin for one VST3 bundle or VST2 DLL, or Add folder then Scan new. Check the format, maker and category. Drop instruments onto an empty Beat Rack row or effects into mixer slots. No 32-bit bridge. The linked developers provide their own licenses.

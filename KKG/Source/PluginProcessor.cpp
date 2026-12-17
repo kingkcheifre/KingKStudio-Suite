@@ -1919,30 +1919,37 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             s.updateText();
         }
         addAndMakeVisible(namButton);
-        namButton.onClick = [this] {
+        auto useCapture = [this](const juce::File& file) {
+            auto result = proc.loadNAM(file);
+            if (!result.startsWith("NAM:")) {
+                juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon, "NAM import", result);
+                return;
+            }
+            auto kind = juce::JSON::parse(file).getProperty("metadata", juce::var()).getProperty("gear_type", juce::var()).toString();
+            if (kind == "amp_cab" || kind == "pedal_amp_cab") proc.setParam("CabOn", 0);
+            else if (kind == "amp" || kind == "pedal_amp") proc.setParam("CabOn", 1);
+        };
+        auto browseCapture = [this,useCapture] {
             namChooser = std::make_unique<juce::FileChooser>("Load mono amp capture", juce::File{}, "*.nam");
             namChooser->launchAsync(juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles,
-                                    [this](const juce::FileChooser &f) {
-                                        if (f.getResult().existsAsFile())
-                                        {
-                                            auto file = f.getResult();
-                                            auto result = proc.loadNAM(file);
-                                            if (result.startsWith("NAM:"))
-                                            {
-                                                auto kind = juce::JSON::parse(file)
-                                                                .getProperty("metadata", juce::var())
-                                                                .getProperty("gear_type", juce::var())
-                                                                .toString();
-                                                if (kind == "amp_cab" || kind == "pedal_amp_cab")
-                                                    proc.setParam("CabOn", 0);
-                                                else if (kind == "amp" || kind == "pedal_amp")
-                                                    proc.setParam("CabOn", 1);
-                                            }
-                                            else
-                                                juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
-                                                                                       "NAM import", result);
-                                        }
-                                    });
+                                    [useCapture](const juce::FileChooser &f) {
+                if (f.getResult().existsAsFile()) useCapture(f.getResult());
+            });
+        };
+        namButton.onClick = [this,browseCapture,useCapture] {
+            auto files = Cabinets::home().getParentDirectory().getParentDirectory()
+                .getChildFile("Content/Captures").findChildFiles(juce::File::findFiles,false,"*.nam");
+            if (files.isEmpty()) { browseCapture(); return; }
+            files.sort();
+            juce::PopupMenu menu;
+            menu.addItem(1,"Browse for NAM...");
+            menu.addSectionHeader("Expand Your Studio");
+            for (int i=0;i<files.size();++i) menu.addItem(i+2,files[i].getFileNameWithoutExtension());
+            menu.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(&namButton),
+                [safe=juce::Component::SafePointer<GuitarEditor>(this),files,browseCapture,useCapture](int n){
+                    if(!safe || !n) return;
+                    if(n==1) browseCapture(); else useCapture(files[n-2]);
+                });
         };
         addAndMakeVisible(factoryCab);
         factoryCab.addItem("Paired cabinet", 1);

@@ -1,9 +1,15 @@
+#ifndef bin
 #define bin "..\pubbin"
+#endif
+#define DawFile bin + "\Standalone\KingKStudio DAW.exe"
+#define HelperFile bin + "\CrownUpdates.exe"
+#include "Version.iss"
 [Setup]
+VersionInfoVersion={#SuiteVersion}.0
 AppId=KingKStudio.Suite.Crown.2
 AppName=KingKStudio Suite 2
-AppVersion=2.0.0
-AppVerName=KingKStudio Suite v2.0.0 — The Crown Update
+AppVersion={#SuiteVersion}
+AppVerName=KingKStudio Suite v{#SuiteVersion} — The Crown Update
 AppPublisher=KingKStudio
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\KingKStudio\Suite2
@@ -17,7 +23,7 @@ UninstallDisplayIcon={app}\KingKStudio DAW\KingKStudio DAW.exe
 CreateUninstallRegKey=not IsProbe
 UsePreviousAppDir=no
 OutputDir=..\publish
-OutputBaseFilename=KingKStudio-Suite-V2.0.0
+OutputBaseFilename=KingKStudio-Suite-V{#SuiteVersion}
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=no

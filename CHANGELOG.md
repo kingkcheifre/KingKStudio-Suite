@@ -1,3 +1,11 @@
+# The Crown Update • 2.0.1
+
+- Right-click Mixer channels for naming, color, ordering, routing and confirmed reset or deletion. Double-click the name to rename.
+- Choose Beat Rack → + → Layer to play several sounds from one part with independent child controls and routing.
+- Expand Your Studio indexes supported downloads locally. Look in KKG, KKD and Beat Rack → + → SoundFonts.
+- The complete version appears beside KINGK STUDIO and follows the installed build.
+- Help checks for stable updates. The complete installer includes the updater.
+
 # The Crown Update • 2.0.0
 
 Changes since 1.1.0

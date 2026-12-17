@@ -78,7 +78,7 @@ struct Lane {
   double rate = 48000, start = 0;
   float gain = 0, pan = 0;
   bool mute = false, solo = false;
-  int height = 0, colour = 0;
+  int height = 0, colour = 0, mixerColour = -1;
   std::vector<float> peaks;
   double length() const { return trim > 0 ? trim : data ? jmax(0., duration() - offset) / ratio() : 0.; }
   void analyse() {
@@ -146,6 +146,7 @@ struct Song {
     return jlimit(1, 1048576, int(p["steps"])) * 15. / bpm;
   }
   double length(const Instance &c) const { return c.duration > 0 ? c.duration : period(c.pattern); }
+  StringArray mixerOrder;
   std::vector<Lane> lanes;
   ValueTree patterns{"Patterns"};
   double bpm = 110;
@@ -238,6 +239,7 @@ struct Library {
     doc.setAttribute("loopOut", song.outPoint);
     for (auto t : song.markers)
       doc.createNewChildElement("Marker")->setAttribute("time", t);
+    doc.setAttribute("mixerOrder",song.mixerOrder.joinIntoString(","));
     doc.setAttribute("master", song.master);
     doc.setAttribute("limiter",song.guard.enabled);
     doc.setAttribute("limInput",song.guard.input);
@@ -295,6 +297,7 @@ struct Library {
       t->setAttribute("solo", int(l.solo));
       t->setAttribute("height", l.height);
       t->setAttribute("colour", l.colour);
+      t->setAttribute("mixColour",l.mixerColour);
     }
     TemporaryFile tmp(path);
     if (!doc.writeTo(tmp.getFile()) || !parseXML(tmp.getFile()))
@@ -376,6 +379,7 @@ struct Library {
     for (auto m : doc->getChildWithTagNameIterator("Marker"))
       song.markers.push_back(num(*m, "time", 0, 864000, 0));
     song.bpm = num(*doc, "bpm", 30, 300, 110);
+    song.mixerOrder=StringArray::fromTokens(doc->getStringAttribute("mixerOrder"),",","");
     song.master = float(num(*doc, "master", -60, 6, -3));
     song.numerator = jlimit(1, 16, doc->getIntAttribute("numerator", 4));
     song.denominator = doc->getIntAttribute("denominator", 4);
@@ -400,6 +404,7 @@ struct Library {
       l.mute = t->getBoolAttribute("mute");
       l.solo = t->getBoolAttribute("solo");
       l.height = t->getIntAttribute("height") ? jlimit(36, 220, t->getIntAttribute("height")) : 0;
+      l.mixerColour=jlimit(-1,5,t->getIntAttribute("mixColour",-1));
       l.colour = jlimit(0, 5, t->getIntAttribute("colour"));
       l.sound.read(*t);
       l.eq.read(*t);

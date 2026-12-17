@@ -2002,6 +2002,11 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     g.drawImageWithin(crownLogo(),7,3,35,35,RectanglePlacement::centred);
     text("KINGK", {45, 3, 73, 37}, 18, ink, true);
     text("STUDIO", {119, 3, 96, 37}, 18, a, true);
+    const int versionX = 119 + GlyphArrangement::getStringWidthInt(skin.font(18, true), "STUDIO") + 5;
+    g.setColour(ink.withAlpha(0.72f));
+    g.setFont(skin.font(13));
+    g.drawFittedText("v" JUCE_APPLICATION_VERSION_STRING, versionX, 5, 222 - versionX, 36,
+                     Justification::centredLeft, 1);
     g.setColour(a);
     g.fillRect(0, 41, getWidth(), 2);
     if (settings) {
@@ -2029,7 +2034,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       text(String(inputs.size()) + " inputs   /   " + String(outCount) + " outputs   /   Monitoring off",
            {831, 565, 386, 25}, 15);
       text(details, {831, 591, 397, 25}, 14, dim);
-      skin.footer(g, "DAW    /    v2.0.0", 717);
+      skin.footer(g, String("DAW    /    v") + JUCE_APPLICATION_VERSION_STRING, 717);
       return;
     }
     box({5, 44, getWidth() - 10, 42}, panel, 3);
@@ -2187,11 +2192,13 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
             bus = t.name;
         text("OUT    /    " + bus, {x1 - 130, 441, 128, 24}, 14, mint, true);
       }
+      auto layout=mixerLayout();
       for (int j = 0; j <= visible; j++) {
-        int i = j ? bankStart + j - 1 : -1;
+        int pos=bankStart+j-1;
+        int i=j==0?-1:pos<int(layout.size())?layout[pos]:pos;
         auto t = i < 0 || i >= int(song.lanes.size()) ? nullptr : &song.lanes[i];
         int x = L() + j * strip;
-        auto c = i >= 0 ? tintFor(i) : a;
+        auto c = i >= 0 ? tintFor(t&&t->mixerColour>=0?t->mixerColour:i) : a;
         bool sel = masterSelected ? i < 0 : i == chosen;
         auto tone=sel?c.darker(1.65f):i<0?a.darker(3.f):j%2?panel.brighter(.07f):panel;
         ColourGradient layer(tone.brighter(.18f),0,159,tone.darker(.36f),0,float(floorY),false);

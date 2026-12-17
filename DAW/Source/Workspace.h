@@ -940,6 +940,15 @@ void syncRoll() {
   auto path = channel["path"].toString();
   int dest = number(channel["dest"].toString()) - 1, ins = number(channel["instrument"].toString()) - 1;
   String route = path + "|" + String(dest) + "|" + String(ins);
+  if(isLayer(channel)){
+    ins=-2;
+    route="layer:"+channel["layerID"].toString()+":"+channel["volume"].toString()+":"+channel["pan"].toString()+":"+channel["mute"].toString();
+    for(auto c:layerChildren(channel)){
+      for(auto key:{"instrument","dest","path","volume","pan","root","layerTune","layerVelocity"})
+        route+="|"+c[key].toString();
+      route+=":"+String(number(c["instrument"].toString()))+":"+String(number(c["dest"].toString()));
+    }
+  }
   if (channel != targetChannel || route != routeKey) {
     targetChannel = channel;
     routeKey = route;
@@ -950,7 +959,25 @@ void syncRoll() {
       if (lib.read(sample))
         sample.rate *= std::exp2((60 - jlimit(0, 127, int(channel.getProperty("root", 60)))) / 12.);
     }
+    std::vector<LayerPart> parts;
+    if(ins==-2&&!bool(channel["mute"]))for(auto c:layerChildren(channel)){
+      LayerPart p;
+      p.tune=LayerPart::transpose(c);p.velocity=LayerPart::strength(channel,c);
+      p.gain=c.getProperty("volume",1.);
+      p.pan=jlimit(-1.f,1.f,float(c["pan"])+float(channel["pan"]));
+      p.target=number(c["instrument"].toString())-1;
+      if(c["path"].toString().isNotEmpty()){
+        Lane child;
+        if(!File::isAbsolutePath(c["path"].toString()))continue;
+        child.file=File(c["path"].toString());
+        if(!lib.read(child))continue;
+        p.sample=child.data;p.target=number(c["dest"].toString())-1;
+        p.rate=child.rate*std::exp2((60-jlimit(0,127,int(c.getProperty("root",60))))/12.);
+      }else if(p.target<0)continue;
+      parts.push_back(std::move(p));
+    }
     const ScopedLock guard(engine.devices.getAudioCallbackLock());
+    engine.layerParts.swap(parts);
     engine.midiTarget = ins;
     engine.sampleTarget = sample;
     engine.sampleStrip = dest;
@@ -1193,7 +1220,7 @@ void pressNote(int n, int external = 0, double stamp = 0) {
   syncRoll();
   auto ch = beat.active();
   int target = engine.midiTarget;
-  if (target < 0 && !engine.sampleTarget.data) {
+  if (target == -1 && !engine.sampleTarget.data) {
     message = "Select a playable channel";
     return;
   }

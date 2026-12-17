@@ -51,6 +51,72 @@ struct StripFilter {
       history[head++ % 2048] = (audio.getSample(0, j) + audio.getSample(1, j)) * .5f;
   }
 };
+// Pattern-local membership survives XML round trips and pattern copies.
+// Only playable, non-layer channels can be children.
+inline bool isLayer(ValueTree c){return c["layerID"].toString().isNotEmpty();}
+inline bool playableChild(ValueTree c){
+  return !isLayer(c)&&(c["instrument"].toString().isNotEmpty()||c["path"].toString().isNotEmpty());
+}
+inline std::vector<ValueTree> layerChildren(ValueTree source,bool audible=true){
+  std::vector<ValueTree> result;
+  if(!isLayer(source))return result;
+  auto id=source["layerID"].toString();
+  for(auto c:source.getParent())
+    if(playableChild(c)&&c["layerOwner"].toString()==id)result.push_back(c);
+  std::stable_sort(result.begin(),result.end(),[](ValueTree a,ValueTree b){return int(a["layerOrder"])<int(b["layerOrder"]);});
+  if(audible){
+    bool solo=false;
+    for(auto c:result)solo|=bool(c["layerSolo"]);
+    StringArray instruments;
+    std::erase_if(result,[&](ValueTree c){
+      if(bool(c["mute"])||bool(c["layerMute"])||(solo&&!bool(c["layerSolo"])))return true;
+      auto key=c["instrument"].toString();
+      if(key.isEmpty())return false;
+      if(instruments.contains(key))return true;
+      instruments.add(key);return false;
+    });
+  }
+  return result;
+}
+struct LayerPart {
+  int target=-1,tune=0;
+  float velocity=1,gain=1,pan=0;
+  Audio sample;
+  double rate=0;
+  struct Voice {double pos=0,speed=0;float level=0;};
+  std::array<Voice,128> voices{};
+  static int transpose(ValueTree c){return jlimit(-48,48,int(c["layerTune"]));}
+  static float strength(ValueTree parent,ValueTree child){
+    return jlimit(0.f,4.f,float(parent.getProperty("volume",1.))*float(child.getProperty("layerVelocity",100))*.01f);
+  }
+  void process(MidiBuffer& keys,MidiBuffer* midi,Buffer& b,double sr,int n){
+    for(auto ev:keys){
+      auto msg=ev.getMessage();
+      if(msg.isNoteOnOrOff()){
+        int key=msg.getNoteNumber(),pitch=key+tune;
+        if(!isPositiveAndBelow(pitch,128))continue;
+        int vel=msg.isNoteOn()?jlimit(0,127,roundToInt(msg.getVelocity()*velocity)):0;
+        if(midi){
+          if(vel>0&&gain>0)midi->addEvent(MidiMessage::noteOn(1,pitch,uint8(jlimit(1,127,int(vel*gain)))),0);
+          else midi->addEvent(MidiMessage::noteOff(1,pitch),0);
+        }else if(sample){
+          voices[key]={0,rate/sr*std::exp2((pitch-60)/12.),gain*vel/127.f};
+        }
+      }else{
+        if(midi)midi->addEvent(msg,0);
+        if(msg.isAllSoundOff()||msg.isAllNotesOff())voices={};
+      }
+    }
+    if(!sample)return;
+    for(auto& v:voices)if(v.level>0){
+      for(int j=0;j<n;++j){
+        if(v.pos>=sample->getNumSamples()){v.level=0;break;}
+        for(int c=0;c<2;++c)b.addSample(c,j,sample->getSample(jmin(c,sample->getNumChannels()-1),int(v.pos))*v.level*jmin(1.f,1+(c?pan:-pan)));
+        v.pos+=v.speed;
+      }
+    }
+  }
+};
 struct MixGraph {
   ChannelEQ masterEQ;
   std::vector<Envelope> masterCurves;
@@ -87,7 +153,7 @@ struct MixGraph {
     int bus = -1, send = -1, parent = -1;
     int delay = 0, write = 0;
     Buffer delayLine;
-    bool audible = true;
+    bool audible = true, releaseLayer=false;
   };
   std::vector<std::unique_ptr<Channel>> channels;
   std::vector<int> order;
@@ -145,9 +211,17 @@ struct MixGraph {
       bool isolated = false;
       for (auto c : pat.getChildWithName("Channels"))
         isolated |= bool(c["solo"]);
-      for (auto sample : pat.getChildWithName("Channels")) {
-        if (bool(sample["mute"]) || (isolated && !bool(sample["solo"])))
-          continue;
+      for (auto source : pat.getChildWithName("Channels")) {
+        if(bool(source["mute"])||(isolated&&!bool(source["solo"])))continue;
+        bool layered=isLayer(source);
+        auto parts=layered?layerChildren(source):std::vector<ValueTree>{source};
+        for(auto sample:parts){
+        // Keep independently programmed child notes. A matching note-on wins
+        // over the Layer trigger, regardless of the order of the two rows.
+        std::set<std::pair<double,int>> programmed;
+        if(layered&&(!isolated||bool(sample["solo"])))
+          for(auto n:sample)if(n.hasType("Note")&&double(n["length"])>0)
+            programmed.emplace(double(n["beat"]),int(n["pitch"]));
         Lane item;
         auto path = sample["path"].toString();
         bool midi = path.isEmpty();
@@ -170,10 +244,16 @@ struct MixGraph {
             missing++;
         }
         int base = jlimit(0, 127, int(sample.getProperty("root", 60)));
-        for (auto note : sample) {
+        for (auto note : source) {
           if (!note.hasType("Note"))
             continue;
           int key = jlimit(0, 127, int(note["pitch"])), vel = jlimit(1, 127, int(note["velocity"]));
+          if(layered){
+            key+=LayerPart::transpose(sample);
+            if(programmed.count({double(note["beat"]),key}))continue;
+            vel=jlimit(0,127,roundToInt(vel*LayerPart::strength(source,sample)));
+            if(!vel||!isPositiveAndBelow(key,128)||float(sample.getProperty("volume",1.))<=0)continue;
+          }
           double at = double(note["beat"]) * spb, len = double(note["length"]) * spb;
           if (int(double(note["beat"]) * 4 + .001) % 2)
             at += double(pat["swing"]) * spb * .00125;
@@ -191,7 +271,7 @@ struct MixGraph {
             if (duration<=1.e-8) continue;
             ch.hits.push_back({item.data, rate, l.start + t, duration,
                                float(vel / 127.) * float(sample.getProperty("volume", 1.)),
-                               float(sample.getProperty("pan", 0.)), key,
+                               jlimit(-1.f,1.f,float(sample.getProperty("pan",0.))+(layered?float(source["pan"]):0.f)), key,
                                jlimit(1, 127, int(vel * double(sample.getProperty("volume", 1.)))),
                                midi ? sample["instrument"].toString() : sample["dest"].toString(),jlimit(0,15,int(note["technique"])),jlimit(0,2,int(note["stroke"]))});
             ch.hits.back().skip=skipped;
@@ -205,6 +285,7 @@ struct MixGraph {
             }
           }
         }
+      }
       }
     };
     for (auto &c : channels)
@@ -379,10 +460,14 @@ struct MixGraph {
   void render(Buffer &sum, double pos, double sr, double bpm, int n, bool play, int armed,
               const float *inL, const float *inR, bool listen, int stem = -1, int live = -1,
               MidiBuffer *keys = nullptr, Buffer *played = nullptr, int output = -1,
-              int panicStrip = -1) {
+              int panicStrip = -1,std::vector<LayerPart>* parts=nullptr) {
     sum.clear();
     for (auto &c : channels)
       c->work.clear();
+    if(parts&&keys)for(auto& part:*parts)if(part.sample){
+      auto& dst=isPositiveAndBelow(part.target,int(channels.size()))?channels[part.target]->work:sum;
+      part.process(*keys,nullptr,dst,sr,n);
+    }
     if (played) {
       auto &dst = isPositiveAndBelow(output, int(channels.size())) ? channels[output]->work : sum;
       for (int c = 0; c < 2; c++)
@@ -395,7 +480,8 @@ struct MixGraph {
       auto &b = ch.work;
       auto &midi = ch.midi;
       midi.clear();
-      if (id == panicStrip) {
+      if (id == panicStrip||ch.releaseLayer) {
+        ch.releaseLayer=false;
         midi.addEvent(MidiMessage::controllerEvent(1, 64, 0), 0);
         midi.addEvent(MidiMessage::allSoundOff(1), 0);
       }
@@ -429,6 +515,8 @@ struct MixGraph {
           }
         }
       }
+      if(parts&&keys)for(auto& part:*parts)
+        if(!part.sample&&part.target==id)part.process(*keys,&midi,b,sr,n);
       if (id == live && keys)
         midi.addEvents(*keys, 0, n, 0);
       if (ch.player) {

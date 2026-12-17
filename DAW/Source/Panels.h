@@ -188,7 +188,7 @@ void insertFx(PluginDescription d) {
   changed();
   engine.resume();
   openView(1);
-  bankStart = chosen / 6 * 6;
+  bankStart = mixerPosition(chosen) / 6 * 6;
   if(d.isInstrument){beat.row0=jmax(0,beat.selected-beat.rows()+1);routeKey.clear();syncRoll();}
   if (hardware)
     openEditor(f);
@@ -226,12 +226,32 @@ void rackMenu() {
   if(!plugins.empty())m.addSubMenu("Installed instruments",hosted);
   m.addItem(2,"Instrument / plug-in");
   m.addItem(3,"MIDI channel");
-  menu(m,[this,files,plugins](int n){rackPick(n,files,plugins);});
+  m.addItem(4,"Layer");
+  auto fonts=File::getSpecialLocation(File::userApplicationDataDirectory)
+      .getChildFile("KingKStudio/Content/SoundFonts").findChildFiles(File::findFiles,false,"*.sf2");
+  if(!fonts.isEmpty()){
+    fonts.sort();
+    PopupMenu choices;
+    for(int j=0;j<fonts.size();++j)choices.addItem(1000000+j,fonts[j].getFileNameWithoutExtension());
+    m.addSubMenu("SoundFonts",choices);
+  }
+  menu(m,[this,files,plugins,fonts](int n){
+    if(!isPositiveAndBelow(n-1000000,fonts.size())){rackPick(n,files,plugins);return;}
+    auto path=fonts[n-1000000].getFullPathName();
+    auto font=Sound::openBank(path);
+    if(!font||!font->presetNum){message="Incompatible SoundFont";return;}
+    PopupMenu presets;
+    for(int i=0;i<font->presetNum;++i)presets.addItem(i+1,String(i+1)+" / "+String::fromUTF8(tsf_get_presetname(font.get(),i)));
+    menu(presets,[this,path,font](int id){
+      if(id>0&&id<=font->presetNum&&!recording()&&!job)addFactory(0,false,font,path,id-1);
+    });
+  });
 }
 void rackPick(int n,const Array<File>& files,const std::vector<PluginDescription>& plugins){
     if(n==1)beat.add.triggerClick();
     else if(n==2)newTrack();
     else if(n==3)beat.addChannel({});
+    else if(n==4){addLayer();layerMenu(beat.active());}
     else if(isPositiveAndBelow(n-10,patchCount))addFactory(n-10);
     else if(isPositiveAndBelow(n-101,files.size()))beat.addChannel(files[n-101]);
     else if(isPositiveAndBelow(n-101-files.size(),int(plugins.size()))){
@@ -283,7 +303,7 @@ void newTrack() {
     if (n == 10) {
       ensureStrips(int(song.lanes.size()) + 1);
       selectLast();
-      bankStart = chosen;
+      bankStart = mixerPosition(chosen);
       changed();
       openView(1);
       return;
@@ -310,7 +330,7 @@ void newTrack() {
     selectLast();
     changed();
     openView(1);
-    bankStart = chosen / 6 * 6;
+    bankStart = mixerPosition(chosen) / 6 * 6;
     if (n != 6) {
       engine.armed = chosen;
       engine.monitor = false;
@@ -561,6 +581,7 @@ bool reaches(int from, int target, std::set<int> &seen) {
 }
 void routeMenu() {
   PopupMenu m;
+  auto origin=lane().rack->id;
   m.addSectionHeader(lane().name + "  /  Output + post-fader send");
   m.addItem(1, "Output to Master", true, lane().bus.isEmpty());
   m.addItem(2, "Disable send");
@@ -582,8 +603,8 @@ void routeMenu() {
   m.addSubMenu("Output", out);
   m.addSubMenu("Send", aux);
   m.addSubMenu("Exclusive", exclusive);
-  menu(m, [this](int n) {
-    if (!projectLoaded())
+  menu(m, [this,origin](int n) {
+    if (!projectLoaded() || lane().rack->id!=origin)
       return;
     remember();
     if (n == 3 || n == 4) {
@@ -593,12 +614,17 @@ void routeMenu() {
       song.lanes.push_back(t);
       n = 10 + 3 * (int(song.lanes.size()) - 1) + (n == 3 ? 2 : 1);
     }
+    if(n>=10){int ix=(n-10)/3;std::set<int> seen;
+      if(ix>=int(song.lanes.size())||reaches(ix,chosen,seen)){message="Routing loop prevented";return;}}
     String id = n < 10 ? String() : song.lanes.at((n - 10) / 3).rack->id;
     if (n == 2 || (n >= 10 && (n - 10) % 3 == 1)) {
       lane().send = id;
       lane().wet = .3f;
     } else {
       lane().bus = id;
+      for(auto pat:song.patterns)for(auto channel:pat.getChildWithName("Channels"))
+        if(channel["instrument"].toString()==origin)
+          channel.setProperty("output",id.isEmpty()?String("self"):id,nullptr);
       if (n >= 10 && (n - 10) % 3 == 2)
         lane().send.clear();
     }
@@ -1180,7 +1206,7 @@ void dock() {
                                                                          : i;
   };
   beat.adjust = [this](ValueTree c, int delta) {
-    setAssignment(c, jlimit(0, 512, beat.assignment(c) + delta));
+    if(!isLayer(c))setAssignment(c, jlimit(0, 512, beat.assignment(c) + delta));
   };
   beat.addFromRow = [this] { rackMenu(); };
   beat.action = [this](ValueTree c, int op) { channelAction(c, op); };
@@ -1580,7 +1606,7 @@ struct AudioView : Component, SettableTooltipClient, private Timer {
       d.masterSelected = n == 0;
       if (n) {
         d.chosen = n - 1;
-        d.bankStart = n - 1;
+        d.bankStart = d.mixerPosition(n - 1);
       }
       d.sync();
       d.openView(1);
@@ -2274,9 +2300,10 @@ void auditionPatch(int index) {
   engine.hear(sample);
   message = patches[index].name;
 }
-void addFactory(int index, bool replace = false) {
+void addFactory(int index, bool replace = false, std::shared_ptr<tsf> font={}, String path={}, int preset=0) {
+  String instrumentName=font?String::fromUTF8(tsf_get_presetname(font.get(),preset)):String(patches[index].name);
   if(patches[index].program<=-3&&StringBank::get(patches[index].program==-4).regions.empty()){message="Missing Crown Strings library";return;}
-  if (patches[index].program >= 0 && !soundBank()) {
+  if (!font && patches[index].program >= 0 && !soundBank()) {
     message = "Missing FluidR3_GM.sf2";
     return;
   }
@@ -2309,13 +2336,14 @@ void addFactory(int index, bool replace = false) {
   auto &l = song.lanes[ix];
   bool autoName=l.autoLabel==l.name||genericStrip(ix);
   l.kind = "instrument";
-  if(autoName)l.autoLabel=l.name=patches[index].name;
+  if(autoName)l.autoLabel=l.name=instrumentName;
   l.sound = {};
+  l.sound.sfPath=path;l.sound.external=font;l.sound.sfPreset=preset;
   l.sound.id = index;l.sound.metal=patches[index].program!=-4;
   c.removeProperty("path", nullptr);
   c.removeProperty("layer", nullptr);
   c.setProperty("instrument", l.rack->id, nullptr);
-  c.setProperty("name", patches[index].name, nullptr);
+  c.setProperty("name", instrumentName, nullptr);
   chosen = bound = ix;
   beat.row0 = jmax(0, beat.selected - beat.rows() + 1);
   sync();
@@ -2723,7 +2751,7 @@ void buildPanel(int page) {
           remember();
           ensureStrips(int(song.lanes.size()) + 1);
           selectLast();
-          bankStart = chosen;
+          bankStart = mixerPosition(chosen);
           changed();
         }
       });
@@ -2785,14 +2813,16 @@ void buildPanel(int page) {
   controls.add(eq);
   addAndMakeVisible(eq);
   eq->setBounds(x1 - 278, 468, 274, 198 + extra);
+  auto layout=mixerLayout();
   for (int k = 0; k <= visible; k++) {
-    int i = k == 0 ? -1 : bankStart + k - 1;
+    int pos=bankStart+k-1;
+    int i=k==0?-1:pos<int(layout.size())?layout[pos]:pos;
     int x = L() + k * strip + 2, w = strip - 4;
     Lane reserve;
     reserve.name = "(Insert " + String(i + 1)+")";
     reserve.kind = "strip";
     Lane *t = i < 0 ? nullptr : i < int(song.lanes.size()) ? &song.lanes[i] : &reserve;
-    key(
+    auto* titleKey=key(
         t ? t->name : (strip < 55 ? "SUM" : "Master"), x, 192, w,
         [this, i] {
           masterSelected = i < 0;
@@ -2803,12 +2833,13 @@ void buildPanel(int page) {
           }
           sync();
         },
-        masterSelected ? i < 0 : i == chosen)
-        ->secondary = [this, i](bool right) {
+        masterSelected ? i < 0 : i == chosen);
+    if(i>=0)titleKey->renameMixer=[this,i]{nameMixer(i);};
+    titleKey->secondary = [this, i](bool right) {
       if (i < 0)
         return;
       if (right)
-        requestRemoval(i);
+        mixerMenu(i);
       else {
         masterSelected = false;
         touchStrip(i);

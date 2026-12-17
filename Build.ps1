@@ -33,8 +33,7 @@ try {
   if($LASTEXITCODE){throw "mda build"}
   Copy-Item ../../mb/VST3/Release/mda-vst3.vst3 "$stage/VST3" -Recurse
  }finally{Pop-Location}
- & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /optimize+ "/win32icon:$PSScriptRoot/branding/KKS.ico" "/out:$stage/CrownUpdates.exe" /r:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,System.Drawing.dll,System.Windows.Forms.dll "$PSScriptRoot/Updates/CrownUpdates.cs"
- if($LASTEXITCODE){throw "Offline tool compile failed"}
+ & "$PSScriptRoot/Updates/Check.ps1" -OutputDirectory $stage
  & $ISCC Suite.iss
  if($LASTEXITCODE){throw "Installer failed"}
 }finally{Pop-Location}

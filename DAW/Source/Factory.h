@@ -41,7 +41,17 @@ constexpr int patchCount = int(std::size(patches));
 #include "Strings.h"
 struct Sound {
   int id = -1;
-  String mapPath;
+  String mapPath, sfPath;
+  int sfPreset=0;
+  std::shared_ptr<tsf> external;
+  static std::shared_ptr<tsf> openBank(const String& path){
+    if(!File::isAbsolutePath(path))return {};
+    File f(path);
+    if(!f.hasFileExtension("sf2")||f.getSize()>200000000)return {};
+    MemoryBlock bytes;
+    if(!f.loadFileAsData(bytes)||bytes.getSize()<1024)return {};
+    return {tsf_load_memory(bytes.getData(),int(bytes.getSize())),tsf_close};
+  }
   std::shared_ptr<const StringBank> custom;
   int edges[4]{25,50,75,100};
   int panL=-100,panR=100,levelL=0,levelR=0,lag=6,rightTone=-1,rightPick=-1;
@@ -67,6 +77,7 @@ struct Sound {
     if (!valid())
       return;
     auto *node = e.createNewChildElement("Factory");
+    if(sfPath.isNotEmpty()){node->setAttribute("sf2",sfPath);node->setAttribute("sfPreset",sfPreset);}
     node->setAttribute("extraStrings",extra);node->setAttribute("drop",drop);
     node->setAttribute("fretPosition",position);node->setAttribute("strum",strum);
     node->setAttribute("fretSpan",fretSpan);node->setAttribute("velocityCurve",velocityCurve);
@@ -82,6 +93,8 @@ struct Sound {
   }
   void read(XmlElement &e) {
     if (auto *node = e.getChildByName("Factory")) {
+      sfPath=node->getStringAttribute("sf2");sfPreset=node->getIntAttribute("sfPreset");
+      external=openBank(sfPath);
       extra=jlimit(0,2,node->getIntAttribute("extraStrings"));drop=jlimit(0,5,node->getIntAttribute("drop"));
       position=jlimit(0,17,node->getIntAttribute("fretPosition"));strum=jlimit(0,35,node->getIntAttribute("strum"));
       fretSpan=jlimit(0,12,node->getIntAttribute("fretSpan"));velocityCurve=jlimit(0,2,node->getIntAttribute("velocityCurve"));
@@ -142,11 +155,11 @@ struct Player {
     int program = patches[sound.id].program;
     if(program<=-3){strings=std::make_unique<Strings>(program,sound.custom.get());return;}
     if (program >= 0) {
-      auto *bank = soundBank();
+      auto *bank = sound.sfPath.isEmpty()?soundBank():sound.external.get();
       if (!bank)
         return;
-      int ix = tsf_get_presetindex(bank, 0, program);
-      if (ix < 0)
+      int ix = sound.external?sound.sfPreset:tsf_get_presetindex(bank, 0, program);
+      if (!isPositiveAndBelow(ix,bank->presetNum))
         return;
       auto &src = bank->presets[ix];
       regions.assign(src.regions, src.regions + src.regionNum);

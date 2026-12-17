@@ -307,6 +307,7 @@ struct Shelf : Component, ListBoxModel {
                           f.getFileName(),
                       f});
     };
+    auto discovered = home().getSiblingFile("Content").getChildFile("Drums");
     if (page < 0) {
       for (int i = 0; i < sections.size(); i++)
         rows.push_back(
@@ -321,6 +322,12 @@ struct Shelf : Component, ListBoxModel {
       for (int i = 0; i < kits.size(); i++)
         rows.push_back({kits[i], {}, i});
     } else if (page == 2 || page >= 11) {
+      if (page == 2) {
+        for (auto kit : discovered.findChildFiles(File::findDirectories,false)) {
+          add(kit);
+          for (auto mapping : kit.findChildFiles(File::findFiles,true,"*.sfz")) add(mapping);
+        }
+      }
       for (auto f : page == 2 ? imports : page == 11 ? favorites : page == 12 ? paths : p.missing)
         add(File(f));
     } else {
@@ -328,6 +335,7 @@ struct Shelf : Component, ListBoxModel {
         for (int i = 0; i < int(p.clips.size()); i++)
           rows.push_back({p.clips[i].name, {}, i});
       auto roots = paths;
+      if (discovered.isDirectory()) roots.addIfNotAlreadyThere(discovered.getFullPathName());
       if (page == 1)
         roots.addIfNotAlreadyThere(home().getFullPathName());
       for (auto dir : roots)
@@ -386,6 +394,7 @@ struct Shelf : Component, ListBoxModel {
       return;
     }
     if (f.isDirectory()) {
+      if (page == 2) { scan(f); return; }
       current = f;
       reload();
       return;

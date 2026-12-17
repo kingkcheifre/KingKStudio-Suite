@@ -107,7 +107,7 @@ void appMenu(int i) {
                           "New pattern|Duplicate pattern|Rename active pattern|Pattern / Song",
                           "Playlist|Beat Rack|Piano Roll|Mixer|Browser|Reset layout",
                           "Audio setup|Snap windows|Typing keyboard|Refresh browser|Manage Plugins",
-                          "Keyboard shortcuts|Recording guide|Check for updates (offline)"};
+                          "Keyboard shortcuts|Recording guide|Check for updates|About KingKStudio|Expand Your Studio / Content status"};
   list.addTokens(groups[i], "|", "");
   for (int j = 0; j < list.size(); j++)
     m.addItem(j + 1, list[j]);
@@ -139,7 +139,7 @@ void appMenu(int i) {
         remember();
         ensureStrips(int(song.lanes.size()) + 1);
         selectLast();
-        bankStart = chosen;
+        bankStart = mixerPosition(chosen);
         changed();
         openView(1);
       }
@@ -187,9 +187,19 @@ void appMenu(int i) {
         managePlugins();
     }
     if (i == 6) {
+      if(n==5){
+        auto report=File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("KingKStudio/Content/Library.txt");
+        if(!report.existsAsFile()||!report.startAsProcess())message="Content is being indexed. Please retry shortly.";
+        return;
+      }
+      if (n == 4) {
+        AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon, "About KingKStudio",
+                                         "KingKStudio DAW\nCrown v" JUCE_APPLICATION_VERSION_STRING);
+        return;
+      }
       if(n==3){
         auto helper=File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory().getChildFile("CrownUpdates.exe");
-        if(!helper.existsAsFile()||!helper.startAsProcess())message="Offline updates are available in the review installation.";
+        if(!helper.existsAsFile()||!helper.startAsProcess())message="CrownUpdates.exe missing or unavailable.";
         return;
       }
       if (n == 1)
@@ -379,6 +389,97 @@ void drawInstances(Graphics &g, int track, int y, int rh) {
   }
 }
 
+// Strip positions are presentation only. Engine, MIDI and automation retain their rack IDs.
+std::vector<int> mixerLayout(bool fill=false) const {
+  std::vector<int> slots;
+  if(song.mixerOrder.isEmpty()){
+    if(!fill)return slots;
+    for(int i=0;i<int(song.lanes.size());++i)slots.push_back(i);
+    return slots;
+  }
+  for(auto& id:song.mixerOrder){
+    int i=number(id)-1;
+    if(i>=0 && std::find(slots.begin(),slots.end(),i)==slots.end()) slots.push_back(i);
+  }
+  for(int i=0;i<int(song.lanes.size());++i)
+    if(std::find(slots.begin(),slots.end(),i)==slots.end()) slots.push_back(i);
+  return slots;
+}
+int mixerPosition(int i) const {
+  if(song.mixerOrder.isEmpty())return i;
+  auto order=mixerLayout();
+  auto it=std::find(order.begin(),order.end(),i);
+  return it==order.end()?i:int(it-order.begin());
+}
+void moveMixer(int i,int delta){
+  int pos=mixerPosition(i),to=pos+delta;
+  if(!isPositiveAndBelow(to,consoleCount()))return;
+  remember();touchStrip(jmax(pos,to));
+  auto slots=mixerLayout(true);
+  std::swap(slots[pos],slots[to]);
+  song.mixerOrder.clear();
+  for(auto slot:slots)song.mixerOrder.add(song.lanes[slot].rack->id);
+  bankStart=jlimit(jmax(0,to-visible+1),to,bankStart);
+  chosen=i;dirty=true;refreshPage();repaint();
+}
+void nameMixer(int i){
+  if(recording()||job)return;
+  touchStrip(i);
+  auto id=song.lanes[i].rack->id;
+  auto a=new AlertWindow("Rename channel","",MessageBoxIconType::NoIcon,this);
+  a->addTextEditor("name",song.lanes[i].name);
+  a->addButton("Rename",1,KeyPress(KeyPress::returnKey));
+  a->addButton("Cancel",0,KeyPress(KeyPress::escapeKey));
+  a->enterModalState(true,ModalCallbackFunction::create([w=SafePointer<Desk>(this),a,id](int result){
+    if(!result||!w||w->job||w->recording())return;
+    int ix=w->number(id)-1;
+    auto label=a->getTextEditorContents("name").trim();
+    if(ix<0||label.isEmpty())return;
+    w->remember();auto& l=w->song.lanes[ix];l.autoLabel.clear();l.name=label;
+    w->dirty=true;w->sync();
+  }),true);
+}
+void resetMixer(int i){
+  remember();chosen=i;closeEditors();engine.suspend();forkRack();
+  auto& l=lane();
+  l.gain=l.pan=l.wet=0;l.mute=l.solo=false;l.eq=ChannelEQ{};
+  l.bus.clear();l.send.clear();l.mixerColour=-1;
+  std::erase_if(l.rack->slots,[](auto& slot){return !slot->desc.isInstrument;});
+  for(auto p:song.patterns)for(auto c:p.getChildWithName("Channels"))
+    if(c["instrument"].toString()==l.rack->id)c.removeProperty("output",nullptr);
+  changed();engine.resume();sync();
+}
+void mixerMenu(int i){
+  if(recording()||job)return;
+  touchStrip(i);chosen=i;masterSelected=false;
+  auto id=lane().rack->id;
+  sync();
+  PopupMenu m,col;
+  m.addSectionHeader(lane().name);
+  m.addItem(1,"Rename channel");
+  for(int j=0;j<6;++j)col.addColouredItem(10+j,"Colour "+String(j+1),tintFor(j));
+  col.addItem(16,"Automatic");
+  m.addSubMenu("Channel colour",col);
+  m.addItem(2,"Move left",mixerPosition(i)>0);
+  m.addItem(3,"Move right",mixerPosition(i)+1<consoleCount());
+  m.addItem(4,"Route / bus / send...");
+  m.addSeparator();m.addItem(5,"Reset channel...");m.addItem(6,"Delete channel...");
+  menu(m,[this,id](int n){
+    int ix=number(id)-1;if(ix<0)return;
+    chosen=ix;masterSelected=false;
+    if(n==1)nameMixer(ix);
+    else if(n==2||n==3)moveMixer(ix,n==2?-1:1);
+    else if(n==4)routeMenu();
+    else if(n==5)AlertWindow::showAsync(MessageBoxOptions().withTitle("Reset "+lane().name+"?")
+      .withMessage("Remove effects and reset levels, EQ, colour, output and send? Keep the instrument, media and automation.")
+      .withButton("Reset").withButton("Cancel").withAssociatedComponent(this),
+      [w=SafePointer<Desk>(this),id](int answer){
+        if(w&&answer==1&&!w->job&&!w->recording()&&w->number(id))w->resetMixer(w->number(id)-1);
+      });
+    else if(n==6)requestRemoval(ix);
+    else if(n>=10&&n<=16){remember();lane().mixerColour=n==16?-1:n-10;dirty=true;repaint();}
+  });
+}
 void requestRemoval(int i, bool confirmed = false) {
   if (!isPositiveAndBelow(i, int(song.lanes.size())) || recording() || job)
     return;
@@ -409,19 +510,21 @@ void requestRemoval(int i, bool confirmed = false) {
       if (ids.contains(l.send))
         l.send.clear();
     }
+    std::erase_if(w->song.envelopes,[&](auto& a){return ids.contains(a.rack);});
+    for(auto& key:ids)w->song.mixerOrder.removeString(key);
     std::erase_if(w->song.lanes, [&](auto &l) { return ids.contains(l.rack->id); });
     w->beat.selected = 0;
     w->engine.midiTarget = -1;
     w->sync();
     w->changed();
   };
-  if (confirmed || song.lanes[i].kind != "instrument") {
+  if (confirmed) {
     eraseRack(1);
     return;
   }
   AlertWindow::showAsync(MessageBoxOptions()
                              .withTitle("Remove " + song.lanes[i].name + "?")
-                             .withMessage("This removes the instrument, its output returns and linked "
+                             .withMessage(song.lanes[i].kind!="instrument" ? "Remove this channel, its effects, automation and associated clips? Source files stay on disk." : "This removes the instrument, its output returns and linked "
                                           "notes in all patterns. The installed plug-in stays on disk.")
                              .withButton("Remove")
                              .withButton("Cancel")
@@ -442,7 +545,7 @@ int owners(int i,ValueTree* only=nullptr)const{
 bool vacant(int i)const{
   auto& t=song.lanes[i];
   if(!genericStrip(i)||t.data||t.sound.valid()||t.rack->split||!t.rack->slots.empty()||t.bus.isNotEmpty()||t.parent.isNotEmpty()||
-    t.send.isNotEmpty()||t.pattern.isNotEmpty()||t.gain||t.pan||t.wet||t.mute||t.solo||t.colour||t.eq.bypass||owners(i)||engine.armed==i)return false;
+    t.send.isNotEmpty()||t.pattern.isNotEmpty()||t.gain||t.pan||t.wet||t.mute||t.solo||t.colour||t.mixerColour>=0||t.eq.bypass||owners(i)||engine.armed==i)return false;
   ChannelEQ defaults;
   for(int j=0;j<3;j++){auto b=t.eq.bands[j];if(b.db||b.q!=1||b.bypass||b.hz!=defaults.bands[j].hz)return false;}
   for(auto& a:song.envelopes)if(a.rack==t.rack->id)return false;
@@ -464,7 +567,7 @@ void refreshNames(){
 void allocateSample(ValueTree c){
   int k=availableStrip();if(k<0)return;
   c.setProperty("dest",song.lanes[k].rack->id,nullptr);
-  chosen=bound=k;bankStart=jmax(0,k+1-visible);refreshNames();sync();
+  chosen=bound=k;bankStart=jmax(0,mixerPosition(k)+1-visible);refreshNames();sync();
 }
 void setAssignment(ValueTree c, int i,bool reroute=false) {
   if (!c.getParent().isValid() || i < 0 || i > 512)
@@ -472,8 +575,9 @@ void setAssignment(ValueTree c, int i,bool reroute=false) {
   int ins = number(c["instrument"].toString());
   int from=(ins?ins:number(c["dest"].toString()))-1;
   int to=i-1;
+  if(ins&&to>=0&&to!=from&&to<int(song.lanes.size())){std::set<int> seen;if(reaches(to,from,seen)){message="Routing loop prevented";return;}}
   if(!reroute&&i&&from>=0&&to!=from){
-    if(ins&&i<=int(song.lanes.size())){std::set<int> seen;if(reaches(to,from,seen)){message="Routing loop prevented";return;}}
+
     bool dedicated=owners(from)==1&&(song.lanes[from].kind=="strip"||song.lanes[from].kind=="instrument")&&engine.armed!=from;
     if(dedicated&&(to>=int(song.lanes.size())||vacant(to))){
       releaseKeys();remember();ensureStrips(i);
@@ -481,7 +585,7 @@ void setAssignment(ValueTree c, int i,bool reroute=false) {
       std::swap(song.lanes[from],song.lanes[to]);
       song.lanes[from].name=emptyLabel(from);
       if(generic)song.lanes[to].name=emptyLabel(to);
-      chosen=bound=to;bankStart=jmax(0,i-visible);refreshNames();sync();changed();return;
+      chosen=bound=to;bankStart=jmax(0,mixerPosition(i-1)+1-visible);refreshNames();sync();changed();return;
     }
     if(to<int(song.lanes.size())&&song.lanes[to].kind=="instrument"){message="Occupied instrument. Select a mixer strip or bus.";return;}
     PopupMenu options;options.addItem(1,"Reroute only (keep processing in place)");options.addItem(2,"Cancel");
@@ -506,7 +610,7 @@ void setAssignment(ValueTree c, int i,bool reroute=false) {
     c.setProperty("dest", id, nullptr);
   if (i) {
     chosen = i - 1;
-    bankStart = jmax(0, i - visible);
+    bankStart = jmax(0, mixerPosition(i-1)+1 - visible);
     bound = chosen;
   }
   sync();
@@ -523,6 +627,7 @@ void channelEdit(ValueTree c, int n) {
   }
   if (n == 24) {
     auto clone = c.createCopy();
+    clone.removeProperty("layerOwner",nullptr);
     int ins = number(c["instrument"].toString());
     remember();
     if (ins) {
@@ -574,7 +679,103 @@ void channelEdit(ValueTree c, int n) {
   beat.repaint();
   roll.repaint();
 }
+void addLayer(){
+  remember();releaseKeys();
+  beat.addChannel({});
+  auto source=beat.active();
+  source.setProperty("layerID",Uuid().toString(),nullptr);
+  source.setProperty("name","Layer",nullptr);
+  beat.row0=jmax(0,beat.selected-beat.rows()+1);
+  changed();beat.repaint();
+}
+bool linkChild(ValueTree layer,ValueTree c,bool add){
+  if(!isLayer(layer)||!playableChild(c)||c.getParent()!=layer.getParent())return false;
+  auto owner=c["layerOwner"].toString();
+  auto id=layer["layerID"].toString();
+  auto list=layerChildren(layer,false);
+  if(add){
+    if(owner.isNotEmpty())return false;
+    for(auto other:list)if(c["instrument"].toString().isNotEmpty()&&other["instrument"]==c["instrument"])return false;
+    remember();c.setProperty("layerOwner",id,nullptr);
+    c.setProperty("layerOrder",list.empty()?0:int(list.back()["layerOrder"])+1,nullptr);
+  }else{
+    if(owner!=id)return false;
+    remember();
+    for(auto key:{"layerOwner","layerOrder","layerMute","layerSolo","layerTune","layerVelocity"})c.removeProperty(key,nullptr);
+  }
+  changed();return true;
+}
+void moveChild(ValueTree source,int pos,int delta){
+  auto list=layerChildren(source,false);
+  if(!isPositiveAndBelow(pos,int(list.size()))||!isPositiveAndBelow(pos+delta,int(list.size())))return;
+  remember();std::swap(list[pos],list[pos+delta]);
+  int ix=0;for(auto c:list)c.setProperty("layerOrder",ix++,nullptr);
+  changed();
+}
+void childLevels(ValueTree c){
+  int ix=number(c["instrument"].toString())-1;
+  auto* a=new AlertWindow(c["name"].toString(),ix<0?"Sample controls":"Instrument mixer controls",MessageBoxIconType::NoIcon,this);
+  a->addTextEditor("gain",String(ix<0?float(c.getProperty("volume",1.))*100:song.lanes[ix].gain,2),ix<0?"Volume (%)":"Gain (dB)");
+  a->addTextEditor("pan",String((ix<0?float(c["pan"]):song.lanes[ix].pan)*100,1),"Pan (-100 to 100)");
+  a->addTextEditor("tune",String(int(c["layerTune"])),"Layer tuning (semitones)");
+  a->addTextEditor("velocity",String(int(c.getProperty("layerVelocity",100))),"Layer velocity (%)");
+  a->addButton("Apply",1,KeyPress(KeyPress::returnKey));a->addButton("Cancel",0,KeyPress(KeyPress::escapeKey));
+  a->enterModalState(true,ModalCallbackFunction::create([w=SafePointer<Desk>(this),a,c](int ok)mutable{
+    if(!w||!ok||w->job||w->recording()||c.getParent()!=w->beat.channels())return;
+    w->remember();
+    auto value=[a](String key){return a->getTextEditorContents(key).getFloatValue();};
+    auto gain=value("gain"),pan=jlimit(-1.f,1.f,value("pan")*.01f);
+    int i=w->number(c["instrument"].toString())-1;
+    if(i>=0){w->song.lanes[i].gain=jlimit(-60.f,12.f,gain);w->song.lanes[i].pan=pan;}
+    else {c.setProperty("volume",jlimit(0.f,2.f,gain*.01f),nullptr);c.setProperty("pan",pan,nullptr);}
+    c.setProperty("layerTune",jlimit(-48,48,roundToInt(value("tune"))),nullptr);
+    c.setProperty("layerVelocity",jlimit(0,200,roundToInt(value("velocity"))),nullptr);
+    w->changed();w->refreshPage();
+  }),true);
+}
+void layerMenu(ValueTree source){
+  PopupMenu m,add;
+  auto list=layerChildren(source,false);
+  std::vector<ValueTree> options;
+  for(auto c:beat.channels())if(playableChild(c)&&c["layerOwner"].toString().isEmpty()){
+    options.push_back(c);add.addItem(10000+int(options.size()),c["name"].toString());
+  }
+  m.addSectionHeader(source["name"].toString()+" / Children");
+  m.addSubMenu("Add Beat Rack child",add,!options.empty());
+  if(options.empty())m.addSectionHeader("Add a sample or instrument to the rack first");
+  int i=0;
+  for(auto c:list){
+    PopupMenu sub;int base=100+i*10;
+    sub.addItem(base,"Volume / pan / tuning / velocity...");
+    sub.addItem(base+1,"Mute",true,bool(c["layerMute"]));
+    sub.addItem(base+2,"Solo",true,bool(c["layerSolo"]));
+    sub.addItem(base+3,"Mixer assignment...",true);
+    sub.addItem(base+4,"Move up",i>0);
+    sub.addItem(base+5,"Move down",i+1<int(list.size()));
+    sub.addItem(base+6,"Remove from Layer");
+    m.addSubMenu(String(++i)+"   "+c["name"].toString()+"   /   FX "+String(beat.assignment(c)),sub);
+  }
+  m.addSeparator();m.addItem(8,"Piano Roll");m.addItem(7,"Rename");m.addItem(2,"Remove Layer only");
+  menu(m,[this,source,list,options](int n){
+    if(source.getParent()!=beat.channels())return;
+    if(n>10000){linkChild(source,options.at(n-10001),true);return;}
+    if(n<100){if(n==8)openView(3);else channelAction(source,n);return;}
+    int pos=(n-100)/10;auto c=list.at(pos);
+    if(c.getParent()!=beat.channels())return;
+    switch(n%10){
+      case 0:childLevels(c);break;
+      case 1:case 2:{auto id=n%10==1?"layerMute":"layerSolo";remember();c.setProperty(id,!bool(c[id]),nullptr);changed();break;}
+      case 3:channelAction(c,6);break;
+      case 4:case 5:moveChild(source,pos,n%10==4?-1:1);break;
+      case 6:linkChild(source,c,false);break;
+    }
+  });
+}
 void channelAction(ValueTree c, int op) {
+  if(isLayer(c)&&op!=2&&op!=7){
+    if(op==5)openView(3);else if(op!=0)layerMenu(c);
+    return;
+  }
   int ins = number(c["instrument"].toString()), ix = beat.assignment(c);
   syncRoll();
   if (op == 2) {
@@ -582,6 +783,9 @@ void channelAction(ValueTree c, int op) {
       requestRemoval(ins - 1);
     else {
       remember();
+      if(isLayer(c))for(auto child:layerChildren(c,false)){
+        for(auto key:{"layerOwner","layerOrder","layerMute","layerSolo","layerTune","layerVelocity"})child.removeProperty(key,nullptr);
+      }
       beat.channels().removeChild(c, nullptr);
       beat.selected = 0;
       changed();
@@ -593,7 +797,7 @@ void channelAction(ValueTree c, int op) {
     if (ix) {
       chosen = ix - 1;
       bound = chosen;
-      bankStart = jmax(0, ix - visible);
+      bankStart = jmax(0, mixerPosition(ix-1)+1 - visible);
       sync();
     }
     return;
@@ -606,7 +810,7 @@ void channelAction(ValueTree c, int op) {
     if (ix) {
       chosen = ix - 1;
       bound = chosen;
-      bankStart = jmax(0, ix - visible);
+      bankStart = jmax(0, mixerPosition(ix-1)+1 - visible);
       sync();
     }
     if (op == 4)
@@ -759,8 +963,10 @@ void channelAction(ValueTree c, int op) {
 }
 struct Secondary : TextButton {
   using TextButton::TextButton;
+  std::function<void()> renameMixer;
   std::function<void(bool)> secondary;
   void mouseDown(const MouseEvent &e) override {
+    if(renameMixer&&e.mods.isLeftButtonDown()&&e.getNumberOfClicks()==2){renameMixer();return;}
     if (secondary && (e.mods.isMiddleButtonDown() || e.mods.isRightButtonDown()))
       secondary(e.mods.isRightButtonDown());
     else

@@ -1,3 +1,47 @@
+#include "CrownShelf.h"
+std::weak_ptr<Slot> learnSlot;
+String learnUid;
+int learnRig=0;
+void pollBindings(){
+  std::bitset<2048> changed,pressed;
+  std::array<int,2048> values;
+  {
+    const ScopedLock lock(engine.devices.getAudioCallbackLock());
+    if(engine.ccChanged.none())return;
+    changed=engine.ccChanged;pressed=engine.ccPressed;values=engine.ccPending;engine.ccChanged.reset();engine.ccPressed.reset();
+  }
+  if(job||engine.suspended)return;
+  if(auto slot=learnSlot.lock()){
+    for(int key=0;key<2048;key++)if(changed[key]&&(!learnRig||pressed[key])){
+      slot->midiBindings.erase(key);slot->rigTriggers.erase(key);
+      if(learnRig>0)slot->rigTriggers[key]=learnRig;else slot->midiBindings[key]=learnUid;
+      learnSlot.reset();learnRig=0;dirty=true;
+      message="Assigned MIDI ch "+String(1+key/128)+" CC "+String(key%128);break;
+    }
+  }
+  for(auto& lane:song.lanes)for(auto& slot:lane.rack->slots){
+    auto* processor=slot->plugin.get();
+    if(!processor)continue;
+    if(slot->desc.name=="KingKGuitar")for(auto& pair:slot->rigTriggers){
+      if(!pressed[pair.first])continue;
+      for(int i=0;i<processor->getParameters().size();++i){
+        auto* param=processor->getHostedParameter(i);
+        if(param&&param->getName(80)=="Rig snapshot"){
+          param->beginChangeGesture();param->setValueNotifyingHost(pair.second/5.f);param->endChangeGesture();
+          dirty=true;break;
+        }
+      }
+    }
+    for(auto& pair:slot->midiBindings)if(changed[pair.first]){
+      for(int i=0;i<processor->getParameters().size();++i){
+        auto* param=processor->getHostedParameter(i);
+        if(!param||param->getParameterID()!=pair.second||!param->isAutomatable())continue;
+        param->beginChangeGesture();param->setValueNotifyingHost(values[pair.first]/127.f);param->endChangeGesture();
+        dirty=true;break;
+      }
+    }
+  }
+}
 // Internal workspace layer. The logical coordinates match the original editors.
 struct Internal : Component {
   struct Body : Component {
@@ -5,7 +49,7 @@ struct Internal : Component {
     std::function<void(const MouseEvent &, int)> mouse;
     std::function<void(const MouseEvent &, const MouseWheelDetails &)> wheel;
     void paint(Graphics &g) override {
-      g.fillAll(Colour(0xff191a23));
+      // Host frame supplies the opaque or frosted background.
       if (draw)
         draw(g);
     }
@@ -47,6 +91,14 @@ struct Internal : Component {
   } limits;
   ResizableBorderComponent border{this, &limits};
   Insert effect;
+  std::function<void(int)> presetAction;
+  struct CompareState{
+    MemoryBlock data;
+    std::map<String,float> params;
+    float power=0, trim=0;
+  } compare[2],priorState;
+  bool gainMatch=false;
+  int comparing=0;
   Viewport viewer;
   float requestedScale = 0, lastScale = -1;
   int preferredW = 0, preferredH = 0;
@@ -98,16 +150,20 @@ struct Internal : Component {
       c->addMouseListener(this, true);
   }
   ~Internal() override {
+    if(effect)effect->measure=false;
     for (auto *c : getChildren())
       c->removeMouseListener(this);
   }
   void raise() {
+    scene=0;
     toFront(false);
     if (focus)
       focus();
   }
   std::function<void()> dismiss;
   void hide() {
+    if(effect)effect->measure=false;
+    rememberWindow();
     if (dismiss)
       dismiss();
     closed = true;
@@ -138,6 +194,14 @@ struct Internal : Component {
   }
   bool fitting = false;
   R lastEditor, lastSpace;
+  float defaultFraction=.78f;
+  bool ownEditor()const{
+    return effect&&(effect->desc.name=="KingKDrums"||effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKVox");
+  }
+  void rememberWindow(){
+    if(!effect||closed||normal.isEmpty()||!viewer.getViewedComponent())return;
+    effect->windowState={normal,requestedScale,maxim};
+  }
   void attachEditor(AudioProcessorEditor *ed) {
     preferredW = jmax(1, ed->getWidth());
     preferredH = jmax(1, ed->getHeight());
@@ -147,7 +211,24 @@ struct Internal : Component {
     lastSpace = {};
     viewer.setViewedComponent(ed, true);
     viewer.setViewPosition(0, 0);
-    normal.setSize(preferredW + 4, preferredH + 31);
+    if(ownEditor()){
+      const bool drums=effect->desc.name=="KingKDrums", guitar=effect->desc.name=="KingKGuitar";
+      preferredW=drums?1216:guitar?1200:1180;
+      preferredH=drums?795:guitar?760:704;
+    }
+    auto saved=effect->windowState;
+    if(!saved.bounds.isEmpty()){
+      normal=saved.bounds;
+      requestedScale=float(saved.scale);
+      maxim=saved.maximized;
+      if(requestedScale<=0 && ed->isResizable())requestedScale=jmin((normal.getWidth()-4.f)/preferredW,(normal.getHeight()-31.f)/preferredH);
+    }else{
+      normal.setSize(preferredW+4,preferredH+31);
+      if(ownEditor()&&getParentWidth()>0&&getParentHeight()>0){
+        requestedScale=jlimit(.20f,1.f,jmin((getParentWidth()*defaultFraction-4)/preferredW,(getParentHeight()*defaultFraction-31)/preferredH));
+        normal.setSize(roundToInt(preferredW*requestedScale)+4,roundToInt(preferredH*requestedScale)+31);
+      }
+    }
   }
   // Native scale is owned by JUCE. Request only a relative zoom and read back
   // the dimensions actually accepted by the plug-in before sizing the frame.
@@ -163,7 +244,7 @@ struct Internal : Component {
     auto actual = ed->getLocalBounds();
     if (actual.isEmpty())
       return;
-    if (external && actual != lastEditor && !lastEditor.isEmpty()) {
+    if (!ownEditor() && external && actual != lastEditor && !lastEditor.isEmpty()) {
       preferredW = actual.getWidth();
       preferredH = actual.getHeight();
       requestedScale = 0;
@@ -219,6 +300,7 @@ struct Internal : Component {
     }
     if (!x && !y)
       viewer.setViewPosition(0, 0);
+    rememberWindow();
   }
   void followEditor() {
     if (!mini && !closed && effect && getParentComponent())
@@ -228,6 +310,7 @@ struct Internal : Component {
         adapt(true);
   }
   void show() {
+    if(effect&&presetAction)effect->measure=true;
     closed = mini = false;
     setVisible(true);
     fit();
@@ -257,8 +340,7 @@ struct Internal : Component {
   }
   bool applying = false;
   void moved() override {
-    if (!applying && !mini && !maxim)
-      normal = getBounds();
+    if (!applying && !mini && !maxim){normal=getBounds();rememberWindow();}
   }
   void resized() override {
     if (!applying && !mini && !maxim)
@@ -291,7 +373,7 @@ struct Internal : Component {
     }
     if (audioClip) {
       float factor = id == 6   ? jmin(1.f, w / 760.f, h / 390.f)
-                     : id == 5 ? jmin(1.f, w / 654.f, h / 235.f)
+                     : id == 5 ? jmin(1.f, w / 710.f, h / 328.f)
                                : jmin(1.f, w / 606.f, h / 444.f);
       body.setTransform(AffineTransform::scale(factor));
       body.setBounds(0, 0, int(w / factor), int(h / factor));
@@ -321,8 +403,41 @@ struct Internal : Component {
       int i = 0;
       for (auto label : {"Fit native view", "50%", "67%", "75%", "85%", "100%", "125%"})
         m.addItem(++i, label);
+      if(presetAction){
+        m.addSeparator();
+        m.addItem(11,"Store A");m.addItem(12,"Store B");
+        m.addItem(13,"Recall A",compare[0].data.getSize()>0,comparing==1);
+        m.addItem(14,"Recall B",compare[1].data.getSize()>0,comparing==2);
+        m.addItem(15,"Undo / redo preset recall",priorState.data.getSize()>0);
+        m.addItem(16,"Save user preset...");m.addItem(17,"Open file...");
+        m.addItem(18,"User library / Favorites / Recent");
+        m.addItem(19,"Import collection...");m.addItem(20,"Export user collection...");
+        m.addSeparator();
+        m.addItem(21,"Match stored RMS on A/B recall",true,gainMatch);
+        m.addItem(22,"Reset comparison trim ("+String(effect->trimDb.load(),1)+" dB)");
+        PopupMenu learn;
+        auto* proc=effect->plugin.get();
+        for(int j=0;proc&&j<proc->getParameters().size();++j){
+          auto* param=proc->getHostedParameter(j);
+          if(!param||!param->isAutomatable()||param->isMetaParameter()||param->getParameterID().isEmpty())continue;
+          learn.addItem(1000+j,param->getName(60));
+        }
+        if(effect->desc.name=="KingKGuitar"){
+          PopupMenu rigs;
+          for(int k=1;k<=5;k++)rigs.addItem(100+k,"Learn footswitch for rig "+String(k));
+          for(auto& binding:effect->rigTriggers)rigs.addItem(110000+binding.first,"Unlink rig "+String(binding.second)+" / ch "+String(1+binding.first/128)+" CC "+String(binding.first%128));
+          learn.addSubMenu("Rig snapshots",rigs);
+        }
+        learn.addItem(23,"Cancel learn");learn.addItem(24,"Clear this insert's bindings",!effect->midiBindings.empty()||!effect->rigTriggers.empty());
+        for(auto& pair:effect->midiBindings)learn.addItem(100000+pair.first,"Unlink ch "+String(1+pair.first/128)+" CC "+String(pair.first%128)+" / "+pair.second);
+        m.addSubMenu("MIDI learn",learn);
+        auto db=[](float x){return (x>=1?String("CLIP "):String())+String(Decibels::gainToDecibels(x),1);};
+        m.addSectionHeader("In "+db(effect->inPeak.load())+"   Out "+db(effect->outPeak.load())+" dBFS");
+        if(proc)m.addSectionHeader("Block CPU "+String(effect->cpuShare.load(),2)+"%   Latency "+String(proc->getLatencySamples())+" samples");
+      }
       m.showMenuAsync(PopupMenu::Options(), [p = SafePointer<Internal>(this)](int n) {
         if (n && p) {
+          if(n>10){if(p->presetAction)p->presetAction(n);return;}
           float scales[] = {0, 0, .5f, .67f, .75f, .85f, 1.f, 1.25f};
           p->maxim = false;
           p->requestedScale = scales[n];
@@ -354,16 +469,90 @@ struct Internal : Component {
     if (e.eventComponent == this && limits.finish)
       limits.finish();
   }
+  // DAW-only backdrop compositor. Rasterize lower JUCE siblings, never the desktop
+  // or native VST child surfaces. The translucent material is below all controls.
+  std::function<int()> amount;
+  std::function<bool()> movingAudio;
+  inline static thread_local bool sampling=false;
+  Image frost;
+  uint32 lastFrame=0;
+  int64 scene=0;
+  int builds=0;
+  bool glassAvailable=false;
+  void updateBackdrop() {
+    auto* stage=getParentComponent();
+    const int intensity=amount?amount():0;
+    if(sampling)return;
+    glassAvailable=false;
+    if(!stage||!intensity||getWidth()<40||getHeight()<20){frost={};scene=0;return;}
+    auto region=getBounds();
+    if(effect)region=region.withHeight(27);
+    int64 key=region.toString().hashCode64()^int64(findColour(Slider::trackColourId).getARGB());
+    bool any=false;
+    for(auto* child:stage->getChildren()){
+      if(child==this)break;
+      auto* below=dynamic_cast<Internal*>(child);
+      if(!below||!below->isVisible()||!region.intersects(below->getBounds()))continue;
+      if(below->effect){frost={};scene=0;return;}
+      any=true;
+      key=key^(below->getBounds().toString()+String(below->id)+below->title).hashCode64();
+    }
+    if(!any){frost={};scene=0;return;}
+    auto now=Time::getMillisecondCounter();
+    const bool playback=active&&movingAudio&&movingAudio();
+    if(!frost.isValid()||key!=scene||(playback&&now-lastFrame>=350)){
+      if(frost.isValid()&&now-lastFrame<55){glassAvailable=true;return;}
+      ScopedValueSetter<bool> samplingGuard(sampling,true);
+      // Cap the working image even on ultra-wide displays.
+      int w=jlimit(6,380,(region.getWidth()+6)/7),h=jlimit(4,210,(region.getHeight()+6)/7);
+      Image layer(Image::ARGB,w,h,true,SoftwareImageType());
+      if(!layer.isValid())return;
+      {
+        Graphics bg(layer);
+        bg.fillAll(Colour(0xff141620));
+        for(auto* child:stage->getChildren()){
+          if(child==this)break;
+          if(!child->isVisible()||!region.intersects(child->getBounds()))continue;
+          Graphics::ScopedSaveState guard(bg);
+          bg.addTransform(AffineTransform::translation(float(child->getX()-region.getX()),float(child->getY()-region.getY())).scaled(float(w)/region.getWidth(),float(h)/region.getHeight()));
+          bg.reduceClipRegion(child->getLocalBounds());
+          child->paintEntireComponent(bg,true);
+        }
+      }
+      ImageConvolutionKernel kernel(5);
+      kernel.createGaussianBlur(1.1f);
+      kernel.applyToImage(layer,layer,layer.getBounds());
+      frost=layer;scene=key;lastFrame=now;++builds;
+    }
+    glassAvailable=frost.isValid();
+  }
   void paint(Graphics &g) override {
-    auto a = findColour(Slider::trackColourId);
-    g.fillAll(Colour(0xff11121a));
-    g.setColour(active ? a.darker(1.65f) : Colour(0xff353744));
-    g.fillRect(0, 0, getWidth(), 27);
+    updateBackdrop();
+    auto a=findColour(Slider::trackColourId);
+    auto frame=getLocalBounds().toFloat().reduced(.55f);
+    Path edge;edge.addRoundedRectangle(frame,6);
+    Graphics::ScopedSaveState saved(g);
+    g.reduceClipRegion(edge);
+    g.fillAll(Colour(0xff181a23));
+    if(!sampling&&glassAvailable){
+      g.setImageResamplingQuality(Graphics::mediumResamplingQuality);
+      g.setOpacity(float(amount())*.01f);
+      g.drawImage(frost,0,0,getWidth(),effect?27:getHeight(),0,0,frost.getWidth(),frost.getHeight());
+      g.setOpacity(1.f);
+    }
+    auto bar=active?a.darker(1.5f):Colour(0xff333846);
+    auto shade=ColourGradient(bar.brighter(.4f).withAlpha(.86f),0,0,bar.darker(.55f).withAlpha(.69f),0,27,false);
+    shade.addColour(.15,bar.withAlpha(.82f));shade.addColour(.62,bar.darker(.18f).withAlpha(.66f));
+    g.setGradientFill(shade);g.fillRect(0,0,getWidth(),27);
+    for(int i=0;i<25;i+=3){g.setColour(Colour(0x07ffffff));g.drawHorizontalLine(i,1,float(getWidth()-1));}
+    g.setColour(Colour(0x90000000));g.fillRect(1,26,getWidth()-2,2);
+    g.setColour(active?a:Colour(0xff808698));g.fillRoundedRectangle(6.f,7.f,2.5f,13.f,1.f);
     g.setColour(Colours::white);
-    g.setFont(FontOptions(14).withStyle("Bold"));
-    g.drawText(title, 10, 1, getWidth() - 94, 24, Justification::centredLeft);
-    g.setColour(active ? a : Colour(0xff555966));
-    g.drawRect(getLocalBounds());
+    if(auto* style=dynamic_cast<Suite::Style*>(&getLookAndFeel()))g.setFont(style->font(15,true));
+    else g.setFont(FontOptions(14).withStyle("Bold"));
+    g.drawText(title,15,1,getWidth()-104,24,Justification::centredLeft);
+    g.setGradientFill(ColourGradient(active?a:Colour(0xff797e8c),0,0,Colour(0xff30333e),0,getHeight(),false));
+    g.drawRoundedRectangle(frame.reduced(.4f),5.6f,1.f);
   }
 };
 struct Stage : Component {
@@ -377,6 +566,8 @@ struct Stage : Component {
   }
 } workspace;
 bool snapping = true;
+float editorFraction=.78f;
+int glass=22;
 std::vector<std::unique_ptr<Internal>> editors;
 void magnetize(Internal &win, R &b, bool top, bool left, bool bottom, bool right) {
   workspace.gx = workspace.gy = -1;
@@ -423,6 +614,8 @@ void magnetize(Internal &win, R &b, bool top, bool left, bool bottom, bool right
   workspace.repaint();
 }
 void wire(Internal &w) {
+  w.amount=[this]{return glass;};
+  w.movingAudio=[this]{return engine.playing.load()&&!recording()&&!job;};
   w.limits.adjust = [this, &w](R &r, const R &, bool t, bool l, bool b, bool a) {
     magnetize(w, r, t, l, b, a);
   };
@@ -435,11 +628,25 @@ void wire(Internal &w) {
 }
 AudioProcessorEditor* editorFor(const Insert& fx){
   if(auto* ed=fx->plugin->createEditorIfNeeded())return ed;
-  if(fx->desc.name=="mda JX10"||fx->desc.name=="mda Limiter")
+  if(fx->desc.pluginFormatName=="VST"||fx->desc.name=="mda JX10"||fx->desc.name=="mda Limiter")
     return new GenericAudioProcessorEditor(*fx->plugin);
   return nullptr;
 }
+void targetInstrument(String id){
+  for(auto p:song.patterns){
+    int i=0;
+    for(auto c:p.getChildWithName("Channels")){
+      if(c["instrument"].toString()==id){
+        if(beat.pattern!=p)beat.choose(p);
+        beat.selected=i;song.active=p["id"].toString();syncRoll();beat.repaint();
+        message="Keyboard   /   "+c["name"].toString();return;
+      }
+      ++i;
+    }
+  }
+}
 void openEditor(Insert fx) {
+  if(fx&&fx->desc.isInstrument)for(auto& l:song.lanes)if(!l.rack->slots.empty()&&l.rack->slots.front()==fx){targetInstrument(l.rack->id);break;}
   if (!fx || !fx->plugin)
     return;
   for (auto &w : editors)
@@ -463,31 +670,102 @@ void openEditor(Insert fx) {
   auto &w = *editors.emplace_back(std::make_unique<Internal>());
   w.id = 4 + int(editors.size()) - 1;
   w.effect = fx;
+  if(fx->suiteEffect()||fx->desc.name=="KingKDrums"||fx->desc.name=="CrownBass"||fx->desc.name=="CrownGuitar"){
+    fx->measure=true;
+    w.presetAction=[this,safe=Component::SafePointer<Internal>(&w),fx](int cmd){
+      if(!safe||!fx->plugin||job||recording())return;
+      if(cmd>=110000){fx->rigTriggers.erase(cmd-110000);dirty=true;return;}
+      if(cmd>=101&&cmd<=105){learnRig=cmd-100;learnSlot=fx;message="Press a MIDI footswitch for rig "+String(learnRig);return;}
+      if(cmd>=100000){fx->midiBindings.erase(cmd-100000);dirty=true;return;}
+      if(cmd>=1000){
+        if(auto* param=fx->plugin->getHostedParameter(cmd-1000)){
+          learnRig=0;learnUid=param->getParameterID();learnSlot=fx;message="Move a MIDI controller for "+param->getName(40);
+        }return;
+      }
+      if(cmd==23||cmd==24){learnSlot.reset();if(cmd==24){fx->midiBindings.clear();fx->rigTriggers.clear();dirty=true;}return;}
+      if(cmd==21){safe->gainMatch=!safe->gainMatch;return;}
+      if(cmd==22){fx->trimDb=0;dirty=true;return;}
+      auto snapshot=[fx](){fx->save();return Internal::CompareState{fx->state,fx->controller,fx->outPower.load(),fx->trimDb.load()};};
+      auto recall=[this,safe,fx](Internal::CompareState preset){
+        if(!safe||job||recording()||!preset.data.getSize())return;
+        fx->save();safe->priorState={fx->state,fx->controller,fx->outPower.load(),fx->trimDb.load()};
+        fx->trimDb=preset.trim;
+        engine.suspend();
+        fx->plugin->setStateInformation(preset.data.getData(),int(preset.data.getSize()));
+        fx->controller=preset.params;fx->parameters(true);fx->save();
+        engine.resume();dirty=true;message="Preset loaded / "+fx->desc.name;
+      };
+      if(cmd==11||cmd==12){safe->compare[cmd-11]=snapshot();safe->comparing=cmd-10;return;}
+      if(cmd==13||cmd==14){auto dest=safe->compare[cmd-13];
+        if(safe->gainMatch)dest.trim=Slot::matchDb(safe->compare[0].power,dest.power);
+        recall(dest);safe->comparing=cmd-12;return;}
+      if(cmd==15){recall(safe->priorState);safe->comparing=0;return;}
+      auto folder=sub("Crown presets").getChildFile(fx->desc.name);folder.createDirectory();
+      auto identity=fx->desc.createIdentifierString();
+      if(cmd==16){
+        auto preset=snapshot();if(!preset.data.getSize())return;
+        chooser=std::make_unique<FileChooser>("Save user preset",folder,"*.kkstate");
+        chooser->launchAsync(FileBrowserComponent::saveMode|FileBrowserComponent::canSelectFiles|FileBrowserComponent::warnAboutOverwriting,[this,preset,identity](const FileChooser& dialog){
+          auto f=dialog.getResult();if(f==File())return;
+          auto dest=f.withFileExtension("kkstate");if(dest!=f&&dest.exists()){message="Select the full existing filename to replace";return;}
+          XmlElement doc("CrownPreset");doc.setAttribute("plugin",identity);doc.setAttribute("data",preset.data.toBase64Encoding());
+          for(auto& pair:preset.params){auto* e=doc.createNewChildElement("Control");e->setAttribute("key",pair.first);e->setAttribute("value",pair.second);}
+          message=doc.writeTo(dest)?"Preset saved":"Could not save preset";
+        });return;
+      }
+      auto open=[this,recall,identity,safe](File f){
+        if(!safe||!f.existsAsFile())return;
+        auto doc=parseXML(f);Internal::CompareState preset;
+        if(!doc||!doc->hasTagName("CrownPreset")||doc->getStringAttribute("plugin")!=identity||
+           !preset.data.fromBase64Encoding(doc->getStringAttribute("data"))){message="Invalid preset or different plug-in";return;}
+        for(auto* node:doc->getChildIterator())preset.params[node->getStringAttribute("key")]=jlimit(0.f,1.f,float(node->getDoubleAttribute("value")));
+        recall(preset);
+      };
+      if(cmd==18){
+        auto shelf=std::make_unique<CrownShelf>(folder,identity,open);
+        CallOutBox::launchAsynchronously(std::move(shelf),safe->getScreenBounds().withHeight(26),nullptr);return;
+      }
+      if(cmd==19||cmd==20){
+        bool save=cmd==20;
+        chooser=std::make_unique<FileChooser>(save?"Export user collection":"Import trusted user collection",folder,"*.kkcollection");
+        chooser->launchAsync((save?FileBrowserComponent::saveMode|FileBrowserComponent::warnAboutOverwriting:FileBrowserComponent::openMode)|FileBrowserComponent::canSelectFiles,[this,folder,identity,save](const FileChooser& d){
+          auto f=d.getResult();if(f==File())return;
+          if(save){
+            auto path=f.withFileExtension("kkcollection");
+            if(path!=f&&path.exists()){message="Select full filename to replace";return;}
+            message=CrownShelf::pack(folder,identity,path)?"Collection exported":"Empty library or export failed";
+          }else{
+            int n=CrownShelf::unpack(f,identity,folder);message=n>0?String(n)+" presets imported":"Invalid collection or write failed";
+          }
+        });return;
+      }
+      chooser=std::make_unique<FileChooser>("Open matching user preset",folder,"*.kkstate");
+      chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,[open](const FileChooser& d){open(d.getResult());});
+    };
+  }
   if (fx->desc.name == "KingKDrums")
-    w.dismiss = [fx] { fx->save(); };
-  w.title = fx->desc.name + "    v" + fx->desc.version + "    /    " + fx->desc.fileOrIdentifier;
+    w.dismiss = [s=SafePointer<Desk>(this),fx] { fx->save();if(s)s->syncRoll(); };
+  w.title = fx->desc.name + "    v" + fx->desc.version;
   message = w.title;
   workspace.addAndMakeVisible(w);
   wire(w);
+  if(fx->desc.isInstrument)w.focus=[this,fx]{
+    for(auto& l:song.lanes)if(!l.rack->slots.empty()&&l.rack->slots.front()==fx){targetInstrument(l.rack->id);break;}
+  };
+  w.defaultFraction=fx->desc.name=="KingKDrums"?jmax(.96f,editorFraction):editorFraction;
   w.attachEditor(e);
-  auto file = sub("Editor layouts")
-                  .getChildFile(String::toHexString(fx->desc.fileOrIdentifier.hashCode64()) + ".txt");
-  if (file.existsAsFile())
-    w.normal.setPosition(R::fromString(file.loadFileAsString()).getPosition());
-  auto area = workspace.getLocalBounds();
-  int offset = int(editors.size() - 1) % 4;
-
-  if (!file.existsAsFile())
-    w.normal.setPosition(16 + 18 * offset, 12 + 10 * offset);
+  if(fx->windowState.bounds.isEmpty()){
+    auto offset=18*(int(editors.size())-1)%110;
+    w.normal.setPosition(jmax(0,(workspace.getWidth()-w.normal.getWidth())/2+offset),
+                         jmax(0,(workspace.getHeight()-w.normal.getHeight())/2+offset));
+  }
   w.show();
   w.viewer.setViewPosition(0, 0);
   dirty = true;
 }
 void closeEditors() {
-  for (auto &w : editors)
-    sub("Editor layouts")
-        .getChildFile(String::toHexString(w->effect->desc.fileOrIdentifier.hashCode64()) + ".txt")
-        .replaceWithText(w->normal.toString());
+  learnSlot.reset();
+  for(auto &w:editors)w->rememberWindow();
   editors.clear();
 }
 
@@ -522,12 +800,12 @@ void resetLayout() {
     b = R();
   browser = true;
   guide = false;
-  bw = 188;
+  bw = jlimit(150,360,roundToInt(getWidth()*.14f));
   header = 148;
   row = 62;
   zoom = 1;
   origin = 0;
-  R r[] = {{478, 0, 545, 548}, {0, 191, 704, 357}, {0, 0, 478, 191}, {88, 18, 876, 458}};
+  R r[] = {{433, 0, 590, 272}, {0, 274, 1023, 274}, {0, 0, 431, 272}, {88, 18, 876, 458}};
   for (int i = 0; i < 4; i++) {
     auto &w = windows[i];
     w.normal = r[i];
@@ -548,6 +826,7 @@ void saveLayout() {
   doc.setAttribute("workspaceHeight", basisY);
   doc.setAttribute("density", density);
   doc.setAttribute("snap", int(snapping));
+  doc.setAttribute("editorFraction",double(editorFraction));doc.setAttribute("glass",glass);
   doc.setAttribute("zoom", zoom);
   doc.setAttribute("row", row);
   doc.setAttribute("header", header);
@@ -575,6 +854,7 @@ void readLayout() {
     b = R();
   density = jlimit(0, 2, doc->getIntAttribute("density", 1));
   snapping = doc->getBoolAttribute("snap", true);
+  glass=jlimit(0,36,doc->getIntAttribute("glass",22));editorFraction=float(jlimit(.70,.80,doc->getDoubleAttribute("editorFraction",.78)));
   zoom = jlimit(1., 128., doc->getDoubleAttribute("zoom", 1));
   row = jlimit(36, 130, doc->getIntAttribute("row", 60));
   header = jlimit(148, 360, doc->getIntAttribute("header", 152));
@@ -611,6 +891,11 @@ void initWindows() {
       if (i < 2)
         paintWindow(g, i);
     };
+    if(i==1)w.body.mouse=[this](auto& e,int n){
+      if(n==0&&e.mods.isMiddleButtonDown())panScroll=bankStart;
+      if(n==1&&e.mods.isMiddleButtonDown()&&e.getDistanceFromDragStart()>=4){
+        bankStart=jlimit(0,jmax(0,consoleCount()-visible),panScroll-e.getDistanceFromDragStartX()/jmax(1,strip));refreshPage();}
+    };
     if (i == 1)
       w.body.wheel = [this](auto &, const MouseWheelDetails &wheel) { scrollConsole(wheel); };
     if (!i) {
@@ -633,6 +918,11 @@ void initWindows() {
   roll.mode.setButtonText("Beat rack");
   roll.low = 48;
   roll.preview = beat.preview;
+  roll.setTooltip("Slide on keys to audition. Alt-wheel changes key height, Ctrl-wheel zooms, Shift-wheel scrolls. Middle-click for stamps, scales and tools.");
+  roll.listen=[this](int key,bool down){
+    if(!notes.count(key))
+      engine.pianoKey(key,down,engine.sampleTarget,engine.midiTarget,int(force.getValue()));
+  };
   beat.mode.onClick = [this] {
     syncRoll();
     openView(3);
@@ -668,9 +958,19 @@ void syncRoll() {
   if (roll.pattern != beat.pattern)
     roll.choose(beat.pattern);
   roll.selected = beat.selected;
-  roll.snap = beat.snap;
+
+  roll.performance=isPositiveAndBelow(ins,int(song.lanes.size()))&&song.lanes[ins].sound.valid()&&patches[song.lanes[ins].sound.id].program<=-3;
+  roll.drumMode=false;
+  if(isPositiveAndBelow(ins,int(song.lanes.size()))){
+    auto& slots=song.lanes[ins].rack->slots;
+    if(!slots.empty()&&slots.front()->crownStrings())roll.performance=true;
+    if(!slots.empty()&&slots.front()->desc.name=="KingKDrums"&&slots.front()->plugin){
+      roll.drumMode=true;roll.performance=false;
+      roll.drumNames=slots.front()->drumLabels;
+    }
+  }
   roll.velocity = beat.velocity;
-  roll.length = beat.length;
+
   roll.repaint();
 }
 void drawPage() {
@@ -758,6 +1058,7 @@ void initKeys() {
   btn(
       typing, {804, 9, 58, 27}, "Typing keyboard to piano. Z and Q start adjacent octaves.",
       [this] { releaseKeys(); }, true);
+  toggle(typing,true);
   btn(octDown, {865, 9, 24, 27}, "Octave down", [this] {
     releaseKeys();
     octave = jmax(0, octave - 1);
@@ -823,7 +1124,7 @@ void seed() {
     ValueTree ch("Channel");
     ch.setProperty("name", name, nullptr);
     ch.setProperty("path", f.getFullPathName(), nullptr);
-    song.lanes[k].name = name;
+    song.lanes[k].autoLabel=song.lanes[k].name = name;
     ch.setProperty("dest", song.lanes[k].rack->id, nullptr);
     beat.channels().addChild(ch, -1, nullptr);
     k++;
@@ -858,7 +1159,12 @@ int musical(int code) {
     }
   }
   int i = String("ZSXDCVGBHNJMQ2W3ER5T6Y7U").indexOfChar(juce_wchar(code));
-  return i < 0 ? -1 : 12 * (octave + 1) + i;
+  int base=12*(octave+1);
+  if(isPositiveAndBelow(ix,int(song.lanes.size()))){
+    auto& s=song.lanes[ix].sound;
+    if(s.valid()&&patches[s.id].program<=-3)base=jlimit(24,72,base-(patches[s.id].program==-4?24:12));
+  }
+  return i < 0 ? -1 : base+i;
 }
 void drainKeyboard() {
   std::array<Engine::Incoming, 512> queue;
@@ -904,6 +1210,7 @@ void pressNote(int n, int external = 0, double stamp = 0) {
               pos,    external != 0};
   if (n < roll.low || n >= roll.low + roll.rows())
     roll.low = jlimit(0, 128 - roll.rows(), n - 10);
+  if(instrumentWindow.isVisible())instrumentWindow.repaint();
   roll.lit.insert(n);
   roll.repaint();
 }
@@ -912,6 +1219,7 @@ void releaseNote(int n, double stamp = 0) {
     return;
   auto h = notes.at(n);
   notes.erase(n);
+  if(instrumentWindow.isVisible())instrumentWindow.repaint();
   roll.lit.erase(n);
   roll.repaint();
   if (!h.usb)
@@ -933,6 +1241,7 @@ void releaseNote(int n, double stamp = 0) {
   }
 }
 void releaseKeys() {
+  roll.audition(-1);
   while (!notes.empty())
     releaseNote(notes.begin()->first);
   held.clear();

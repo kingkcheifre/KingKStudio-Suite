@@ -4,7 +4,9 @@
 #include "PluginProcessor.h"
 #include <cstdio>
 #include "Suite.h"
+#include "../../CrownPresets.h"
 #include "SuiteChecks.h"
+#include "../../EditorFitChecks.h"
 using namespace Vox;
 using Buf=AudioBuffer<float>;
 int failures=0;
@@ -35,7 +37,118 @@ void wave(File f,Buf& b,double rate){
  if(w)w->writeFromAudioSampleBuffer(b,0,b.getNumSamples());
 }
 int main(int argc,char** argv){
- ScopedJuceInitialiser_GUI gui; if(argc>1&&String(argv[1])=="--devices"){
+ ScopedJuceInitialiser_GUI gui;
+ if(argc>1&&String(argv[1])=="--fit"){
+   auto proc=std::make_unique<Processor>();return EditorFit::run(*proc,1180,704);
+ }
+ if(argc>1&&String(argv[1])=="--crown"){
+   {
+     auto proc=std::make_unique<Processor>();
+     Component parent;Suite::PresetBank bank;
+     bank.attach(*proc,parent,"KingKVox",{0,0,110,28},[]{});
+     TemporaryFile temp(".kkcollection");auto home=temp.getFile().getSiblingFile(Uuid().toString());
+     bank.library=home;
+     auto file=home.getChildFile("Group - Vocals/Take.kkstate");
+     proc->set("output",-7);bank.select(3);
+     require(bank.store(file)&&!bank.store(file),"native preset save and overwrite protection");
+     proc->set("output",-2);bank.select(4);bank.select(5);
+     require(std::abs(proc->val("output")+7)<.01,"native A recall");
+     bank.select(7);require(std::abs(proc->val("output")+2)<.01,"native recall undo");
+     bank.select(8);require(std::abs(proc->val("output")+7)<.01,"native recall redo");
+     bank.select(6);require(std::abs(proc->val("output")+2)<.01,"native B recall");
+     require(Suite::CrownShelf::pack(home,bank.identity,temp.getFile()),"native preset export");
+     require(Suite::CrownShelf::unpack(temp.getFile(),"CrownNative/KingKGuitar/1",home)<0,"reject other product");
+     require(Suite::CrownShelf::unpack(temp.getFile(),bank.identity,home)==1,"native preset import");
+     auto files=home.findChildFiles(File::findFiles,true,"*.kkstate");
+     files.removeAllInstancesOf(file);
+     require(files.size()==1&&bank.loadState(files[0])&&std::abs(proc->val("output")+7)<.01,"recall imported preset");
+     for(auto f:files){f.deleteFile();f.getParentDirectory().deleteFile();f.getParentDirectory().getParentDirectory().deleteFile();}
+     file.deleteFile();file.getParentDirectory().deleteFile();home.deleteFile();
+   }
+   for(double sr:{44100.,48000.,96000.}){
+     Processor p;p.set("fxEnabled",1);p.set("pitchEnabled",1);p.set("pitchStrength",100);p.prepareToPlay(sr,256);
+     require(p.getLatencySamples()==roundToInt(sr*.016),"legacy pitch latency");
+     p.set("livePitch",1);p.updateLatency();require(p.getLatencySamples()==roundToInt(sr*.008),"live pitch latency");
+     Buf buf(2,256);MidiBuffer midi;buf.clear();buf.setSample(0,0,.1f);buf.setSample(1,0,.1f);
+     int first=-1;for(int b=0;b<6;b++){p.processBlock(buf,midi);for(int i=0;i<256;i++)if(first<0&&std::abs(buf.getSample(0,i))>.000001f)first=b*256+i;buf.clear();}
+     require(std::abs(first-p.getLatencySamples())<=1,"impulse arrival "+String(first));
+   }
+   Processor v;v.prepareToPlay(48000,256);v.set("fxEnabled",1);v.set("pitchEnabled",1);v.set("pitchStrength",100);
+   Buf in(2,256);MidiBuffer events;auto sing=[&]{
+     for(int n=0;n<100;n++){
+       for(int j=0;j<256;j++)for(int c=0;c<2;c++)in.setSample(c,j,.16f*std::sin(float(n*256+j)*.02879793f));
+       v.processBlock(in,events);
+     }
+   };
+   v.phrase.start();sing();v.phrase.capture=false;
+   require(v.phrase.count>18&&v.phrase.note(19)==57,"capture A3");
+   v.phrase.shift(0,v.phrase.count,3);v.phrase.apply=true;
+   auto saved=v.snapshot();v.phrase.clear();v.restore(saved);v.phrase.clock=0;sing();
+   require(std::abs(v.target.load()-261.63f)<2,"edited target C4 after recall");
+   auto& trace=v.phrase;
+   require(trace.peaks[19].load()>0,"captured amplitude after recall");
+   trace.setShape(18,23,2032,25<<4);
+   require(std::abs(trace.targetNote(19,1./22.)-60.25f)<.01f,"quarter semitone vibrato");
+   trace.setShape(18,23,2032,0);trace.shift(20,23,5);trace.setShape(20,23,15,3);
+   require(std::abs(trace.targetNote(20,0)-60.5f)<.01f,"transition from C4 to D4");
+   trace.bins[20]=59+3072;trace.bins[21]=59+3072;
+   require(trace.moveEdge(20,1)&&trace.note(20)==57&&trace.note(21)==59,"non-destructive boundary shift");
+   for(double sr:{44100.,48000.,96000.}){
+     auto tp=std::make_unique<Processor>();auto& t=*tp;
+     t.set("fxEnabled",1);t.set("pitchEnabled",1);t.set("pitchStrength",100);t.set("livePitch",1);
+     t.set("output",0);t.prepareToPlay(sr,256);
+     auto& a=t.phrase;a.origin=0;a.count=20;a.apply=true;
+     for(int k=0;k<20;++k)a.bins[k]=57+3072;
+     a.setShape(2,17,262143,(8<<11)|(5<<15));
+     auto state=t.snapshot();a.clear();t.restore(state);
+     require(a.formants(a.expression[7])==-2&&a.timing(a.expression[7])==12&&a.expression[18]==0,"note expression recall "+String(int(sr)));
+     auto pulse=[&](int timing,bool original){
+       t.prepareToPlay(sr,256);a.clock=0;a.original=original;a.setShape(2,17,15<<11,timing<<11);
+       Buf b(2,int(sr*.23));b.clear();int start=int(sr*.15);
+       b.setSample(0,start,.15f);b.setSample(1,start,.12f);process(t,b,193);
+       int peak=0;for(int i=0;i<b.getNumSamples();++i)if(std::abs(b.getSample(1,i))>std::abs(b.getSample(1,peak)))peak=i;
+       return peak-start-t.getLatencySamples();
+     };
+     require(pulse(8,false)==roundToInt(sr*.012)&&pulse(1,false)==-roundToInt(sr*.004)&&pulse(8,true)==0,"advance, delay and original alignment "+String(int(sr)));
+     auto vowel=[&](int code){
+       t.prepareToPlay(sr,256);a.clock=0;a.original=false;a.setShape(0,20,262143,code<<15);t.set("formant",1);
+       auto x=tone(sr,2,220,.12f,.38);process(t,x);return x;
+     };
+     auto plain=vowel(0),moved=vowel(3);
+     require(difference(plain,moved)>1.e-5&&std::abs(freq(moved,sr)-220)<2&&moved.getMagnitude(0,moved.getNumSamples())<1,"formant shift preserves pitch "+String(int(sr)));
+   }
+   v.set("rider",100);v.set("breath",15);v.set("denoise",15);v.set("learn",1);sing();v.set("learn",0);sing();
+   require(std::isfinite(in.getMagnitude(0,256))&&in.getMagnitude(0,256)>0,"conditioned signal");
+   auto profile=v.snapshot();Processor fresh;fresh.restore(profile);fresh.prepareToPlay(48000,256);
+   auto loaded=fresh.snapshot();
+   require(float(profile["roomProfile1"])>0&&float(loaded["roomProfile1"])==float(profile["roomProfile1"]),"learned floor survives state and prepare");
+   for(auto sr:{44100.,48000.,96000.}){
+     Processor parts;
+     for(int j=1;j<Count;++j)parts.set(enable[j],0);
+     parts.set("doubleOn",1);parts.set("double",0);parts.set("output",0);
+     auto render=[&](int channels){
+       parts.prepareToPlay(sr,256);auto source=tone(sr,channels,220,.12f,.48);process(parts,source);return source;
+     };
+     auto dry=render(2);
+     parts.set("partOn1",1);parts.set("partInterval1",7);parts.set("partPan1",-100);parts.set("partGain1",-6);
+     auto left=render(2);auto diff=difference(left,dry);
+     left.addFrom(1,0,dry,1,0,dry.getNumSamples(),-1.f);
+     require(diff>.001&&left.getMagnitude(1,0,left.getNumSamples())<1.e-5f,"voice one isolated left "+String(int(sr)));
+     left.addFrom(0,0,dry,0,0,dry.getNumSamples(),-1.f);
+     auto fifth=freq(left,sr);
+     require(std::abs(fifth-220*std::exp2(7./12))<1,"isolated fifth Hz "+String(fifth,2)+" at "+String(int(sr)));
+     parts.set("doubleOn",0);Buf silent(2,256);silent.clear();process(parts,silent);
+     parts.set("doubleOn",1);Buf resume(2,int(sr*.1));resume.clear();process(parts,resume);
+     require(resume.getMagnitude(0,resume.getNumSamples())<.00001f,"no stale harmony after bypass "+String(int(sr)));
+     parts.set("partOn2",1);parts.set("partPan2",100);parts.set("partDelay2",70);
+     parts.set("diatonic",1);parts.set("pitchScale",1);parts.set("partInterval1",2);
+     auto both=render(2);both.addFrom(1,0,dry,1,0,dry.getNumSamples(),-1.f);
+     require(both.getMagnitude(1,0,int(.069*sr))<.00001f&&both.getMagnitude(1,0,both.getNumSamples())>.001f,"second voice delay and pan "+String(int(sr)));
+     auto mono=render(1);parts.set("partFormant1",3);auto altered=render(1);
+     require(difference(mono,altered)>1.e-5&&std::isfinite(rms(altered))&&altered.getMagnitude(0,altered.getNumSamples())<1,"mono formant adjustment "+String(int(sr)));
+   }
+   return failures;
+ } if(argc>1&&String(argv[1])=="--devices"){
   AudioDeviceManager manager;
   for(auto* t:manager.getAvailableDeviceTypes()){
    t->scanForDevices();

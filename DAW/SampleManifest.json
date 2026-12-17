@@ -1942,5 +1942,113 @@
     "license": "AGPL-3.0-only",
     "attribution": "KingKStudio original synthesis. See COPYRIGHT.md",
     "sha256": "3c558d2f81e10dd4bff351b074245dca4fdab15689b8db39369128235a7d7e10"
+  },
+  {
+    "originalFilename": "Chords Cm 124 BPM.mid",
+    "path": "MIDI/Chords Cm 124 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "d2521de084dfde8ba349598cebc2429608f9cc8bf92093b89e3d48aadf95d597"
+  },
+  {
+    "originalFilename": "Chords Cm 140 BPM.mid",
+    "path": "MIDI/Chords Cm 140 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "701fbcf788046fe475b3574e8f1af6c50f5b2ed223da186dc348de677926b40c"
+  },
+  {
+    "originalFilename": "Chords Cm 84 BPM.mid",
+    "path": "MIDI/Chords Cm 84 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "e948c56f6a13d6cf962d7ec6b934eb8080e414bae042a7b362729a86b98c9a25"
+  },
+  {
+    "originalFilename": "Chords Cm 96 BPM.mid",
+    "path": "MIDI/Chords Cm 96 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "1e87900e0517a31a09f61aa90901229a0544c95ecb054f838f759dd528b89fe9"
+  },
+  {
+    "originalFilename": "Groove 124 BPM.mid",
+    "path": "MIDI/Groove 124 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "c3eb277f17f0ceb5ec0b4c339f55b9beae4e3b48e94cb7646a2da25cca8d7342"
+  },
+  {
+    "originalFilename": "Groove 140 BPM.mid",
+    "path": "MIDI/Groove 140 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "21cb39cec697700aac0470ea2edb46ca4801873314d14e05468e5ab4e1527c89"
+  },
+  {
+    "originalFilename": "Groove 84 BPM.mid",
+    "path": "MIDI/Groove 84 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "80ea392ffbf6c08411138b66a6e26d31826d2864b0c0ddd6dca3c47a6ffb0a68"
+  },
+  {
+    "originalFilename": "Groove 96 BPM.mid",
+    "path": "MIDI/Groove 96 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "2007478f28044bfac0ae5a58b112ee0f22c3eed1e9d2193d3ade0b7c6fea0526"
+  },
+  {
+    "originalFilename": "Melody Cm 124 BPM.mid",
+    "path": "MIDI/Melody Cm 124 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "ffeefa16de8e1a1df8fed48f6cba560b8745d6696dfcdcc59ea15b0e0d4cd4b7"
+  },
+  {
+    "originalFilename": "Melody Cm 140 BPM.mid",
+    "path": "MIDI/Melody Cm 140 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "bd917eca8a38ba39f93cfccc7fc27651f77486be81512afabdab11f687f57c2f"
+  },
+  {
+    "originalFilename": "Melody Cm 84 BPM.mid",
+    "path": "MIDI/Melody Cm 84 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "b3baf2b8025debe9cfc4705fd9df4001156f428610a3c56cab26e12399e8746a"
+  },
+  {
+    "originalFilename": "Melody Cm 96 BPM.mid",
+    "path": "MIDI/Melody Cm 96 BPM.mid",
+    "author": "KingKStudio",
+    "sourceURL": "Private RC2 original MIDI sequence",
+    "license": "AGPL-3.0-only",
+    "attribution": "Original RC2 patterns",
+    "sha256": "0584f168c0d032e93a6c67cbe0c555c4fbf43cd5356ca3b4368dca46d3453ac1"
   }
 ]

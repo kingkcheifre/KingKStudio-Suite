@@ -1,15 +1,45 @@
-# KingKStudio Suite v1.1.0 — Official Public Release
+# KingKStudio Suite v2.0.0 — The Crown Update
 
-[Windows x64 installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/KingKStudio-Suite-V1.1.0.exe) · [Complete corresponding source](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/KingKStudio-Suite-V1.1.0-Source.zip) · [SHA-256](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/SHA256SUMS.txt) · [Verification](Verification.md)
+[Download the Windows x64 installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.0/KingKStudio-Suite-V2.0.0.exe) · [Matching source](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.0/KingKStudio-Suite-V2.0.0-Source.zip) · [Release gallery](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v2.0.0)
 
-Use the linked source ZIP for this release. GitHub's automatic tag snapshots and historical component folders do not contain the complete release build. The installer is unsigned. Compare its hash before running it.
+![Crown production workspace](gallery/Workspace.png)
 
+Record vocals, arrange drums and play guitar or bass in one Windows x64 workspace. Open **KingKStudio Suite 2** after [installation](INSTALL.md).
 
-![Workspace and hosted instruments](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v1.1.0/Feature.png)
+## Start a session
 
-Arrange patterns, record audio, edit MIDI and mix with KingKVox, KingKGuitar and KingKDrums. The full installation includes Kars, mda JX10 and Limiter, factory samples and the GM sound bank.
+1. Open **Audio setup** and choose your driver, input and output. Use headphones before enabling monitoring.
+2. Open **Recording** on the toolbar, choose the physical input and select a mixer channel. **Hide >** gives the space back to the Playlist without interrupting a take. Use **< Recording** to reopen the panel. Its visibility is saved on normal exit.
+3. Click **+ Drop samples here** in the Beat Rack to browse samples, installed instrument plug-ins and factory instruments. New instruments get a mixer destination automatically. Try **Virtual Guitar**, **Virtual Bass** or **Double-Tracked Guitar**. Play with the typing keyboard, MIDI or Piano Roll. Try a factory MIDI phrase and edit its articulation in the performance lane.
+4. Use Pattern mode to audition a part and Song mode to play the Playlist. Route through the Mixer and save a copy before changing an older project.
 
-Use a 64-bit Windows PC with an audio device. See [English setup](docs/EN.md), [instalación](docs/ES.md), [gallery](GALLERY.md), [Expand Your Studio](Expand.md), [build instructions](BUILD.md) and [verification and limitations](Verification.md).
+## Arrange with a single selection
 
-Original software remains AGPL-3.0-only. See [third-party terms](THIRD-PARTY-NOTICES.md) and [brand policy](TRADEMARKS.md). External downloads are governed by their creators.
+Select an audio take or pattern and click an empty space to repeat it. Switch to Paint and drag to fill the intervening positions. The source stays selected across tool changes, including the offset and duration of a chopped pattern. Undo reverses the whole stroke. Drag the squares below an audio clip's title for fades, or choose Chop from the clip menu for four rhythmic variations.
 
+![Beat Rack addition menu](gallery/Add-Instrument.jpg)
+![Arrangement and automation](gallery/Playlist-Automation.png)
+
+## Included
+
+- Floating Playlist, Beat Rack, Piano Roll and Mixer, six themes, automation, channel EQ and WAV/OGG export.
+- KingKVox for vocal processing, KingKGuitar for live guitar and bass, KingKDrums for drums and grooves. All three include standalone and VST3 builds.
+- CrownGuitar and CrownBass instruments bundled exclusively with the DAW, sampled strings, factory phrases, Kars, mda JX10 and mda Limiter.
+- Expand Your Studio for compatible third-party downloads. Obtain your own licensed NAM models and cabinet WAVs. Avoid adding a cabinet to an already miked full-rig capture.
+
+![KingKGuitar hosted inside KingKStudio](gallery/Hosted-KingKGuitar.png)
+![KingKVox hosted inside KingKStudio](gallery/Hosted-KingKVox.png)
+![KingKDrums hosted inside KingKStudio](gallery/Hosted-KingKDrums.png)
+
+See [changes](CHANGELOG.md) and [known limitations](LIMITATIONS.md). The original software is AGPL-3.0-only. The name and logo are reserved separately. See Notices/COPYRIGHT.md, Notices/TRADEMARKS.md and Notices/THIRD-PARTY-NOTICES.md. The matching source package is KingKStudio-Suite-V2.0.0-Source.zip.
+
+## Production gallery
+
+[Beat Rack](gallery/Beat-Rack.png) · [Piano Roll](gallery/Piano-Roll.png) · [Mixer](gallery/Mixer.png) · [Recording](gallery/Recording.png) · [Factory content](gallery/Library.png) · [Plug-in library](gallery/Plugin-Library.jpg) · [Startup](gallery/Splash.png)
+
+![Crown Guitar](gallery/Hosted-CrownGuitar.png)
+![Crown Bass](gallery/Hosted-CrownBass.png)
+
+[All 15 production screenshots](GALLERY.md) · [Verification](Verification.md) · [SHA-256](SHA256SUMS.txt) · [Previous stable release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v1.1.0)
+
+For a build with the dependencies, samples and factory banks, download the **matching source ZIP** linked above. The Git checkout contains the application code and documentation. GitHub’s automatic source bundles omit the large build inputs. See [build instructions](BUILD.md).

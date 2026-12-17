@@ -1,0 +1,55 @@
+Optional Windows VST3 component / Componente VST3 opcional
+mda JX10 and mda Limiter, Paul Kellett, Steinberg VST3 SDK 3.8.1
+https://github.com/steinbergmedia/vst3_public_sdk/tree/586dc5e6c8012c3e4b01c79389375cbe96bdb1da/samples/vst/mda-vst3
+Two-class build with original UIDs, factory parameters and author branding. Factory registration and build list limited to these two plugins. No external banks. VST is a trademark of Steinberg Media Technologies GmbH. No endorsement.
+Compilación de dos clases con identificadores originales. Sin bancos externos ni patrocinio.
+/*
+ *  mdafactory.cpp
+ *  mda-vst3
+ *
+ *  Created by Arne Scheffler on 6/13/08.
+ *
+ *  mda VST Plug-ins
+ *
+ *  Copyright (c) 2008 Paul Kellett
+ *
+ *  Permission is hereby granted, free of charge, to any person obtaining a copy of this software
+ * and associated documentation files (the "Software"), to deal in the Software without restriction,
+ * including without limitation the rights to use, copy, modify, merge, publish, distribute,
+ * sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions: The above copyright notice and this
+ * permission notice shall be included in all copies or substantial portions of the Software.
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+ * NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
+ * DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ */
+MIT License
+
+Copyright (c) 2026, Steinberg Media Technologies GmbH
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+vst3sdk 3cdf9ca5d1f5b1b21e0a86832aa4abe55607bd96
+vst3_base fcf9da0bd27a16f7f03773a3a39822f28f5c8477
+vst3_cmake 054c9143cbb8d47fc4694e473f2ee3b4d951a8f5
+vst3_pluginterfaces 4f547e8e102b47de4a8b8aaf343c73b700786372
+vst3_public_sdk 586dc5e6c8012c3e4b01c79389375cbe96bdb1da

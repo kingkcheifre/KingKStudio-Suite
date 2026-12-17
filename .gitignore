@@ -1,0 +1,11 @@
+/DAW/FluidR3_GM.sf2
+**/build/
+**/.vs/
+*.exe
+*.pdb
+*.nam
+*.vst3
+*.dll
+*.zip
+*.kkg
+*.env

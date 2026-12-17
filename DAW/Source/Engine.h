@@ -5,11 +5,15 @@
 namespace kks {
 struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   AudioDeviceManager devices;
+  std::atomic<bool> outputReceived{false};
   TimeSliceThread disk{"KingK disk writer"};
   Library samples;
-  std::atomic<int> armed{-1};
+  std::atomic<int> armed{-1},monitorStrip{-1};
   std::atomic<bool> suspended{false};
   MixGraph graph;
+  OutputGuard guardFX;
+  GuardSettings guardConfig;
+  std::atomic<float> reduction{0};
   Buffer sum{2, 512};
   void suspend() {
     const ScopedLock guard(devices.getAudioCallbackLock());
@@ -18,6 +22,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   void resume() { suspended = false; }
   std::unique_ptr<Capture> rec;
   double loopIn = 0, end = 0, sr = 48000, bpm = 110, position = 0;
+  std::atomic<float> clickLevel{1.f};
   bool running = false, click = false, loop = false;
   float master = 1;
   int numerator = 4, denominator = 4;
@@ -40,6 +45,9 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   int sampleStrip = -1;
   std::bitset<128> liveHeld;
   bool pedalling = false;
+  // Coalesce high-rate controller input until the next GUI tick.
+  std::array<int,2048> ccPending{};
+  std::bitset<2048> ccChanged,ccPressed;
   void handleIncomingMidiMessage(MidiInput *, const MidiMessage &msg) override {
     if (!msg.isNoteOnOrOff() && !msg.isController() && !msg.isPitchWheel())
       return;
@@ -63,6 +71,12 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       silenceKeys();
       inputEvents[inputCount++] = {-1, 0, 0};
       return;
+    }
+    if(msg.isController()&&msg.getControllerNumber()<120){
+      int key=(msg.getChannel()-1)*128+msg.getControllerNumber();
+      ccPending[key]=msg.getControllerValue();
+      ccChanged.set(key);
+      if(msg.getControllerValue()>=64)ccPressed.set(key);
     }
     if (msg.isControllerOfType(64)) {
       pedalling = msg.getControllerValue() >= 64;
@@ -193,6 +207,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     bpm = s.bpm;
     numerator = s.numerator;
     denominator = s.denominator;
+    guardConfig=s.guard;guardFX.setup(guardConfig,sr);
     master = Decibels::decibelsToGain(s.master, -60.f);
     click = s.click;
     loop = s.loop;
@@ -213,6 +228,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   void seek(double t) {
     const ScopedLock guard(devices.getAudioCallbackLock());
     if (!rec) {
+      guardFX.clear();
       cursor = position = jmax(0., t);
       graph.reset = true;
     }
@@ -295,12 +311,22 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     return result;
   }
   void audioDeviceAboutToStart(AudioIODevice *d) override {
+    outputReceived = false;
+    const auto previousRate = sr;
     sr = d->getCurrentSampleRate();
+    if (previousRate > 0 && sr > 0) {
+      ratio *= previousRate / sr;
+      for (auto& voice : voices)
+        if (voice.active) voice.speed *= previousRate / sr;
+    }
+    graph.reset = true;
+    guardFX.setup(guardConfig,sr);guardFX.clear();
     if (!suspended)
       graph.prepare(sr);
     monitor = false;
   }
   void audioDeviceStopped() override {
+    outputReceived = false;
     monitor = false;
     running = playing = false;
     if (rec)
@@ -327,6 +353,14 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
         FloatVectorOperations::clear(out[c], n);
     if (suspended)
       return;
+    // Some backends expose sparse physical channel slots, others pack the active pair.
+    float* activeOutputs[2]{};
+    int activeCount = 0;
+    for (int c = 0; c < no && activeCount < 2; ++c)
+      if (out[c]) activeOutputs[activeCount++] = out[c];
+    out = activeOutputs;
+    no = activeCount;
+    if (no && n > 0) outputReceived = true;
     auto source = [&](int c) { return c >= 0 && c < ni ? in[c] : nullptr; };
     const float *mono = source(mode ? 0 : input);
     const float *other = mode ? source(1) : mono;
@@ -386,14 +420,14 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     for (int i = 0; i < n; i++) {
       float a = mono ? mono[i] : 0, b = other ? other[i] : 0;
       ip = jmax(ip, std::abs(a), std::abs(b));
-      int arm = armed.load();
-      float l = listen && arm < 0 ? a : 0, r = listen && arm < 0 ? b : 0;
+      int arm = monitorStrip.load();
+      float met=0;
+      float l = listen && arm == -1 ? a : 0, r = listen && arm == -1 ? b : 0;
       if (running && i < skip) {
         float pulse =
             tick((std::round(sr * 240 * numerator / denominator / bpm) - rec->remaining + i) / sr,
                  bpm * denominator / 4, numerator);
-        l += pulse;
-        r += pulse;
+        met += pulse;
       } else if (running || listen || liveKeys) {
         if (!rec && position >= end - 1.e-10 && end > 0) {
           if (loop) {
@@ -448,8 +482,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
         if (running) {
           if (click) {
             auto tone = tick(position, bpm * denominator / 4, numerator);
-            l += tone;
-            r += tone;
+            met += tone;
           }
           position += 1 / sr;
         }
@@ -471,6 +504,8 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
         r += .5f * out[1][i];
       l *= master;
       r *= master;
+      guardFX.tick(l,r);
+      float cue=met*clickLevel.load();l+=cue;r+=cue;
       li = jmax(li, std::abs(l));
       ri = jmax(ri, std::abs(r));
       if (no > 0 && out[0])
@@ -484,6 +519,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     }
     cursor = position;
     playing = running;
+    reduction=-Decibels::gainToDecibels(guardFX.gain,-90.f);
     peak(left, li);
     peak(right, ri);
     peak(inPeak, ip);

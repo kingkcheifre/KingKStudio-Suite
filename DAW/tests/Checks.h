@@ -100,6 +100,45 @@ inline int hostCheck() {
                                   : String(name) == "KingKGuitar" ? "0.2.1"
                                                                   : "1.0.4"),
              "polished VST3 version");
+      if(String(name)=="KingKGuitar" && !StringBank::get(false).regions.empty()){
+        AudioProcessorParameter* pitch=nullptr;
+        for(auto param:p->getParameters())if(param->getName(80)=="Poly transpose")pitch=param;
+        verify(pitch!=nullptr,"transpose parameter");
+        AudioProcessorParameter* recall=nullptr;
+        for(auto* param:p->getParameters())if(param->getName(80)=="Rig snapshot")recall=param;
+        verify(recall&&recall->getNumSteps()==6,"five rig slots plus idle exposed by KKG");
+        if(recall){
+          kks::Rack original,after;original.slots.push_back(fx);fx->rigTriggers[149]=3;
+          XmlElement saved("Rack");original.serialize(saved);after.restore(saved);
+          verify(after.slots.size()==1&&after.slots.front()->rigTriggers[149]==3,"foot controller channel and snapshot recall");
+          probe.song.lanes.emplace_back();probe.song.lanes.back().rack->slots.push_back(fx);
+          probe.engine.resume();
+          probe.engine.handleIncomingMidiMessage(nullptr,MidiMessage::controllerEvent(2,21,127));
+          probe.engine.handleIncomingMidiMessage(nullptr,MidiMessage::controllerEvent(2,21,0));
+          probe.pollBindings();
+          verify(std::abs(recall->getValue()-.6f)<.01f,"short CC tap reaches hosted rig 3");
+          recall->setValueNotifyingHost(0.f);
+          probe.song.lanes.pop_back();fx->rigTriggers.clear();
+        }
+        if(pitch){
+          Sound cfg;cfg.id=patchCount-3;cfg.metal=false;
+          std::vector<float> dry;
+          for(int semis:{0,-5,7}){
+            pitch->setValueNotifyingHost((12+semis)/24.f);p->prepareToPlay(48000,512);
+            Player player(cfg);float sum=0,difference=0;
+            for(int m=0;m<48;m++){
+              MidiBuffer notes,empty;
+              if(m==0||m==24)for(int key:{40,47,52})notes.addEvent(MidiMessage::noteOn(1,key+(m?2:0),uint8(111)),0);
+              if(m==20)for(int key:{40,47,52})notes.addEvent(MidiMessage::noteOff(1,key),0);
+              AudioBuffer<float> out(2,512);out.clear();player.process(out,notes,512,48000);
+              p->processBlock(out,empty);
+              for(int j=0;j<512;j++){float v=out.getSample(0,j);sum+=std::abs(v);if(!semis)dry.push_back(v);else difference+=std::abs(v-dry[m*512+j]);}
+            }
+            verify(std::isfinite(sum)&&sum>.01f&&(!semis||difference>.01f),"recorded guitar chord / transpose "+String(semis));
+          }
+          pitch->setValueNotifyingHost(.5f);p->prepareToPlay(48000,512);
+        }
+      }
       auto snap = dir.getNonexistentChildFile(String(name), ".kks");
       Library media;
       Song test;
@@ -313,11 +352,20 @@ inline int hostCheck() {
       if (!ui.projectLoaded())
         errors++;
       else {
-        ui.beat.toggle(ui.beat.channels().getChild(0), 36, 0);
+        auto drumRow = ui.beat.channels().getChildWithProperty("instrument",ui.lane().rack->id);
+        if(!drumRow.isValid()){print("FAIL missing instrument channel");return 1;}
+        ui.beat.toggle(drumRow, 36, 0);
         ui.stamp(ui.beat.pattern, 0, 0);
         auto rack = ui.lane().rack;
         auto f = rack->slots.front();
-        ui.splitDrums();
+        if(suiteProbe){
+          Desk::DrumRoutes assign(ui,f);
+          assign.boxes[1].setSelectedId(assign.boxes[0].getSelectedId(),sendNotificationSync);
+          if(assign.confirm.isEnabled())errors++;
+          assign.boxes[1].setSelectedId(3,sendNotificationSync);
+          if(!assign.confirm.isEnabled())errors++;
+          else assign.confirm.onClick();
+        }else ui.splitDrums();
         ui.splitDrums();
         rack = ui.lane().rack;
         bool newKit = f->kit04 || rack->slots.front()->kit04;
@@ -669,10 +717,10 @@ inline int checks(String args) {
             ui.beat.channels().getNumChildren() == 4 && !ui.engine.monitor,
         "four silent starter channels");
   ui.song.lanes.clear();
-  ui.song.lanes.emplace_back();
+  ui.ensureStrips(1);
   ui.beat.channels().removeAllChildren(nullptr);
   ui.beat.addChannel(song.lanes[1].file);
-  ui.beat.active().setProperty("dest", ui.song.lanes.front().rack->id, nullptr);
+  check(ui.song.lanes.size()==1&&ui.beat.assignment(ui.beat.active())==1,"sample uses vacant mixer strip");
   ui.beat.toggle(ui.beat.channels().getChild(0), 60, 0);
   ui.place(ui.beat.pattern);
   auto beatfile = run.getChildFile("Beat.kks");

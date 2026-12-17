@@ -13,7 +13,7 @@ inline File pref(String name) {
         .getChildFile(name)
         .getChildFile("theme.txt");
   return File::getSpecialLocation(File::userApplicationDataDirectory)
-      .getChildFile(name)
+      .getChildFile("KingKStudio Crown 2").getChildFile(name)
       .getChildFile("theme.txt");
 }
 inline int read(String name, int fallback) {
@@ -28,6 +28,62 @@ inline void save(String name, int index) {
 }
 const Colour white(0xfff3f2fa), muted(0xffb8b7c6), base(0xff101015), well(0xff0b0c11), steel(0xff34343f);
 struct Style : LookAndFeel_V4 {
+  // Opaque hardware finish. No window or screen sampling in plug-ins.
+  static void finish(Graphics& g, Rectangle<float> r, Colour body, float radius, bool pushed=false) {
+    if(r.getWidth()<3||r.getHeight()<3)return;
+    Graphics::ScopedSaveState save(g);
+    float x=r.getX(), y=r.getY(), h=r.getHeight();
+    radius=jmin(radius,h*.42f,r.getWidth()*.42f);
+    g.setColour(Colour(0xff0a0b10));g.fillRoundedRectangle(r.translated(0,.8f),radius);
+    auto light=body.interpolatedWith(Colours::white,pushed?.07f:.15f);
+    ColourGradient grad(pushed?body.darker(.6f):light,x,y,body.darker(pushed?.08f:.42f),x,y+h,false);
+    grad.addColour(.12,pushed?body.darker(.3f):body.brighter(.14f));
+    grad.addColour(.50,body);grad.addColour(.53,body.darker(.09f));
+    grad.addColour(.96,body.darker(.32f));
+    g.setGradientFill(grad);g.fillRoundedRectangle(r,radius);
+    g.setGradientFill(ColourGradient(Colour(0x5cffffff),x,y,Colour(0x20101319),x,y+h,false));
+    g.drawRoundedRectangle(r.reduced(.45f),radius,.9f);
+  }
+  void drawButtonBackground(Graphics& g,Button& b,const Colour& c,bool hot,bool down) override {
+    auto r=b.getLocalBounds().toFloat().reduced(1.f);
+    bool on=b.getToggleState();
+    auto body=c.isTransparent()?steel:c;
+    if(hot||down)body=body.interpolatedWith(accent,down?.23f:.115f);
+    if(!b.isEnabled())body=body.darker(.65f);
+    finish(g,r,body,4.5f,down);
+    if(on||hot||b.hasKeyboardFocus(true)){
+      g.setColour(accent.withAlpha(on?.88f:hot?.56f:.75f));
+      g.drawRoundedRectangle(r.reduced(.5f),4,1.f);
+    }
+  }
+  void drawComboBox(Graphics& g,int w,int h,bool down,int,int,int,int,ComboBox& b) override {
+    auto r=b.getLocalBounds().toFloat().reduced(1);
+    finish(g,r,b.findColour(ComboBox::backgroundColourId),4,down);
+    if(b.hasKeyboardFocus(true)||b.isMouseOver(true)){g.setColour(accent);g.drawRoundedRectangle(r,4,1);}
+    float mid=w-13.f,cy=h*.5f;
+    Path p;p.startNewSubPath(mid-4,cy-2);p.lineTo(mid,cy+2);p.lineTo(mid+4,cy-2);
+    g.setColour(b.isEnabled()?white:muted);g.strokePath(p,PathStrokeType(1.5f,PathStrokeType::curved,PathStrokeType::rounded));
+  }
+  void drawScrollbar(Graphics& g,ScrollBar&,int x,int y,int w,int h,bool vertical,int start,int size,bool hot,bool down) override {
+    if(size<=0)return;
+    Rectangle<float> r=vertical?Rectangle<float>(x,start,w,size):Rectangle<float>(start,y,size,h);
+    g.setColour(well);g.fillRoundedRectangle(Rectangle<float>(x,y,w,h).reduced(1),4);
+    finish(g,r.reduced(1.5f),hot||down?accent.darker(.35f):Colour(0xff70737f),5,down);
+  }
+  void drawPopupMenuBackground(Graphics& g,int w,int h) override {
+    g.fillAll(well);finish(g,Rectangle<float>(0,0,w,h).reduced(.6f),Colour(0xff242630),5);
+  }
+  void drawLinearSlider(Graphics& g,int x,int y,int w,int h,float pos,float lo,float hi,Slider::SliderStyle style,Slider& slider) override {
+    if(style!=Slider::LinearVertical){LookAndFeel_V4::drawLinearSlider(g,x,y,w,h,pos,lo,hi,style,slider);return;}
+    float cx=x+w*.5f, span=jmin(14.f,w*.45f),cap=jmin(15.f,h*.18f);
+    g.setColour(well);g.fillRoundedRectangle(cx-3,y,6,h,3);
+    g.setColour(accent.darker(.6f));g.fillRect(cx-1,pos,2.f,jmax(0.f,y+h-pos));
+    auto r=Rectangle<float>(cx-span,pos-cap,span*2,cap*2);
+    finish(g,r,Colour(0xffa9acb5),3);
+    g.setColour(well);g.fillRect(cx-span,pos-2,span*2,4.f);
+    g.setColour(accent);g.fillRect(cx-span,pos-.8f,span*2,1.6f);
+  }
+
   Typeface::Ptr main = Typeface::createSystemTypefaceFor(BinaryData::RussoOne_ttf,
                                                          BinaryData::RussoOne_ttfSize),
                 text = Typeface::createSystemTypefaceFor(BinaryData::ChakraPetch_ttf,
@@ -57,7 +113,13 @@ struct Style : LookAndFeel_V4 {
   Font getTextButtonFont(TextButton &, int) override { return font(15); }
   Font getComboBoxFont(ComboBox &) override { return font(16); }
   void drawRotarySlider(Graphics &g, int x, int y, int w, int h, float v, float start, float end,
-                        Slider &) override {
+                        Slider &slider) override {
+    Graphics::ScopedSaveState saved(g);
+    if(bool(slider.getProperties()["stripKnob"])){
+      auto a=slider.localPointToGlobal(Point<float>(0,0)), b=slider.localPointToGlobal(Point<float>(100,100));
+      float ratio=jlimit(.25f,1.f,(b.y-a.y)/jmax(.1f,b.x-a.x));
+      g.addTransform(AffineTransform::scale(ratio,1.f,x+w*.5f,y+h*.5f));
+    }
     float a = start + (end - start) * v;
     float radius = jmin(49.f, jmin(w, h) * .48f);
     Point<float> c(x + w * .5f, y + h * .5f);
@@ -91,7 +153,7 @@ struct Style : LookAndFeel_V4 {
       mark(j * .11424f, .66f, .735f, 1.1f);
     }
     for (int i = 1; i < 12; i++) {
-      g.setColour(Colour(0x18ffffff));
+      g.setColour(Colour(0x23ffffff));
       g.drawEllipse(r.reduced(radius * (.38f + .04f * i)), .5f);
     }
     g.setColour(well);

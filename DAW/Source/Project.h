@@ -1,5 +1,6 @@
 #pragma once
 #include "Host.h"
+#include "OutputGuard.h"
 #include "Factory.h"
 #include "Session.h"
 #include <map>
@@ -57,9 +58,18 @@ struct Lane {
   double ratio() const { return edit.bypass ? 1. : edit.speed / edit.stretch; }
   double duration() const { return data ? data->getNumSamples() / rate : 0.; }
   int playlistRow = -1;
+  String autoLabel;
   String name, kind = "audio", pattern, bus, send, parent;
   int pair = 0;
   double offset = 0, trim = 0, fadeIn = 0, fadeOut = 0;
+  // Preserve the source clock and any ramps crossing a non-destructive cut.
+  double cutHead = 0, cutTail = 0, fadeLead = 0, fadeTrail = 0;
+  double envelope(double t) const {
+    if (edit.bypass) return 1;
+    double a = fadeIn > 0 ? jlimit(0., 1., (t + fadeLead) / fadeIn) : 1.;
+    double b = fadeOut > 0 ? jlimit(0., 1., (length() - t + fadeTrail) / fadeOut) : 1.;
+    return a*b;
+  }
   float ramp = 0, wet = 0, clipGain = 0;
   bool reverse = false;
   std::shared_ptr<Rack> rack = std::make_shared<Rack>();
@@ -89,12 +99,32 @@ struct Instance {
   int track = 0;
   double start = 0, duration = 0;
   bool muted = false;
+  double phaseBeats = 0;
+  String cutGroup;
 };
 struct PlaylistRow {
   String name;
   int colour = -1, height = 0;
 };
+struct Envelope {
+  String rack,name;
+  int row=0,kind=0,curve=0;
+  bool mute=false;
+  double start=0,duration=4;
+  std::vector<Point<double>> points{{0,.5},{1,.5}};
+  double value(double t) const{
+    auto x=jlimit(0.,1.,(t-start)/duration);
+    auto b=std::upper_bound(points.begin(),points.end(),x,[](double x,auto a){return x<a.x;});
+    if(b==points.begin())return b->y;
+    auto a=b-1;
+    if(b==points.end()||curve==2)return a->y;
+    double u=(x-a->x)/jmax(1.e-9,b->x-a->x);
+    if(curve==1)u=u*u*(3-2*u);
+    return a->y+(b->y-a->y)*u;
+  }
+};
 struct Song {
+  std::vector<Envelope> envelopes;
   ChannelEQ eq;
   std::map<int, PlaylistRow> playlist;
   int nextRow() const {
@@ -113,7 +143,7 @@ struct Song {
   String active;
   double period(String id) const {
     auto p = patterns.getChildWithProperty("id", id);
-    return jlimit(1, 256, int(p["steps"])) * 15. / bpm;
+    return jlimit(1, 1048576, int(p["steps"])) * 15. / bpm;
   }
   double length(const Instance &c) const { return c.duration > 0 ? c.duration : period(c.pattern); }
   std::vector<Lane> lanes;
@@ -121,6 +151,7 @@ struct Song {
   double bpm = 110;
   int numerator = 4, denominator = 4;
   bool preRoll = false;
+  GuardSettings guard;
   float master = -3;
   double inPoint = 0, outPoint = 0;
   std::vector<double> markers;
@@ -128,6 +159,7 @@ struct Song {
   String title = "Untitled";
   double end() const {
     double t = 0;
+    for(auto& e:envelopes)t=jmax(t,e.start+e.duration);
     for (auto &c : clips)
       t = jmax(t, c.start + length(c));
     for (auto &x : lanes)
@@ -174,6 +206,14 @@ struct Library {
       e->setAttribute("colour", r.colour);
       e->setAttribute("height", r.height);
     }
+    for(auto& a:song.envelopes){
+      auto* e=doc.createNewChildElement("Envelope");
+      e->setAttribute("rack",a.rack);e->setAttribute("label",a.name);
+      e->setAttribute("row",a.row);e->setAttribute("kind",a.kind);
+      e->setAttribute("mute",a.mute);e->setAttribute("curve",a.curve);
+      e->setAttribute("start",a.start);e->setAttribute("duration",a.duration);
+      for(auto p:a.points){auto* v=e->createNewChildElement("P");v->setAttribute("x",p.x);v->setAttribute("y",p.y);}
+    }
     doc.setAttribute("active", song.active);
     for (auto &c : song.clips) {
       auto e = doc.createNewChildElement("Instance");
@@ -182,6 +222,10 @@ struct Library {
       e->setAttribute("start", c.start);
       e->setAttribute("duration", c.duration);
       e->setAttribute("mute", int(c.muted));
+      if (c.cutGroup.isNotEmpty()) {
+        e->setAttribute("phaseBeats", c.phaseBeats);
+        e->setAttribute("cutGroup", c.cutGroup);
+      }
     }
     doc.addChildElement(song.patterns.createXml().release());
     doc.setAttribute("numerator", song.numerator);
@@ -195,10 +239,17 @@ struct Library {
     for (auto t : song.markers)
       doc.createNewChildElement("Marker")->setAttribute("time", t);
     doc.setAttribute("master", song.master);
+    doc.setAttribute("limiter",song.guard.enabled);
+    doc.setAttribute("limInput",song.guard.input);
+    doc.setAttribute("limThreshold",song.guard.threshold);
+    doc.setAttribute("limCeiling",song.guard.ceiling);
+    doc.setAttribute("limAttack",song.guard.attack);
+    doc.setAttribute("limRelease",song.guard.release);
     doc.setAttribute("click", int(song.click));
     doc.setAttribute("loop", int(song.loop));
     for (auto &l : song.lanes) {
       auto *t = doc.createNewChildElement("Track");
+      t->setAttribute("autoLabel",l.autoLabel);
       t->setAttribute("name", l.name);
       l.sound.save(*t);
       l.eq.save(*t);
@@ -226,6 +277,10 @@ struct Library {
       t->setAttribute("trim", l.trim);
       t->setAttribute("clipGain", l.clipGain);
       t->setAttribute("attack", l.fadeIn);
+      if (l.cutHead || l.cutTail) {
+        t->setAttribute("cutHead",l.cutHead); t->setAttribute("cutTail",l.cutTail);
+        t->setAttribute("fadeLead",l.fadeLead); t->setAttribute("fadeTrail",l.fadeTrail);
+      }
       t->setAttribute("release", l.fadeOut);
       t->setAttribute("reverse", int(l.reverse));
       l.rack->serialize(*t);
@@ -302,7 +357,20 @@ struct Library {
       auto v = e.getDoubleAttribute(key, fallback);
       return std::isfinite(v) ? jlimit(a, b, v) : fallback;
     };
+    for(auto e:doc->getChildWithTagNameIterator("Envelope")){
+      Envelope a;a.rack=e->getStringAttribute("rack");a.name=e->getStringAttribute("label");
+      a.row=jlimit(0,511,e->getIntAttribute("row"));a.kind=jlimit(0,1,e->getIntAttribute("kind"));
+      a.mute=e->getBoolAttribute("mute");a.curve=jlimit(0,2,e->getIntAttribute("curve"));
+      a.start=num(*e,"start",0,864000,0);a.duration=num(*e,"duration",.001,864000,4);
+      a.points.clear();
+      for(auto p:e->getChildWithTagNameIterator("P")){
+        auto x=num(*p,"x",0,1,0);
+        if(a.points.empty()||x>a.points.back().x)a.points.emplace_back(x,num(*p,"y",0,1,.5));
+      }
+      if(a.points.size()>=2)song.envelopes.push_back(a);
+    }
     song.eq.read(*doc);
+    song.guard={doc->getBoolAttribute("limiter",false),float(num(*doc,"limInput",-18,18,0)),float(num(*doc,"limThreshold",-24,0,-1)),float(num(*doc,"limCeiling",-12,0,-1)),float(num(*doc,"limAttack",.1,4,.6)),float(num(*doc,"limRelease",10,1000,110))};
     song.inPoint = num(*doc, "loopIn", 0, 864000, 0);
     song.outPoint = num(*doc, "loopOut", 0, 864000, 0);
     for (auto m : doc->getChildWithTagNameIterator("Marker"))
@@ -320,6 +388,7 @@ struct Library {
       song.patterns = ValueTree::fromXml(*bank);
     for (auto *t : doc->getChildWithTagNameIterator("Track")) {
       Lane l;
+      l.autoLabel=t->getStringAttribute("autoLabel");
       l.name = t->getStringAttribute("name", "Audio");
       l.start = num(*t, "offset", 0, 864000, 0);
       l.gain = float(num(*t, "gain", -60, 12, 0));
@@ -357,8 +426,10 @@ struct Library {
       l.offset = num(*t, "skip", 0, 864000, 0);
       l.trim = num(*t, "trim", 0, 864000, 0);
       l.clipGain = float(num(*t, "clipGain", -60, 24, 0));
-      l.fadeIn = num(*t, "attack", 0, 60, 0);
-      l.fadeOut = num(*t, "release", 0, 60, 0);
+      l.cutHead=num(*t,"cutHead",0,864000,0); l.cutTail=num(*t,"cutTail",0,864000,0);
+      l.fadeLead=num(*t,"fadeLead",0,864000,0); l.fadeTrail=num(*t,"fadeTrail",0,864000,0);
+      l.fadeIn = num(*t, "attack", 0, 864000, 0);
+      l.fadeOut = num(*t, "release", 0, 864000, 0);
       l.reverse = t->getBoolAttribute("reverse");
       l.rack->restore(*t);
       auto path = t->getStringAttribute("media");
@@ -391,7 +462,7 @@ struct Library {
         return false;
       song.clips.push_back({id, jlimit(0, 511, e->getIntAttribute("track")),
                             num(*e, "start", 0, 864000, 0), num(*e, "duration", 0, 864000, 0),
-                            e->getBoolAttribute("mute")});
+                            e->getBoolAttribute("mute"), num(*e,"phaseBeats",0,4320000,0), e->getStringAttribute("cutGroup")});
     }
     result = std::move(song);
     return true;
@@ -402,9 +473,11 @@ inline File root() {
   if (File::isAbsolutePath(env))
     return File(env);
   auto app = File::getSpecialLocation(File::currentExecutableFile).getParentDirectory();
+
+
   if (app.getChildFile("portable.flag").existsAsFile())
     return app;
-  return File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("KingKStudio/DAW");
+  return File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("KingKStudio/Crown 2/DAW");
 }
 inline File sub(String name) {
   auto f = root().getChildFile(name);

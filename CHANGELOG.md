@@ -1,35 +1,18 @@
-## 1.1.0 • New device preferences, adjustable metronome, drag erase, Piano Roll randomization and arpeggiation, MIDI drop, cabinet library and Expand Your Studio.
+# The Crown Update • 2.0.0
 
-# v1.0.0-beta.1 • candidate
-First combined installer. DAW 0.9.0 includes Plugin Manager and drum integration. Vox 0.5.1 and Guitar 0.2.1 retain their existing processors and identities. Drums 1.0.4 includes editable seeded grooves, keyboard pads, reviewed kit import and multi-output routing. New English and Spanish guides. No new audio processing or preset migration in this packaging revision.
+Changes since 1.1.0
 
-# KingKStudio Suite v1.0.1 Public Beta — Playlist Workflow Update
+- Play virtual guitar, bass and double-tracked guitar from the browser or Beat Rack. Edit articulation, stroke and string choices, and follow playback on the fretboard.
+- Use the Crown performance lane and supplied MIDI phrases. Replacing the instrument retains the note arrangement. The project remembers the selected rack.
+- Browse and save plug-in presets with favorites, recent items and comparison memories.
+- Audio Setup checks for working output and attempts recovery after a failed device change. Recheck Monitor when changing physical outputs.
+- Hide the Recording panel during a take and restore it from the toolbar. The modular workspace resizes and remembers the panel state.
 
-This maintenance update improves arrangement editing and navigation following hands-on testing of the initial public beta.
+## Beat Rack and Playlist
 
-- Improved automatic pattern and audio clip selection for subsequent playlist placement.
-- Added distinct mouse cursors for playlist editing modes.
-- Added mouse-wheel arrangement zoom.
-- Added horizontal and vertical playlist navigation scrollbars.
-- Preserved existing recording, mixing, plugin hosting and export functionality.
+- Click **+ Drop samples here** to choose a factory sample, browse a file, or play a native or installed instrument through an automatically assigned mixer destination.
+- Select remembers the last audio clip or pattern across tool switches. Paint fills skipped cells in either direction in a single undo step and retains the phase and duration of pattern slices.
 
-The Windows installer is unsigned. An Avast CyberCapture conflict was observed during installation. If installation is interrupted, keep antivirus protection enabled, allow analysis to finish and verify the download against SHA256SUMS.txt. If it remains blocked, report the detection to Avast and the project. Do not bypass a security warning.
-
-
-# KingKStudio Suite v1.0.2 Public Beta — Creative Workflow & Content Expansion
-
-## What's New
-
-- 216 original DAW samples. The 200 existing sounds are joined by 16 synthesized risers, toms, subs and bells. See Notices/SampleManifest.json for hashes, sources and AGPL-3.0-only terms.
-- Single-click audition with Auto, preview volume and Stop. Double-click auditions even with Auto off. Search runs in the background. Drag the floating sample badge to the Playlist or Beat Rack. Drop on a sample channel name to replace its sound or elsewhere in the rack to add a channel. Escape cancels.
-- Optional mda JX10 synth and mda Limiter effect, built together from MIT-licensed VST3 SDK sources. Select the extras component if you do not have mda installed. Use the official Microsoft Visual C++ x64 runtime if required. In Plugin Manager scan the common VST3 folder including KingKStudio Extras. No other new external plug-ins are included.
-- Plugin Manager adds NEW, Mark reviewed, category and folder filters, details, file location and double-click insertion. Select a destination first.
-- Export Audio offers WAV PCM 16/24, float 32 or OGG Vorbis, 44.1/48/88.2/96 kHz, mono or stereo, mix and optional stems, normalization, metadata, three-second tail and start/end in seconds. Leave the end blank for the whole song. Each job creates a new destination subfolder. Peak is measured before encoding. Normalization uses temporary disk space and targets approximately -0.1 dBFS per file.
-- The DAW splash stays visible one extra second.
-
-## Known limitations
-
-Preview is limited to the first 30 seconds. Background search is limited to 5,000 matches and eight subfolder levels. Folder expansion and loading a dropped sample can still take time on slow disks. No MP3 encoder is bundled. OGG does not write copyright. WAV uses RIFF INFO. Metadata display depends on the player. The mda effects and instrument use host parameter controls. Existing mda installations in custom directories may share IDs, so deselect extras if already installed. No third-party vocals or commercial packs. Physical recording, Focusrite ASIO and an administrator upgrade on a live system require local testing.
-
-Unsigned Windows installer. Avast CyberCapture has interrupted installation. Keep protection enabled, allow analysis to finish, verify SHA256SUMS.txt and report persistent blocks to Avast and the project. Do not bypass warnings. Back up projects, plug-ins and presets before upgrading. Previous releases remain available.
-
+- Select an audio clip or recorded take, choose Paint from the Playlist tools, then drag across empty space. Snapped copies start on sixteenth-note boundaries without overlapping. Free mode uses the exact clip length. Undo removes one gesture.
+- Choose Chop from an audio or pattern clip dropdown. Even, Syncopated, Stutter and Mixed create editable sections without changing the source. Adjacent pattern sections retain their musical position and sustained notes.
+- In Select mode, drag the small squares just below the clip title to fade audio in or out. Return a handle to its corner to reset it. The waveform and envelope follow the edit. Zoom in if the clip is too narrow.

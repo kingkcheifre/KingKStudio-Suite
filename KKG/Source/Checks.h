@@ -1,11 +1,52 @@
 #include <cstdio>
 #include "SuiteChecks.h"
+#include "../../EditorFitChecks.h"
 int runChecks()
 {
     setbuf(stdout, nullptr);
     juce::ScopedJuceInitialiser_GUI gui;
     auto home = juce::File::getCurrentWorkingDirectory();
     Processor::testLibrary = juce::File(juce::SystemStats::getEnvironmentVariable("KKG_TEST_LIBRARY",home.getParentDirectory().getChildFile("personal").getFullPathName()));
+    if(juce::SystemStats::getEnvironmentVariable("CROWN_FIT","")=="1"){
+      auto proc=std::make_unique<Processor>();return EditorFit::run(*proc,1200,760);
+    }
+    if(juce::SystemStats::getEnvironmentVariable("CROWN_RIG_CHECK","")=="1"){
+        auto model=std::make_unique<Processor>();auto& p=*model;
+        p.prepareToPlay(48000,256);
+        p.setParam("Body",-.65f);p.storeRig(0);p.setParam("Body",.65f);p.storeRig(1);
+        juce::MidiBuffer cc;cc.addEvent(juce::MidiMessage::controllerEvent(2,21,127),0);
+        p.learning=0;p.rigInput(cc);if(p.snapshotCC[0]!=149)return 11;
+        p.rigInput(cc);p.handleAsyncUpdate();
+        if(std::abs(p.val("Body")+.65f)>.01f)return 12;
+        juce::MemoryBlock state;p.getStateInformation(state);p.snapshotCC[0]=-1;p.snapshots[1].reset();
+        p.setStateInformation(state.getData(),int(state.getSize()));
+        if(p.snapshotCC[0]!=149||!p.snapshots[1].getSize())return 13;
+        p.setParam("RigRecall",2);juce::MidiBuffer empty;p.rigInput(empty);p.handleAsyncUpdate();
+        if(std::abs(p.val("Body")-.65f)>.01f)return 14;
+        juce::AudioBuffer<float> audio(2,256);audio.clear();audio.setSample(0,0,.5f);
+        p.processBlock(audio,empty);
+        if(p.blendRemaining||!std::isfinite(audio.getMagnitude(0,256)))return 15;
+        auto sheet=home.getChildFile("Example.kkmic");
+        sheet.replaceWithText("Test|Mic|Edge|3|15|a.wav\nTest|Mic|Edge|3|15|b.wav\nTest|Mic|Cone|3|bad|a.wav\nTest|Mic|Other|1|5|missing.wav");
+        auto points=Cabinets::MicPoint::read(sheet,48000);
+        if(points.size()!=1||points[0].wav.getFileName()!="b.wav")return 16;
+        auto low=Cabinets::MicPoint::read(sheet,44100);
+        if(low.size()!=1||low[0].wav.getFileName()!="a.wav")return 17;
+        p.loadIR(low[0].wav);p.state.state.setProperty("micSheet",sheet.getFullPathName(),nullptr);
+        p.state.state.setProperty("micPoint",low[0].title(),nullptr);
+        state.reset();p.getStateInformation(state);p.setStateInformation(state.getData(),int(state.getSize()));
+        if(p.state.state.getProperty("irPath").toString()!=points[0].wav.getFullPathName())return 18;
+        printf("PASS CC learn, switch, state, automated recall, transition, mic validation and rate selection\n");return 0;
+    }
+    auto test=juce::SystemStats::getEnvironmentVariable("KKS_IR_CHECK","");
+    if(test.isNotEmpty()){
+      Cabinets::Import imp;imp.add(juce::File(test));
+      auto a=Cabinets::list(44100),b=Cabinets::list(48000);
+      printf("accepted %d skipped %d cabinets %d/%d\\n",imp.count,imp.skipped,a.size(),b.size());
+      if(a.size()!=15||b.size()!=15)return 1;
+      for(int j=0;j<15;++j)if(Cabinets::rate(a[j])!=44100||Cabinets::rate(b[j])!=48000||Cabinets::preferred(a[j],48000)!=b[j])return 2;
+      return 0;
+    }
     int failures = 0;
     auto require = [&](bool ok, const char *what) {
         if (!ok)

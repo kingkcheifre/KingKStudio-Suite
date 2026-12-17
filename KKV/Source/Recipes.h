@@ -32,7 +32,18 @@ const std::vector<Recipe>& Vox::recipes(){
       {"Violet Sky  /  Atmosphere",105,-18,2,43,70,1,5,20,30,40,-2,2,2,4},
       {"Hotline  /  Telephone",280,-22,5,0,35,0,26,0,5,2,-5,1,3,2},
       {"Cassette  /  Lo-fi",190,-20,3,22,80,-3,31,5,16,9,-2,2,2,2},
-      {"Raw Diary  /  Distressed rap",108,-22,4,24,62,-1,38,12,7,6,-6,1,3,2}
+      {"Raw Diary  /  Distressed rap",108,-22,4,24,62,-1,38,12,7,6,-6,1,3,2},
+      {"Lucid Melody",78,-22,3.4f,77,21,2,6,9,22,16,-3,2,1,1},
+      {"Dark Room",68,-25,2.5f,36,64,-3,10,0,8,8,-3,2,2,2},
+      {"Neon Ascension",101,-20,3.6f,100,5,3,8,26,15,16,-4,1,1,1},
+      {"Velvet Midnight",83,-25,2.4f,49,58,1,7,13,12,22,-3,2,2,3},
+      {"After Hours Glow",90,-19,3.1f,62,33,3,6,18,15,21,-3,3,1,1},
+      {"Astral Trap",107,-21,4,100,4,1,14,17,33,14,-4,1,2,4},
+      {"Hybrid Aggression",95,-25,5,15,49,1,30,10,4,6,-5,4,3,2},
+      {"Modern Anthem",89,-24,4,72,26,2,16,24,12,12,-4,3,2,1},
+      {"Cinematic Clean",70,-18,2,42,78,1,6,14,22,34,-3,2,1,4},
+      {"Controlled Fury",124,-24,6,0,35,-1,29,8,0,4,-6,4,3,2},
+      {"Low Abyss",57,-22,5,0,35,-3,20,7,4,7,-5,1,2,2}
     };
     int idx=0;for(auto s:styles){
      Recipe a{s.title,{{"lowcut",s.hp},{"comp",s.cut},{"ratio",s.ratio},{"pitchEnabled",s.tune>0?1.f:0.f},{"pitchStrength",s.tune},{"pitchSpeed",s.ms},{"mode",s.tune>=84?1.f:0.f},
@@ -41,6 +52,11 @@ const std::vector<Recipe>& Vox::recipes(){
        {"essOn",1},{"sDepth",idx>=7&&idx<=10?9.f:5.f},{"eqOn",1},{"gain1",idx==10?2.f:-1.6f},{"gain2",idx==13?6.f:1.3f},{"gain3",s.air},
        {"doubleOn",s.dbl?1.f:0.f},{"double",s.dbl},{"harmony",idx==11?7.f:idx==10?-5.f:0.f},{"chorusOn",idx==3||idx==12||idx==14?1.f:0.f},{"chorus",idx==12?30.f:11.f},{"width",120},
        {"makeup",4},{"knee",5},{"parallel",85},{"limitOn",1},{"gate",idx>=7&&idx<=10?-47.f:-65.f},{"output",s.out},{"highcut",idx==13?3500.f:idx==14?6600.f:22000.f}}};
+     if(idx>=16){
+       a.values.push_back({"duckEcho",s.echo>15?46.f:12.f});
+       a.values.push_back({"duckRoom",s.space>18?38.f:12.f});
+       a.values.push_back({"rider",s.ratio<4?22.f:12.f});
+     }
      r.push_back(a);idx++;
     }return r;
  }();return bank;

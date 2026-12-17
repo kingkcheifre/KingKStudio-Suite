@@ -101,6 +101,80 @@ public:
     std::atomic<double> analysisRate { 44100.0 };
     std::atomic<float> inputPeak { 0.0f }, outputPeak { 0.0f };
 
+    struct Phrase {
+      static constexpr int capacity=3000;
+      std::array<std::atomic<int>,capacity> bins{};
+      std::atomic<int> count{0},origin{-1};
+      std::atomic<bool> capture{false},apply{false},original{false};
+      static constexpr int shifts[]={0,-4,-2,2,4,6,8,10,12};
+      static int timing(int code){return shifts[juce::jmin(8,(code>>11)&15)];}
+      static int formants(int code){int id=(code>>15)&7;return id>3?id-7:id;}
+      std::array<std::atomic<int>,capacity> peaks{},expression{};
+      double clock=0;
+      float inputPeak=0;
+      int boundary=-1;
+      void measure(float sample){inputPeak=juce::jmax(inputPeak,std::abs(sample));}
+      float targetNote(int ix,double time)const{
+        int n=note(ix);if(!n)return -1;
+        float pitch=float(n+offset(ix));
+        const int code=expression[ix].load(), glide=code&15, depth=(code>>4)&127;
+        int age=0;
+        while(age<glide&&note(ix-age-1)==n&&offset(ix-age-1)==offset(ix))++age;
+        if(age<glide&&note(ix-age-1)){
+          float prior=float(note(ix-age-1)+offset(ix-age-1));
+          pitch=prior+(pitch-prior)*(age+1.f)/(glide+1.f);
+        }
+        return pitch+depth*.01f*float(std::sin(time*juce::MathConstants<double>::twoPi*5.5));
+      }
+      void setShape(int begin,int end,int mask,int bits){
+        for(int i=begin;i<end;++i)if(isPositive(i))
+          expression[i]=(expression[i].load()&~mask)|bits;
+      }
+      // Shift a pitch boundary without moving, overwriting or regenerating the recorded audio.
+      bool moveEdge(int index,int direction){
+        int source=direction>0?index-1:index,dest=direction>0?index:index-1;
+        if(!isPositive(source)||!isPositive(dest)||note(source)==note(dest))return false;
+        if(note(dest)&&note(dest+direction)!=note(dest))return false;
+        bins[dest]=bins[source].load();expression[dest]=expression[source].load();return true;
+      }
+      void clear(){capture=false;original=false;count=0;origin=-1;for(auto& v:bins)v=0;for(auto& v:peaks)v=0;for(auto& v:expression)v=0;}
+      void start(){clear();capture=true;}
+      int position(double t)const{return int(t*50)-origin.load();}
+      int note(int i)const{return isPositive(i)?bins[i].load()&255:0;}
+      int offset(int i)const{return isPositive(i)?(bins[i].load()>>8)-12:0;}
+      bool isPositive(int i)const{return i>=0&&i<count.load()&&i<capacity;}
+      void write(double t,int pitch){
+        if(t<0||!capture)return;
+        int base=-1;origin.compare_exchange_strong(base,int(t*50));
+        int i=position(t);if(i<0||i>=capacity){capture=false;return;}
+        peaks[i]=juce::jmax(peaks[i].load(),juce::roundToInt(1000.f*juce::jlimit(0.f,1.f,inputPeak)));
+        inputPeak=0;
+        bins[i]=pitch+3072;if(i>=count)count=i+1;
+      }
+      void shift(int from,int end,int semis){
+        for(int i=from;i<end;i++)if(isPositive(i)&&note(i))bins[i]=note(i)+256*(12+juce::jlimit(-6,6,semis));
+      }
+      void save(juce::ValueTree& state){
+        state.removeProperty("trace",nullptr);state.removeProperty("expression",nullptr);
+        if(count<=0)return;
+        juce::String extras;
+        for(int i=0;i<count&&i<capacity;++i)extras<<(expression[i].load()*1024+peaks[i].load())<<" ";
+        state.setProperty("expression",extras,nullptr);
+        juce::String data;for(int i=0;i<count&&i<capacity;i++)data<<bins[i].load()<<" ";
+        state.setProperty("trace",data,nullptr);state.setProperty("traceStart",origin.load(),nullptr);
+        state.setProperty("traceOn",apply.load(),nullptr);
+      }
+      void load(juce::ValueTree state){
+        clear();origin=int(state.getProperty("traceStart",-1));apply=bool(state.getProperty("traceOn",false));
+        int i=0;for(auto s:juce::StringArray::fromTokens(state["trace"].toString()," ",""))
+          if(s.isNotEmpty()&&i<capacity)bins[i++]=juce::jlimit(0,4735,s.getIntValue());
+        count=i;i=0;
+        for(auto s:juce::StringArray::fromTokens(state["expression"].toString()," ",""))
+          if(s.isNotEmpty()&&i<count){
+            int value=juce::jlimit(0,268435455,s.getIntValue());peaks[i]=value&1023;expression[i++]=value>>10;
+          }
+      }
+    } phrase;
     std::atomic<float> detected{0},target{0},confidence{0},reduction[3]{},hostBpm{0};
     std::atomic<juce::uint64> order{Vox::pack(Vox::initial())};
     std::atomic<int> current{-1},revision{0};
@@ -114,13 +188,28 @@ public:
     bool restore(juce::ValueTree);
     void updateLatency();
     void timerCallback()override{updateLatency();}
-    int centre()const{return int(std::round(rate*.016));}
+    double dspPercent(){return dspLoad.getLoadAsPercentage();}
+    int centre()const{return int(std::round(rate*(val("livePitch")>.5f?.008:.016)));}
     void processBlockBypassed(juce::AudioBuffer<float>&,juce::MidiBuffer&) override;
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
+    std::atomic<float> profile[3]{};
     juce::ValueTree defaults;
     using Buffer=juce::AudioBuffer<float>;
     double rate=44100;
+    struct Conditioning {
+      float low[2]{},mid[2]{},noise[3]{},env[3]{},gain[3]{1,1,1},breath=1;
+      int learnCount=0;
+      bool learning=false;
+    } clean;
+    float trigger[2]{},rise[2]{},fall[2]{};
+    float vocalEnvelope=0,levelGain=1,duckLevel[2]{};
+    float duckGain(float input,int index,float strength){
+      auto& env=duckLevel[index];
+      env+=float((input-env)*(input>env?rise[index]:fall[index]));
+      return 1.f/(1.f+strength*juce::jmax(0.f,env-trigger[index])*1.5f);
+    }
+    double duckAttack=0,duckRelease=0;
     Vox::F0 tracker;
     Vox::Ring pitchLine,echoLine,modLine[2],dryLine;
     Vox::Peak bands[3];
@@ -131,6 +220,8 @@ private:
     float env[3]{},ess[2]{},essEnv=0,limitGain=1,bottom[2]{},top[2]{},modPhase[2]{},echoLP[2]{},tone[2]{};
     juce::SmoothedValue<float> inGain,outGain;
     unsigned scopeCounter=0;
+    juce::AudioProcessLoadMeasurer dspLoad;
+    float currentTap=0,lastTap=0,tapMix=1,originalMix=0,noteWarp=0;
     bool activePitch=false;
     struct Envelope{
      static constexpr int Max=40;
@@ -138,7 +229,22 @@ private:
      float a[Max+1]{},history[2][Max]{};
      void analyse(const Vox::Ring& ring,double sr);
      float sample(int c,float input,const Vox::Ring& ring,float pos,float other,float weight,float multiplier);
+      float warped(float x,const Vox::Ring&,float,float,float,float,int channel=0);
     } envelope;
+    struct HarmonyVoice {
+      Envelope model;
+      float phase=0,step=1,gain=0,pan=0,delay=0,warp=0;
+    } harmonyParts[2];
+    Vox::Ring harmonyRing;
+    int analysisCountdown=0;
+    float harmonySpan=0;
+    void resetHarmony(){
+      if(!analysisCountdown)return;
+      harmonyRing.clear();analysisCountdown=0;harmonySpan=0;
+      for(auto& v:harmonyParts)v={};
+    }
+    float interval(float steps,bool scaleAware)const;
+    void voices(Buffer&);
     void pitch(Buffer&,bool);
     void stage(Buffer&,int);
     void compress(Buffer&);

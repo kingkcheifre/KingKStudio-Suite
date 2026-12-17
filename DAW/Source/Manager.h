@@ -5,7 +5,7 @@ struct Preferences09 {
     bool blocked = false, fresh=false;
     String date;
   };
-  StringArray dirs, off, failed;
+  StringArray dirs, off, failed, removed;
   std::map<String, Info> custom;
   static String key(const PluginDescription &d) {
     return d.fileOrIdentifier.toLowerCase() + "#" + String(d.uniqueId);
@@ -27,7 +27,7 @@ struct Preferences09 {
     dirs.clear();
     off.clear();
     custom.clear();
-    failed.clear();
+    failed.clear();removed.clear();
     if (auto doc = parseXML(file())) {
       for (auto *e : doc->getChildIterator()) {
         auto path = e->getStringAttribute("path");
@@ -36,6 +36,7 @@ struct Preferences09 {
           if (e->getBoolAttribute("off"))
             off.add(path);
         }
+        if(e->hasTagName("removed"))removed.add(path);
         if (e->hasTagName("failed"))
           failed.add(path);
         if (e->hasTagName("plugin"))
@@ -45,6 +46,10 @@ struct Preferences09 {
       return;
     }
     add(standard("KingKDrums").getParentDirectory());
+    if(!suiteProbe)add(standard("KingKDrums").getParentDirectory().getParentDirectory().getChildFile("VST2"));
+    auto pf=File::getSpecialLocation(File::globalApplicationsDirectory);
+    for(auto sub:{"VstPlugins","Steinberg/VstPlugins","Common Files/VST2"})
+      if(pf.getChildFile(sub).isDirectory())add(pf.getChildFile(sub));
     for (auto env : {"CommonProgramW6432", "CommonProgramFiles", "LOCALAPPDATA"}) {
       auto path = SystemStats::getEnvironmentVariable(env, "");
       if (File::isAbsolutePath(path))
@@ -58,6 +63,7 @@ struct Preferences09 {
       e->setAttribute("path", path);
       e->setAttribute("off", off.contains(path, true));
     }
+    for(auto path:removed)doc.createNewChildElement("removed")->setAttribute("path",path);
     for (auto path : failed)
       doc.createNewChildElement("failed")->setAttribute("path", path);
     for (auto &[id, info] : custom) {
@@ -75,11 +81,16 @@ Internal managerWindow;
 struct Manager09 : Component, TableListBoxModel, private Timer {
   Desk &d;
   Preferences09 &prefs;
+  Point<int> panOrigin;
+  void mouseDown(const MouseEvent& e)override{if(e.mods.isMiddleButtonDown())panOrigin=table.getViewport()->getViewPosition();}
+  void mouseDrag(const MouseEvent& e)override{
+    if(e.mods.isMiddleButtonDown()&&e.getDistanceFromDragStart()>=4)table.getViewport()->setViewPosition(panOrigin-e.getOffsetFromDragStart());
+  }
   TableListBox table{"Plugins", this};
   ComboBox paths;
   TextEditor query, category, tags, path;
   Label progress,details;
-  TextButton reviewed{"Mark reviewed"},location{"Show file"},reload{"Refresh"};
+  TextButton removePlugin{"Remove plugin"},catalogButton{"Expand Studio"},addFileButton{"Add plugin"},exclude{"Exclude"},reviewed{"Mark reviewed"},location{"Show file"},reload{"Refresh"};
   ComboBox filter;
   void cellDoubleClicked(int i,int,const MouseEvent&) override {
     if(d.job||d.recording()||!isPositiveAndBelow(i,int(rows.size()))||rows[i].failed)return;
@@ -87,8 +98,8 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
     if(d.blocked(desc))return;
     d.insertFx(desc);
   }
-  TextButton add{"+ Folder"}, remove{"Remove"}, toggle{"Disable folder"}, folder{"Scan folder"},
-      all{"Scan all"}, fresh{"New only"}, one{"Rescan selected"}, enable{"Disable"}, star{"Favorite"},
+  TextButton add{"+ Folder"}, remove{"Remove folder"}, toggle{"Disable folder"}, folder{"Scan folder"},
+      all{"Scan all"}, fresh{"Scan new"}, one{"Rescan selected"}, enable{"Disable"}, star{"Favorite"},
       save{"Apply tags"}, cancel{"Stop"};
   struct Row {
     PluginDescription desc;
@@ -103,8 +114,45 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
     for (auto *b : {&add, &remove, &toggle, &folder, &all, &fresh, &one, &enable, &star, &save, &cancel})
       addAndMakeVisible(b);
     addAndMakeVisible(table);
-    for(Component* c:std::initializer_list<Component*>{&details,&reviewed,&location,&reload,&filter})addAndMakeVisible(c);
-    filter.addItemList({"All VST3","Instruments","Effects","Favorites","New","Selected folder"},1);
+    for(Component* c:std::initializer_list<Component*>{&removePlugin,&catalogButton,&addFileButton,&exclude,&details,&reviewed,&location,&reload,&filter})addAndMakeVisible(c);
+    table.addMouseListener(this,true);
+    table.setMultipleSelectionEnabled(true);
+    exclude.setTooltip("Exclude selected plug-ins from use without deleting files. Select disabled rows and Enable to restore.");
+    removePlugin.onClick=[this]{
+      auto batch=table.getSelectedRows();
+      for(int j=0;j<batch.size();++j)if(isPositiveAndBelow(batch[j],int(rows.size()))){
+        auto& r=rows[batch[j]];
+        prefs.failed.removeString(r.desc.fileOrIdentifier,true);
+        prefs.removed.addIfNotAlreadyThere(Preferences09::key(r.desc));
+      }
+      std::erase_if(d.catalog,[this](auto& p){return prefs.removed.contains(Preferences09::key(p));});
+      d.draggingPlugin=-1;table.deselectAllRows();persist();
+    };
+    exclude.onClick=[this]{
+      auto batch=table.getSelectedRows();
+      for(int j=0;j<batch.size();++j)if(isPositiveAndBelow(batch[j],int(rows.size()))&&!rows[batch[j]].failed)
+        prefs.custom[Preferences09::key(rows[batch[j]].desc)].blocked=true;
+      persist();
+    };
+    catalogButton.setTooltip("Expand Your Studio / Cabinet IRs, kits, plugins and developer resources");
+    catalogButton.onClick=[this]{
+      auto file=File::getSpecialLocation(File::currentExecutableFile).getSiblingFile("Catalog.html");
+      if(file.existsAsFile())file.startAsProcess();else d.message="Catalog.html missing from DAW installation";
+    };
+    addFileButton.onClick=[this]{
+      if(d.scan||d.job)return;
+      picker=std::make_unique<FileChooser>("Choose a trusted x64 VST2 DLL or VST3 bundle",File{},"*.dll;*.vst3");
+      picker->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles|FileBrowserComponent::canSelectDirectories,[this](auto& dialog){
+        File f=dialog.getResult();if(!f.exists()||d.scan)return;
+        auto bundle=f.getParentDirectory().getParentDirectory().getParentDirectory();
+        if(bundle.hasFileExtension("vst3"))f=bundle;
+        if(!f.hasFileExtension("vst3;dll")){d.managerStatus="Choose a VST3 bundle or x64 VST2 DLL";return;}
+        for(int i=prefs.removed.size();--i>=0;)if(prefs.removed[i].startsWith(f.getFullPathName().toLowerCase()+"#"))prefs.removed.remove(i);
+        prefs.save();
+        auto job=std::make_unique<Scan>();job->list.add(f);d.scan=std::move(job);d.scan->startThread();
+      });
+    };
+    filter.addItemList({"All formats","Instruments","Effects","Favorites","New","Selected folder"},1);
     filter.setSelectedId(1,dontSendNotification);
     filter.onChange=[this]{refresh();};
     reload.onClick=[this]{refresh();};
@@ -133,7 +181,7 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
     query.onTextChange = [this] { refresh(); };
     paths.onChange = [this] { updatePath(); if(filter.getSelectedId()==6)refresh(); };
     add.onClick = [this] {
-      picker = std::make_unique<FileChooser>("Choose VST3 folder");
+      picker = std::make_unique<FileChooser>("Choose trusted x64 plug-in folder");
       picker->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories,
                           [this](auto &c) {
                             auto f = c.getResult();
@@ -144,7 +192,8 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
                           });
     };
     remove.onClick = [this] {
-      auto p = paths.getText();
+      int idx=paths.getSelectedItemIndex();if(!isPositiveAndBelow(idx,prefs.dirs.size()))return;
+      auto p=prefs.dirs[idx];
       prefs.off.removeString(p);
       prefs.dirs.removeString(p);
       directory({});
@@ -206,7 +255,7 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
   void directory(String select) {
     paths.clear(dontSendNotification);
     paths.addItemList(prefs.dirs, 1);
-    paths.setSelectedItemIndex(jmax(0, prefs.dirs.indexOf(select, true)), dontSendNotification);
+    paths.setSelectedItemIndex(prefs.dirs.isEmpty()?-1:jmax(0, prefs.dirs.indexOf(select, true)), dontSendNotification);
     updatePath();
     prefs.save();
   }
@@ -270,7 +319,7 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
                          failed              ? "-"
                          : desc.isInstrument ? "Instrument"
                                              : "Effect",
-                         "VST3",
+                         failed?"-":desc.pluginFormatName=="VST"?"VST2":"VST3",
                          desc.version,
                          state,
                          info.category.isEmpty() ? desc.category : info.category,
@@ -304,7 +353,7 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
   }
   void selectedRowsChanged(int) override {
     auto *r = selected();
-    details.setText(r?r->values[0]+"\n"+r->values[1]+"\nVST3 "+r->values[4]+" / "+r->values[2]+"\n"+r->values[5]+"\n"+prefs.get(r->desc).date.substring(0,16)+(r->failed?"\nProbe failed or timed out":""):"Select a plug-in",dontSendNotification);
+    details.setText(r?r->values[0]+"\n"+r->values[1]+"\n"+r->values[3]+(r->failed?" ":" x64 ")+r->values[4]+" / "+r->values[2]+"\n"+r->values[5]+"\n"+prefs.get(r->desc).date.substring(0,16)+(r->failed?"\nProbe failed or timed out":""):"Select a plug-in",dontSendNotification);
     location.setEnabled(r&&File(r->desc.fileOrIdentifier).exists());
     reviewed.setEnabled(r&&prefs.get(r->desc).fresh);
     if(!r){path.clear();category.clear();tags.clear();}
@@ -352,10 +401,14 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
     auto left=r.removeFromLeft(106).reduced(2);
     filter.setBounds(left.removeFromTop(29));reload.setBounds(left.removeFromTop(29));
     for(auto*b:{&add,&remove,&toggle,&folder})b->setBounds(left.removeFromTop(29));
+    addFileButton.setBounds(left.removeFromTop(29));
+    exclude.setBounds(left.removeFromTop(29));
+    removePlugin.setBounds(left.removeFromTop(29));
+    catalogButton.setBounds(left.removeFromTop(29));
     paths.setBounds(11,11,getWidth()-22,28);
     table.setBounds(r);
   }
-  void paint(Graphics &g) override { g.fillAll(Colour(0xff171820)); }
+  void paint(Graphics &g) override { Suite::Style::finish(g,getLocalBounds().toFloat(),Colour(0xff171820),5); }
 };
 String managerStatus;
 std::unique_ptr<Manager09> manager;
@@ -367,7 +420,7 @@ void managePlugins() {
     w.id = 6;
     w.audioClip = true;
     wire(w);
-    w.title = "Plugin Manager    /    VST3";
+    w.title = "Plugin Manager    /    VST2 + VST3   x64";
     w.normal = {9, 6, 1115, 565};
     w.body.addAndMakeVisible(*manager);
   }

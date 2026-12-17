@@ -500,6 +500,16 @@ int workspaceChecks() {
   ui.beat.selected = 0;
   ui.syncRoll();
   ui.grabKeyboardFocus();
+  {
+    auto& roll=ui.roll;roll.low=54;
+    roll.mouseDown(event(roll,13,roll.py(60)+3));
+    float a=render();
+    roll.mouseDrag(event(roll,13,roll.py(62)+3,1,0,true,0,-40));
+    float b=render();
+    check(a>.00001f&&b>.00001f&&roll.sounding==62&&!ui.engine.liveHeld.test(60),"Piano slide selected sample and release previous key");
+    roll.mouseUp(event(roll,13,roll.py(62)+3));
+    check(!ui.engine.liveHeld.any()&&roll.sounding==-1,"Audition note-off");
+  }
   ui.toggle(ui.typing, true);
   ui.toggle(ui.writeNotes, true);
   bool keyboard = ui.keyPressed(KeyPress('Q')) && ui.keyPressed(KeyPress('E')) && ui.notes.size() == 2;
@@ -973,7 +983,7 @@ int workspaceChecks() {
     }
     ui.addFactory(0);
     ui.drawPage();
-    ui.toggle(ui.typing, true);
+      ui.toggle(ui.typing, true);
     ui.force.setValue(87, sendNotificationSync);
     for (int view : {2, 0, 1, 3}) {
       ui.openView(view);
@@ -1041,6 +1051,31 @@ int workspaceChecks() {
       mix.file = ex.dir.getChildFile("00 Stereo mix.wav");
       check(ui.lib.read(mix) && mix.data->getMagnitude(0, mix.data->getNumSamples()) > .0001f,
             "Recorded factory pattern rendered to WAV");
+      if(File::getCurrentWorkingDirectory().getChildFile("VST3/KingKVox.vst3").exists()){
+        Song production=recalled;
+        production.guard.enabled=true;
+        bool ready=true;
+        for(auto name:{"KingKGuitar","KingKVox"}){
+          Lane l;l.file=wav;l.name=String("Synthetic test / ")+name;l.playlistRow=int(production.lanes.size());l.gain=-12;
+          auto slot=std::make_shared<Slot>();
+          slot->desc=description(File::getCurrentWorkingDirectory().getChildFile("VST3/"+String(name)+".vst3"));
+          ready &= ui.lib.read(l)&&slot->load(48000);
+          l.rack->slots.push_back(slot);production.lanes.push_back(l);
+        }
+        Lane drums;drums.file=ui.factoryRoot().getChildFile("Kicks").findChildFiles(File::findFiles,false,"*.wav").getFirst();
+        ready &= ui.lib.read(drums);
+        drums.name="Factory kick";drums.start=.5;drums.playlistRow=3;production.lanes.push_back(drums);
+        Envelope env;env.rack="MASTER";env.points={{0,.5},{.5,.3},{1,.5}};production.envelopes.push_back(env);
+        Song copy;auto project=folder.getChildFile("Production.kks");
+        ready &= ui.lib.save(production,project)&&ui.lib.load(project,copy);
+        for(auto& l:copy.lanes)for(auto& slot:l.rack->slots)ready &= slot->load(48000);
+        if(ready){
+          Export render(copy,folder.getNonexistentChildFile("ProductionWAV","",false),false,48000,24,.5);
+          render.run();Lane result;result.file=render.dir.getChildFile("00 Stereo mix.wav");
+          ready=ui.lib.read(result)&&result.data->getMagnitude(0,result.data->getNumSamples())>.001f;
+        }
+        check(ready,"Factory MIDI, kick, synthetic KKG and KKV inputs, master automation and limiter recall and render");
+      }
     }
     ui.pressNote(60);
     ui.addFactory(4, true);
@@ -1186,6 +1221,39 @@ int workspaceChecks() {
         check(ui.projectLoaded() && !ui.lane().rack->slots.empty(), "Effect drop on mixer insert");
       }
     }
+  }
+  {
+    ui.openView(1);ui.masterSelected=true;ui.drawPage();snapshot("Master-Limiter");
+    ui.makeCurve(-1,0);ui.song.envelopes.back().points={{0,.5},{.33,.9},{.8,.2},{1,.5}};ui.drawPage();snapshot("Automation");
+    kks::Song test;test.guard.enabled=true;test.guard.input=18;test.master=0;
+    kks::Lane audio;audio.file=wav;
+    if(ui.lib.read(audio)){
+      test.lanes.push_back(audio);
+      kks::Envelope env;env.rack=audio.rack->id;env.kind=1;env.points={{0,1},{1,1}};test.envelopes.push_back(env);
+      auto outDir=folder.getChildFile(Uuid().toString());outDir.createDirectory();
+      auto file=outDir.getChildFile("Limit.kks");
+      kks::Song restored;
+      check(ui.lib.save(test,file)&&ui.lib.load(file,restored)&&restored.guard.enabled&&restored.guard.input==18,"Master recall");
+      kks::Export exportTest(restored,outDir.getChildFile("Render"),false,48000,24,.1);exportTest.run();
+      kks::Lane mix;mix.file=exportTest.dir.getChildFile("00 Stereo mix.wav");
+      bool ok=ui.lib.read(mix);float measured=0;
+      if(ok)for(int c=0;c<2;c++)for(int i=16;i<mix.data->getNumSamples()-16;i++){
+        auto* x=mix.data->getReadPointer(c)+i;
+        measured=jmax(measured,std::abs(x[0]));
+        if(std::abs(x[0])<.65f)continue;
+        for(int phase=1;phase<8;++phase){
+          double sum=0,weight=0;
+          for(int j=-15;j<=16;j++){
+            double a=(j-phase/8.)*MathConstants<double>::pi;
+            double h=std::sin(a)/a*(.5+.5*std::cos(a/16));
+            sum+=x[j]*h;weight+=h;
+          }
+          measured=jmax(measured,float(std::abs(sum/weight)));
+        }
+      }
+      check(ok&&restored.envelopes.size()==1&&mix.data->getMagnitude(0,0,mix.data->getNumSamples())<.00001f&&mix.data->getMagnitude(1,0,mix.data->getNumSamples())>.1f,"Pan envelope save and export");
+      check(ok&&measured>.65f&&measured<=.89126f,"Limited export dBTP "+String(Decibels::gainToDecibels(measured),4));
+    }else check(false,"Limiter fixture");
   }
   log.appendText("Failures " + String(failures) + "\n");
   return failures;

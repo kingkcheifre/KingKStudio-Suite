@@ -1,12 +1,14 @@
 {
-  "version": "1.1.0",
+  "version": "2.0.0",
   "bundled": [
     "KingKVox",
     "KingKGuitar",
     "KingKDrums",
     "Kars",
     "mda JX10",
-    "mda Limiter"
+    "mda Limiter",
+    "CrownGuitar",
+    "CrownBass"
   ],
   "plugins": [
     {
@@ -201,6 +203,16 @@
       "Pianobook",
       "https://www.pianobook.co.uk/",
       "Community instruments. Choose open samples and check creator terms. Proprietary patches require their compatible player."
+    ],
+    [
+      "FreePats electric guitar and bass",
+      "http://freepats.zenvoid.org/",
+      "Factory WAVs use the supplied CC0 dedication. Check individual expansion terms."
     ]
+  ],
+  "localCollections": [
+    "Strings/Guitar",
+    "Strings/Bass",
+    "KKS Factory 01/MIDI/Crown"
   ]
 }

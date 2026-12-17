@@ -36,10 +36,18 @@ inline constexpr Patch patches[] = {{"Keys", "Acoustic Grand Piano", 0},
                                     {"Synthesizers", "808", -2},
                                     {"Additional Instruments", "Acoustic Guitar", 25},
                                     {"Additional Instruments", "Electric Bass", 33},
-                                    {"Additional Instruments", "Choir", 52}};
+                                    {"Additional Instruments", "Choir", 52}, {"Crown Strings","Virtual Guitar",-3}, {"Crown Strings","Virtual Bass",-4}, {"Crown Strings","Double-Tracked Guitar",-5}};
 constexpr int patchCount = int(std::size(patches));
+#include "Strings.h"
 struct Sound {
   int id = -1;
+  String mapPath;
+  std::shared_ptr<const StringBank> custom;
+  int edges[4]{25,50,75,100};
+  int panL=-100,panR=100,levelL=0,levelR=0,lag=6,rightTone=-1,rightPick=-1;
+  int fretSpan=0,velocityCurve=0;
+  int extra=0,drop=0,position=0,strum=0,preferred=0,attackStyle=1,pickup=0;
+  bool metal=true;int pickMode=0,tone=0,technique=0;
   struct Spec {
     const char *name;
     const char *unit;
@@ -59,13 +67,32 @@ struct Sound {
     if (!valid())
       return;
     auto *node = e.createNewChildElement("Factory");
-    node->setAttribute("id", id);
+    node->setAttribute("extraStrings",extra);node->setAttribute("drop",drop);
+    node->setAttribute("fretPosition",position);node->setAttribute("strum",strum);
+    node->setAttribute("fretSpan",fretSpan);node->setAttribute("velocityCurve",velocityCurve);
+    node->setAttribute("preferredString",preferred);node->setAttribute("attackStyle",attackStyle);node->setAttribute("pickup",pickup);
+    if(mapPath.isNotEmpty())node->setAttribute("regionMap",mapPath);
+    for(int i=0;i<4;i++)node->setAttribute("edge"+String(i),edges[i]);
+    node->setAttribute("panL",panL);node->setAttribute("panR",panR);
+    node->setAttribute("levelL",levelL);node->setAttribute("levelR",levelR);
+    node->setAttribute("lag",lag);node->setAttribute("rightTone",rightTone);node->setAttribute("rightPick",rightPick);
+    node->setAttribute("tone",tone);node->setAttribute("technique",technique);node->setAttribute("id", id);node->setAttribute("metal",metal);node->setAttribute("pickMode",pickMode);
     for (int i = 0; i < 16; i++)
       node->setAttribute("p" + String(i), v[i]);
   }
   void read(XmlElement &e) {
     if (auto *node = e.getChildByName("Factory")) {
-      id = node->getIntAttribute("id", -1);
+      extra=jlimit(0,2,node->getIntAttribute("extraStrings"));drop=jlimit(0,5,node->getIntAttribute("drop"));
+      position=jlimit(0,17,node->getIntAttribute("fretPosition"));strum=jlimit(0,35,node->getIntAttribute("strum"));
+      fretSpan=jlimit(0,12,node->getIntAttribute("fretSpan"));velocityCurve=jlimit(0,2,node->getIntAttribute("velocityCurve"));
+      preferred=jlimit(0,8,node->getIntAttribute("preferredString"));attackStyle=jlimit(1,4,node->getIntAttribute("attackStyle",1));pickup=jlimit(0,16,node->getIntAttribute("pickup"));
+      mapPath=node->getStringAttribute("regionMap");custom.reset();
+      if(File::isAbsolutePath(mapPath)&&File(mapPath).hasFileExtension("txt;kkmap"))custom=std::make_shared<StringBank>(false,File(mapPath));
+      for(int i=0;i<4;i++)edges[i]=jlimit(i?edges[i-1]+1:1,123+i,node->getIntAttribute("edge"+String(i),25*(i+1)));
+      panL=jlimit(-100,100,node->getIntAttribute("panL",-100));panR=jlimit(-100,100,node->getIntAttribute("panR",100));
+      levelL=jlimit(-60,12,node->getIntAttribute("levelL"));levelR=jlimit(-60,12,node->getIntAttribute("levelR"));
+      lag=jlimit(0,30,node->getIntAttribute("lag",6));rightTone=jlimit(-1,4,node->getIntAttribute("rightTone",-1));rightPick=jlimit(-1,2,node->getIntAttribute("rightPick",-1));
+      tone=jlimit(0,4,node->getIntAttribute("tone"));technique=jlimit(0,15,node->getIntAttribute("technique"));id = node->getIntAttribute("id", -1);metal=node->getBoolAttribute("metal",true);pickMode=jlimit(0,3,node->getIntAttribute("pickMode",0));
       for (int i = 0; i < 16; i++) {
         double x = node->getDoubleAttribute("p" + String(i), v[i]);
         if (std::isfinite(x))
@@ -90,6 +117,7 @@ inline tsf *soundBank() {
 }
 // Own all mutable voice state. Only the immutable sample pool is shared.
 struct Player {
+  std::unique_ptr<Strings> strings;
   tsf synth{};
   tsf_preset preset{};
   std::array<tsf_voice, 128> voices{};
@@ -112,6 +140,7 @@ struct Player {
   } lp[2], hp[2];
   Player(Sound config) : sound(config) {
     int program = patches[sound.id].program;
+    if(program<=-3){strings=std::make_unique<Strings>(program,sound.custom.get());return;}
     if (program >= 0) {
       auto *bank = soundBank();
       if (!bank)
@@ -154,6 +183,7 @@ struct Player {
     panic();
   }
   void panic() {
+    if(strings){strings->panic();return;}
     for (auto &v : voices)
       v.playingPreset = -1;
     for (auto &h : sustained)
@@ -222,9 +252,9 @@ struct Player {
     tsf_note_on(&synth, 0, key, float(1 - (1 - m.getFloatVelocity()) * v[11] * .01));
   }
   void process(AudioBuffer<float> &out, MidiBuffer &events, int n, double sr) {
-    if (!synth.fontSamples)
+    if (!strings && !synth.fontSamples)
       return;
-    tsf_set_output(&synth, TSF_STEREO_UNWEAVED, int(sr), 0);
+    if(!strings)tsf_set_output(&synth, TSF_STEREO_UNWEAVED, int(sr), 0);
     auto *v = sound.v;
     double g = std::tan(MathConstants<double>::pi * jmin(.45, v[8] / sr)),
            hi = std::tan(MathConstants<double>::pi * jmin(.45, v[9] / sr));
@@ -236,7 +266,7 @@ struct Player {
         float mod = float(v[6] + (v[7] + v[14] * std::sin(phase)) * .01);
         phase = std::fmod(phase + MathConstants<double>::twoPi * v[15] * len / sr,
                           MathConstants<double>::twoPi);
-        for (auto &voice : voices)
+        if(!strings)for (auto &voice : voices)
           if (voice.playingPreset >= 0)
             tsf_voice_calcpitchratio(&voice, mod + glide[voice.playingKey], float(sr));
         if (v[13] <= 0) {
@@ -247,7 +277,15 @@ struct Player {
           for (auto &a : glide)
             a *= step;
         }
-        tsf_render_float(&synth, buf, len, 0);
+        if(strings){strings->tone=sound.tone;strings->rightTone=sound.rightTone;strings->render(buf,len,sr,v,mod);
+          if(strings->doubled){
+            float left=Decibels::decibelsToGain(float(sound.levelL),-60.f),right=Decibels::decibelsToGain(float(sound.levelR),-60.f);
+            for(int j=0;j<len;j++){
+              float a=buf[j]*left,b=buf[len+j]*right;
+              buf[j]=a*jmin(1.f,1-sound.panL*.01f)+b*jmin(1.f,1-sound.panR*.01f);
+              buf[len+j]=a*jmin(1.f,1+sound.panL*.01f)+b*jmin(1.f,1+sound.panR*.01f);
+            }
+          }}else tsf_render_float(&synth, buf, len, 0);
         for (int c = 0; c < 2; c++) {
           double amp = Decibels::decibelsToGain(v[0], -60.) * jmin(1., 1 + (c ? 1 : -1) * v[1] * .01);
           for (int j = 0; j < len; j++)
@@ -260,7 +298,12 @@ struct Player {
     };
     for (auto meta : events) {
       render(jlimit(0, n, meta.samplePosition));
-      event(meta.getMessage());
+      if(strings){strings->rows=patches[sound.id].program==-4?4+jmin(1,sound.extra):6+sound.extra;
+        strings->position=sound.position;strings->drop=sound.drop;strings->strum=sound.strum;
+        strings->fretSpan=sound.fretSpan;strings->velocityCurve=sound.velocityCurve;
+        strings->preferred=sound.preferred;strings->pickup=sound.pickup;
+        strings->attackStyle=sound.attackStyle>=3&&!sound.custom?1:sound.attackStyle;
+        std::copy_n(sound.edges,4,strings->edges);strings->automatic=sound.metal;strings->pickMode=sound.pickMode;strings->artDefault=sound.technique;strings->lag=sound.lag;strings->rightPick=sound.rightPick;strings->event(meta.getMessage(),int(v[12]),v[11]*.01);}else event(meta.getMessage());
     }
     render(n);
   }

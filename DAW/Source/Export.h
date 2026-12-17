@@ -88,21 +88,25 @@ struct Export : Thread {
         input.reset(WavAudioFormat().createReaderFor(stage.getFile().createInputStream().release(),true));
         if(!input||input->lengthInSamples!=target-first){result="Temporary WAV failed";return;}
       }
-      for (int64 i = input?first+graph.pdc:0; i < target + graph.pdc; i += 512) {
+      OutputGuard guardFX;
+      if(stem<0&&(!normalize||pass))guardFX.setup(song.guard,sr);
+      int totalDelay=(input?0:graph.pdc)+guardFX.delay;
+      for (int64 i = input?first:0; i < target + totalDelay; i += 512) {
         if (threadShouldExit()) {
           result = "Cancelled. Completed files kept.";
           return;
         }
-        int n = int(jmin<int64>(512, target + graph.pdc - i));
+        int n = int(jmin<int64>(512, target + totalDelay - i));
         if(input){
-          if(!input->read(&sum,0,n,i-first-graph.pdc,true,true)){result="Read failed";return;}
+          sum.clear();int available=int(jlimit<int64>(0,n,target-i));if(available&&!input->read(&sum,0,available,i-first,true,true)){result="Read failed";return;}
           if(maximum>0)sum.applyGain(.98855f/maximum);
         }else{
         graph.render(sum, double(i) / sr, sr, song.bpm, n, true, -1, nullptr, nullptr, false, stem);
         sum.applyGain(Decibels::decibelsToGain(song.master, -60.f));
         if(mono){sum.addFrom(0,0,sum,1,0,n);sum.applyGain(.5f);}
         }
-        int skip = int(jlimit<int64>(0,n,graph.pdc+first-i));
+        if(guardFX.delay)for(int sample=0;sample<n;++sample)guardFX.tick(sum.getWritePointer(0)[sample],sum.getWritePointer(1)[sample]);
+        int skip = int(jlimit<int64>(0,n,totalDelay+first-i));
         for(int c=0;c<channels&&skip<n;++c){
           auto p=sum.getMagnitude(c,skip,n-skip);
           if(pass)peak=jmax(peak,p);else maximum=jmax(maximum,p);
@@ -185,7 +189,7 @@ struct Scan : Thread {
         return;
       if (f.isSymbolicLink())
         continue;
-      if (f.hasFileExtension("vst3")) {
+      if (f.hasFileExtension("vst3;dll")) {
         if (!known.contains(f.getFullPathName(), true))
           list.addIfNotAlreadyThere(f);
       } else if (f.isDirectory())

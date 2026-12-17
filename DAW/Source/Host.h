@@ -25,20 +25,35 @@ struct Native : DocumentWindow {
   }
   void closeButtonPressed() override { setVisible(false); }
 };
+bool nativeEntry(const String& path);
 inline PluginDescription description(File f) {
   VST3PluginFormat fmt;
   OwnedArray<PluginDescription> items;
-  fmt.findAllTypesForFile(items, f.getFullPathName());
+  if(f.hasFileExtension("dll")){if(nativeEntry(f.getFullPathName()))VSTPluginFormat().findAllTypesForFile(items,f.getFullPathName());}
+  else fmt.findAllTypesForFile(items, f.getFullPathName());
   return items.size() ? *items[0] : PluginDescription();
 }
 inline bool suiteProbe = false;
 inline File standard(String name) {
   if (suiteProbe)
     return File::getCurrentWorkingDirectory().getChildFile("VST3/" + name + ".vst3");
+
+  auto bundled = File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory().getChildFile("VST3/" + name + ".vst3");
+  if (bundled.exists()) return bundled;
   return File::getSpecialLocation(File::globalApplicationsDirectory)
       .getChildFile("Common Files/VST3/" + name + ".vst3");
 }
 struct Slot {
+  bool crownStrings()const{
+    return desc.isInstrument&&((desc.name=="CrownBass"&&desc.uniqueId==-1211434636)||
+                               (desc.name=="CrownGuitar"&&desc.uniqueId==-1211434631));
+  }
+  // Editor geometry belongs to this insert, independent of the plug-in's own state.
+  struct WindowState {
+    Rectangle<int> bounds;
+    double scale=0;
+    bool maximized=false;
+  } windowState;
   PluginDescription desc;
   bool bypass = false;
   String error;
@@ -46,6 +61,33 @@ struct Slot {
   // A VST3 controller can change before its next process block. Persist stable
   // parameter IDs alongside the opaque processor state for the suite effects.
   std::map<String, float> controller;
+  std::map<int,String> midiBindings;
+  std::map<int,int> rigTriggers;
+  std::atomic<bool> measure{false};
+  std::atomic<float> outPower{0},inPeak{0},outPeak{0},cpuShare{0},trimDb{0};
+  float previousTrim=1;
+  void finishMeter(AudioBuffer<float>& b,int n,double sr,double elapsed){
+    float power=0,peak=0;
+    for(int i=0;i<2;i++){
+      auto rms=b.getRMSLevel(i,0,n);
+      power+=.5f*rms*rms;
+      peak=jmax(peak,b.getMagnitude(i,0,n));
+    }
+    auto alpha=float(1-std::exp(-n/(.35*sr)));
+    outPower=outPower.load()+alpha*(power-outPower.load());
+    outPeak=jmax(peak,outPeak.load()*(1-alpha));
+    cpuShare=cpuShare.load()+alpha*(float(elapsed*.1*sr/n)-cpuShare.load());
+  }
+  static float matchDb(float target,float source){
+    return source>1.e-7f&&target>1.e-7f?jlimit(-12.f,12.f,10.f*std::log10(target/source)):0.f;
+  }
+  void applyTrim(AudioBuffer<float>& b,int n){
+    float db=trimDb.load();
+    if(db==0&&previousTrim==1)return;
+    auto v=Decibels::decibelsToGain(db);
+    for(int c=0;c<b.getNumChannels();++c)b.applyGainRamp(c,0,n,previousTrim,v);
+    previousTrim=v;
+  }
   bool suiteEffect() const { return desc.name == "KingKVox" || desc.name == "KingKGuitar"; }
   void parameters(bool restoring) {
     if (!suiteEffect() || !plugin)
@@ -81,6 +123,7 @@ struct Slot {
   bool load(double sr, bool multi = false) {
     AudioPluginFormatManager fm;
     fm.addFormat(new VST3PluginFormat());
+    fm.addFormat(new VSTPluginFormat());
     plugin = fm.createPluginInstance(desc, sr, 512, error);
     if (!plugin)
       return false;
@@ -98,6 +141,7 @@ struct Slot {
   std::array<int, 29> padMap{36, 38, 42, 46, 50, 48, 43, 49, 57, 51, 53, 52, 55, 40, 37,
                              44, 41, 35, 36, 40, 43, 42, 38, 50, 49, 46, 51, 44, 52};
   bool drumKeys = false;
+  std::array<String,128> drumLabels{};
   void cachePads() {
     if (desc.name != "KingKDrums")
       return;
@@ -119,6 +163,19 @@ struct Slot {
       auto i = line.getIntValue();
       if (isPositiveAndBelow(i, 128) && line.contains(","))
         map[i] = line.fromFirstOccurrenceOf(",", false, false).getIntValue();
+    }
+    for(auto* strip:xml->getChildWithTagNameIterator("strip")){
+      int piece=strip->getIntAttribute("id",-1);
+      for(auto* sample:strip->getChildWithTagNameIterator("sample")){
+        int art=sample->getIntAttribute("articulation");
+        if(art>=1&&art<=6&&piece==(art==3?15:2)&&map[83+art]<0)map[83+art]=40+art;
+      }
+    }
+    static const char* drums[]={"Kick R","Kick L","Snare","Rimshot","Stick","Hat shut","Hat loose","Hat open","Hat foot","Rack 1","Rack 2","Rack 3","Floor 1","Floor 2","Crash L","Crash R","Ride","Bell","China","Splash"};
+    static const char* extras[]={"Flam","Roll","Crash 3","Center","Off ctr","Edge"};
+    for(int key=0;key<128;key++){
+      int hit=map[key];
+      drumLabels[key]=isPositiveAndBelow(hit,20)?String(drums[hit]):hit>=41&&hit<=46?String(extras[hit-41]):String();
     }
     for (int i = 0; i < 29; i++) {
       int id = xml->getIntAttribute("pad" + String(i), -1);
@@ -231,8 +288,24 @@ struct Rack {
       s->save();
       auto *e = x.createNewChildElement("Insert");
       e->setAttribute("bypass", int(s->bypass));
+      auto &ui=s->windowState;
+      if(!ui.bounds.isEmpty()){
+        e->setAttribute("editorBounds",ui.bounds.toString());
+        e->setAttribute("editorScale",ui.scale);
+        e->setAttribute("editorMax",ui.maximized);
+      }
       e->setAttribute("state", s->state.toBase64Encoding());
       e->addChildElement(s->desc.createXml().release());
+      e->setAttribute("compareTrimDb",s->trimDb.load());
+      for(auto& binding:s->rigTriggers){
+        auto* item=e->createNewChildElement("RigTrigger");
+        item->setAttribute("cc",binding.first);item->setAttribute("slot",binding.second);
+      }
+      for(auto& binding:s->midiBindings){
+        auto* item=e->createNewChildElement("MidiBinding");
+        item->setAttribute("cc",binding.first);
+        item->setAttribute("uid",binding.second);
+      }
       for (auto &[id, v] : s->controller) {
         auto *item = e->createNewChildElement("Control");
         item->setAttribute("uid", id);
@@ -248,6 +321,24 @@ struct Rack {
       if (!e->getFirstChildElement() || !s->desc.loadFromXml(*e->getFirstChildElement()))
         continue;
       s->bypass = e->getBoolAttribute("bypass");
+      auto trim=e->getDoubleAttribute("compareTrimDb");
+      s->trimDb=std::isfinite(trim)?float(jlimit(-12.,12.,trim)):0.f;
+      s->previousTrim=Decibels::decibelsToGain(s->trimDb.load());
+      for(auto* item:e->getChildWithTagNameIterator("RigTrigger")){
+        int cc=item->getIntAttribute("cc",-1),rig=item->getIntAttribute("slot");
+        if(isPositiveAndBelow(cc,2048)&&rig>0&&rig<=5)s->rigTriggers[cc]=rig;
+      }
+      for(auto* item:e->getChildWithTagNameIterator("MidiBinding")){
+        auto cc=item->getIntAttribute("cc",-1);
+        auto uid=item->getStringAttribute("uid");
+        if(isPositiveAndBelow(cc,16*128)&&uid.isNotEmpty())s->midiBindings[cc]=uid;
+      }
+      auto &ui=s->windowState;
+      ui.bounds=Rectangle<int>::fromString(e->getStringAttribute("editorBounds"));
+      ui.scale=e->getDoubleAttribute("editorScale",0.);
+      ui.maximized=e->getBoolAttribute("editorMax");
+      if(ui.bounds.isEmpty()||ui.bounds.getWidth()>32768||ui.bounds.getHeight()>32768||
+         !std::isfinite(ui.scale)||ui.scale<0||ui.scale>16)ui={};
       s->state.fromBase64Encoding(e->getStringAttribute("state"));
       for (auto *item : e->getChildWithTagNameIterator("Control")) {
         auto v = item->getDoubleAttribute("value", -1);
@@ -260,11 +351,14 @@ struct Rack {
 };
 inline int scanWorker(File f) {
   auto item = f.getChildFile("target.txt").loadFileAsString();
-  if (!File::isAbsolutePath(item) || !item.endsWithIgnoreCase(".vst3"))
+  if (!File::isAbsolutePath(item) || !File(item).hasFileExtension("vst3;dll"))
     return 2;
   VST3PluginFormat fmt;
   OwnedArray<PluginDescription> all;
-  fmt.findAllTypesForFile(all, item);
+  if(File(item).hasFileExtension("dll")){
+    if(!nativeEntry(item))return 2;
+    VSTPluginFormat().findAllTypesForFile(all,item);
+  }else fmt.findAllTypesForFile(all, item);
   XmlElement results("Classes");
   for (auto *d : all)
     if (d->name.isNotEmpty())

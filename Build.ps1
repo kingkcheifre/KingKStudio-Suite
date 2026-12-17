@@ -1,4 +1,4 @@
-param([string]$Asio="$PSScriptRoot/deps/asio",[string]$ISCC='ISCC.exe',[switch]$Probe)
+param([string]$Asio="$PSScriptRoot/deps/asio",[string]$ISCC='ISCC.exe')
 $ErrorActionPreference='Stop'
 $Asio=(Resolve-Path $Asio).Path
 if(!(Test-Path "$Asio/common/iasiodrv.h")){throw 'ASIO SDK root required'}
@@ -16,7 +16,12 @@ try {
   cmake --build $build --parallel 2
   if($LASTEXITCODE){throw "Build $key"}
   $art="$build/$($project)_artefacts/Release"
-  if($key -eq 'DAW'){Copy-Item "$art/KingKStudio DAW.exe" "$stage/Standalone"}
+  if($key -eq 'DAW'){
+   Copy-Item "$art/KingKStudio DAW.exe" "$stage/Standalone"
+   foreach($name in 'CrownGuitar','CrownBass'){
+     Copy-Item "$build/$($name)_artefacts/Release/VST3/$name.vst3" "$stage/VST3" -Recurse
+   }
+  }
   else {
    Copy-Item "$art/Standalone/$project.exe" "$stage/Standalone"
    Copy-Item "$art/VST3/$project.vst3" "$stage/VST3" -Recurse
@@ -28,6 +33,8 @@ try {
   if($LASTEXITCODE){throw "mda build"}
   Copy-Item ../../mb/VST3/Release/mda-vst3.vst3 "$stage/VST3" -Recurse
  }finally{Pop-Location}
-  $defines=if($Probe){@('/DProbe')}else{@('/DPublic','/DPersonal')}
- foreach($d in $defines){& $ISCC $d Suite.iss;if($LASTEXITCODE){throw "Installer $d"}}
+ & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /optimize+ "/win32icon:$PSScriptRoot/branding/KKS.ico" "/out:$stage/CrownUpdates.exe" /r:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,System.Drawing.dll,System.Windows.Forms.dll "$PSScriptRoot/Updates/CrownUpdates.cs"
+ if($LASTEXITCODE){throw "Offline tool compile failed"}
+ & $ISCC Suite.iss
+ if($LASTEXITCODE){throw "Installer failed"}
 }finally{Pop-Location}

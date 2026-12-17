@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(KingKStudio VERSION 0.9.2 LANGUAGES C CXX)
+project(KingKStudio VERSION 2.0.0 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 add_compile_options(/bigobj /utf-8)
@@ -10,8 +10,9 @@ juce_add_binary_data(StudioAssets SOURCES assets/RussoOne.ttf assets/ChakraPetch
 juce_add_gui_app(KingKStudio PRODUCT_NAME "KingKStudio DAW" COMPANY_NAME "KingKStudio" BUNDLE_ID "studio.kingk.daw" ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/KKS.png")
 juce_generate_juce_header(KingKStudio)
 target_sources(KingKStudio PRIVATE Source/Main.cpp)
+target_include_directories(KingKStudio PRIVATE "../deps/fst")
 target_link_libraries(KingKStudio PRIVATE StudioAssets juce::juce_audio_utils juce::juce_recommended_config_flags)
-target_compile_definitions(KingKStudio PRIVATE JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_WASAPI=1 JUCE_DIRECTSOUND=1 JUCE_APPLICATION_NAME_STRING="KingKStudio" JUCE_APPLICATION_VERSION_STRING="0.9.2")
+target_compile_definitions(KingKStudio PRIVATE JUCE_PLUGINHOST_VST=1 JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_WASAPI=1 JUCE_DIRECTSOUND=1 JUCE_APPLICATION_NAME_STRING="KingKStudio" JUCE_APPLICATION_VERSION_STRING="2.0.0")
 set(KKS_ASIO_SDK "" CACHE PATH "Local ASIO 2.3.5 root")
 if(KKS_ASIO_SDK)
  # JUCE 8.0.6 expects long* in IASIO. Windows long is signed 32-bit even on x64.
@@ -32,3 +33,5 @@ set_tests_properties(studio PROPERTIES ENVIRONMENT "KKS_DAW_TEST_HOME=${CMAKE_CU
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/FluidR3_GM.sf2")
  add_custom_command(TARGET KingKStudio POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/FluidR3_GM.sf2" "$<TARGET_FILE_DIR:KingKStudio>/FluidR3_GM.sf2" VERBATIM)
 endif()
+
+include(Strings.cmake)

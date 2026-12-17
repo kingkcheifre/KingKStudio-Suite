@@ -50,10 +50,38 @@ void initPages() {
       job->signalThreadShouldExit();
   });
   cancelJob.setVisible(false);
+  if(!suiteProbe && File::getSpecialLocation(File::currentExecutableFile).getSiblingFile("Expand.md").existsAsFile()){
+    auto managed=File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory();
+    auto marker=root().getChildFile("Factory-Index-1.1.0.txt");
+    if(!marker.existsAsFile()){
+      for(auto path:{"VST2/Kars-vst.dll","VST3/KingKStudio Extras/mda-vst3.vst3"}){
+        auto file=managed.getChildFile(path);if(!file.exists())continue;
+        std::vector<PluginDescription> descriptors;
+        isolate(file,&descriptors);
+        for(auto& item:descriptors)
+          item.createXml()->writeTo(sub("Catalog").getChildFile("Managed-"+String(item.uniqueId)+".xml"));
+      }
+      marker.replaceWithText("1.1.0");
+    }
+  }
+  // Read only bundled modules on a fresh profile. Respect exclusions, even on restart.
+  auto managedRoot=suiteProbe?File::getCurrentWorkingDirectory():File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory();
+  for(auto name:{"CrownGuitar","CrownBass","KingKVox","KingKGuitar","KingKDrums"}){
+    auto file=managedRoot.getChildFile("VST3/"+String(name)+".vst3");
+    if(!file.exists()||prefs09.failed.contains(file.getFullPathName(),true))continue;
+    auto index=sub("Catalog").getChildFile("Bundled-"+String(name)+".xml");
+    if(auto old=parseXML(index)){
+      PluginDescription cached;
+      if(cached.loadFromXml(*old)&&cached.fileOrIdentifier==file.getFullPathName()&&cached.name==name)continue;
+    }
+    auto found=isolate(file);
+    if(found.name==name&&found.fileOrIdentifier==file.getFullPathName()&&!prefs09.removed.contains(Preferences09::key(found)))
+      found.createXml()->writeTo(index);
+  }
   for (auto f : sub("Catalog").findChildFiles(File::findFiles, false, "*.xml"))
     if (auto x = parseXML(f)) {
       PluginDescription d;
-      if (d.loadFromXml(*x) && std::none_of(catalog.begin(), catalog.end(), [&](auto &a) {
+      if (d.loadFromXml(*x) && !prefs09.removed.contains(Preferences09::key(d)) && std::none_of(catalog.begin(), catalog.end(), [&](auto &a) {
             return a.uniqueId == d.uniqueId && a.fileOrIdentifier == d.fileOrIdentifier;
           }))
         catalog.push_back(d);
@@ -88,7 +116,13 @@ void place(ValueTree p) {
 }
 void activate(Lane &t) {
   for (auto f : t.rack->slots) {
-    bool trusted = false;
+    for(auto n:{"KingKDrums","KingKGuitar","KingKVox"})if(f->desc.name==n&&f->desc.fileOrIdentifier.containsIgnoreCase("\\KingKStudio\\PrivateRC")&&standard(n).exists())f->desc.fileOrIdentifier=standard(n).getFullPathName();
+    if(f->crownStrings()){
+      auto current=standard(f->desc.name);
+      if(current.exists()&&current.getParentDirectory().getParentDirectory()==(suiteProbe?File::getCurrentWorkingDirectory():File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory()))
+        f->desc.fileOrIdentifier=current.getFullPathName();
+    }
+    bool trusted = prefs09.removed.contains(Preferences09::key(f->desc));
     for (auto n : {"KingKDrums", "KingKGuitar", "KingKVox"})
       trusted |= standard(n).getFullPathName() == f->desc.fileOrIdentifier;
     for (auto &d : catalog)
@@ -127,8 +161,10 @@ void insertFx(PluginDescription d) {
     return;
   }
   if (d.isInstrument) {
+    if(d.name=="KingKDrums")f->save();
     bind();
-    auto p = bank.addPattern(d.name);
+    releaseKeys();int next=availableStrip();if(next<0){message="Mixer full";return;}
+    auto p = beat.pattern.isValid()?beat.pattern:bank.addPattern(d.name);
     beat.choose(p);
     bound = -1;
     beat.addChannel({});
@@ -137,25 +173,71 @@ void insertFx(PluginDescription d) {
     roll.low = 30;
     Lane t;
     t.kind = "instrument";
-    t.name = d.name;
-    t.pattern = p["id"].toString();
+    t.autoLabel=t.name=d.name;
     beat.active().setProperty("instrument", t.rack->id, nullptr);
     beat.active().setProperty("name", d.name, nullptr);
-    song.lanes.push_back(t);
-    selectLast();
+    song.lanes[next]=std::move(t);
+    chosen=bound=next;sync();
   }
   if (!projectLoaded())
     return;
   engine.suspend();
   forkRack();
   lane().rack->slots.push_back(f);
+  libraryUsed(Preferences09::key(d));
   changed();
   engine.resume();
   openView(1);
   bankStart = chosen / 6 * 6;
+  if(d.isInstrument){beat.row0=jmax(0,beat.selected-beat.rows()+1);routeKey.clear();syncRoll();}
   if (hardware)
     openEditor(f);
   message = "Loaded " + d.name + " / select the insert to open its editor.";
+}
+void rackMenu() {
+  if (job || recording() || settings) return;
+  PopupMenu m, samples, instruments, hosted;
+  m.addSectionHeader("Add Instrument");
+  m.addItem(1,"Browse samples...");
+  Array<File> files;
+  auto folders=factoryRoot().findChildFiles(File::findDirectories,false);
+  folders.sort();
+  for (auto folder:folders) {
+    auto group=folder.findChildFiles(File::findFiles,true,"*.wav;*.flac;*.aif;*.aiff;*.ogg");
+    group.sort();
+    PopupMenu sub;
+    for (auto file:group) {
+      files.add(file);
+      sub.addItem(100+files.size(),file.getFileNameWithoutExtension());
+    }
+    if (!group.isEmpty()) samples.addSubMenu(folder.getFileName(),sub);
+  }
+  if (!files.isEmpty()) m.addSubMenu("Factory samples",samples);
+  for(int i=0;i<patchCount;++i){
+    if(patches[i].program<=-3)m.addItem(10+i,patches[i].name);
+    else instruments.addItem(10+i,String(patches[i].family)+" / "+patches[i].name);
+  }
+  m.addSubMenu("Instruments",instruments);
+  std::vector<PluginDescription> plugins;
+  for(auto& d:catalog) if(d.isInstrument&&!blocked(d)){
+    plugins.push_back(d);
+    hosted.addItem(100+files.size()+int(plugins.size()),d.name+" / "+d.pluginFormatName);
+  }
+  if(!plugins.empty())m.addSubMenu("Installed instruments",hosted);
+  m.addItem(2,"Instrument / plug-in");
+  m.addItem(3,"MIDI channel");
+  menu(m,[this,files,plugins](int n){rackPick(n,files,plugins);});
+}
+void rackPick(int n,const Array<File>& files,const std::vector<PluginDescription>& plugins){
+    if(n==1)beat.add.triggerClick();
+    else if(n==2)newTrack();
+    else if(n==3)beat.addChannel({});
+    else if(isPositiveAndBelow(n-10,patchCount))addFactory(n-10);
+    else if(isPositiveAndBelow(n-101,files.size()))beat.addChannel(files[n-101]);
+    else if(isPositiveAndBelow(n-101-files.size(),int(plugins.size()))){
+      remember();insertFx(plugins[n-101-files.size()]);
+    }
+    if(n>=10){beat.row0=jmax(0,beat.selected-jmax(1,beat.rows()-1)+1);syncRoll();grabKeyboardFocus();}
 }
 void newTrack() {
   PopupMenu m;
@@ -165,7 +247,11 @@ void newTrack() {
                  "Manage Plugins", "Show quarantine", "Recovery projects"})
     m.addItem(++i, s);
   m.addItem(10, "Add numbered mixer strip");
-  PopupMenu inst, fx;
+  m.addSeparator();
+  for(int n=0;n<patchCount;n++)if(patches[n].program<=-3)m.addItem(30000+n,patches[n].name);
+  PopupMenu inst, fx,native;
+  for(int n=0;n<patchCount;n++)native.addItem(30000+n,patches[n].name);
+  m.addSubMenu("Factory instruments",native);
   i = 100;
   for (auto &d : catalog)
     if (blocked(d))
@@ -177,7 +263,7 @@ void newTrack() {
                                            [&](auto &other) { return other.name == d.name; }) > 1
                                  ? "   [duplicate] "
                                  : "   ") +
-                            d.fileOrIdentifier);
+                            d.pluginFormatName);
   m.addSubMenu("Instruments", inst);
   m.addSubMenu("Effects on selection", fx, projectLoaded());
   menu(m, [this](int n) {
@@ -202,6 +288,7 @@ void newTrack() {
       openView(1);
       return;
     }
+    if(n>=30000){addFactory(n-30000);return;}
     if (n >= 100) {
       insertFx(catalog[n - 100]);
       return;
@@ -241,8 +328,8 @@ void fxScan(int j, bool single) {
   }
   auto id = lane().rack->id;
   chooser = std::make_unique<FileChooser>(
-      single ? "Select a trusted VST3 effect" : "Scan or rescan a trusted folder",
-      standard("KingKVox").getParentDirectory(), single ? "*.vst3" : "*");
+      single ? "Select a trusted x64 effect" : "Scan or rescan a trusted folder",
+      standard("KingKVox").getParentDirectory(), single ? "*.vst3;*.dll" : "*");
   chooser->launchAsync(
       FileBrowserComponent::openMode | FileBrowserComponent::canSelectDirectories |
           (single ? FileBrowserComponent::canSelectFiles : 0),
@@ -253,8 +340,8 @@ void fxScan(int j, bool single) {
         if (single &&
             f.getParentDirectory().getParentDirectory().getParentDirectory().hasFileExtension("vst3"))
           f = f.getParentDirectory().getParentDirectory().getParentDirectory();
-        if (single && !f.hasFileExtension("vst3")) {
-          message = "Choose a .vst3 file or bundle";
+        if (single && !f.hasFileExtension("vst3;dll")) {
+          message = "Choose a VST3 bundle or x64 VST2 DLL";
           return;
         }
         if (scan)
@@ -303,6 +390,7 @@ void installEffect(int j, PluginDescription desc) {
     chain[j] = f;
   else
     chain.push_back(f);
+  libraryUsed(Preferences09::key(desc));
   changed();
   refreshPage();
   openEditor(f);
@@ -326,7 +414,7 @@ void browseFX(int j, String filter = {}) {
       continue;
     int cmd = 100 + int(options.size());
     options.push_back(d);
-    groups[category].addItem(cmd, label + "    " + d.fileOrIdentifier);
+    groups[category].addItem(cmd,label+"    "+d.pluginFormatName);
   }
   m.addSectionHeader(filter.isEmpty() ? "VST3 effects" : "Results for " + filter);
   m.addItem(1, "Search effects...");
@@ -415,7 +503,7 @@ void slotMenu(int j) {
       return;
     }
     if (n == 7) {
-      w->splitDrums();
+      w->chooseDrumOutputs();
       return;
     }
     if (n == 6 && inst) {
@@ -536,7 +624,7 @@ void inputMenu() {
     }
     engine.monitor = false;
     source.setSelectedId(n, sendNotificationSync);
-    engine.armed = chosen;
+    engine.monitorStrip = chosen;
     refreshPage();
   });
 }
@@ -646,7 +734,7 @@ struct RenderOptions:Component {
   }
   void exitDialog(){if(auto*d=findParentComponentOfClass<DialogWindow>())d->exitModalState(0);}
   void paint(Graphics& g) override {
-    g.fillAll(panel);g.setColour(ink);
+    Suite::Style::finish(g,getLocalBounds().toFloat(),panel,6);g.setColour(ink);
     for(int i=0;i<12;i++)g.drawText(names[i],fields[i].getX()-92,fields[i].getY(),90,26,Justification::centredLeft);
   }
   String val(int i){return fields[i].getText().trim();}
@@ -699,6 +787,7 @@ void poll() {
   }
   if (scan && !scan->isThreadRunning()) {
     for (auto d : scan->found) {
+      if(prefs09.removed.contains(Preferences09::key(d)))continue;
       auto &info=prefs09.custom[Preferences09::key(d)];
       if(std::none_of(catalog.begin(),catalog.end(),[&](auto &old){return Preferences09::key(old)==Preferences09::key(d);}))info.fresh=true;
       info.date=Time::getCurrentTime().toISO8601(true);
@@ -750,7 +839,13 @@ void poll() {
 bool browser = true, guide = false;
 int bw = 206, splitter = 0, scroll = 0, tool = 0;
 TextEditor search;
-TextButton nav[4];
+TextButton nav[4], hideRecording{"Hide >"};
+void toggleRecordingPanel() {
+  if (job || settings) return;
+  guide = !guide;
+  drawPage();
+  repaint();
+}
 Label patName;
 struct Entry {
   File f;
@@ -761,7 +856,50 @@ struct Entry {
 int draggingFactory = -1;
 int draggingPlugin = -1;
 std::vector<Entry> entries;
-StringArray expanded, stars, recent;
+StringArray expanded, stars, recent,pluginHistory;
+String nativeKey(int ix)const{return "native:"+String(patches[ix].name);}
+void libraryUsed(String id){
+  pluginHistory.removeString(id);pluginHistory.insert(0,id);
+  while(pluginHistory.size()>32)pluginHistory.remove(32);
+  root().getChildFile("RecentPlugins.txt").replaceWithText(pluginHistory.joinIntoString("\n"));
+  if(expanded.contains("Plugin Library")){int at=scroll;tree();scroll=jlimit(0,jmax(0,int(entries.size())-packRows()),at);}
+}
+void pluginLibrary(){
+  String title="Plugin Library";
+  entries.push_back({{},0,title});
+  if(!expanded.contains(title))return;
+  String query=search.getText().trim();
+  std::map<String,Entry> available;
+  for(int i=0;i<patchCount;++i)
+    if(query.isEmpty()||(String(patches[i].name)+" "+patches[i].family+" Native Instrument").containsIgnoreCase(query))
+      available.emplace(nativeKey(i),Entry{{},2,"Native",-1,i});
+  for(int i=0;i<int(catalog.size());++i){
+    auto& desc=catalog[i];if(blocked(desc))continue;
+    auto info=prefs09.get(desc);
+    if(query.isNotEmpty()&&!(desc.name+" "+desc.manufacturerName+" "+desc.category+" "+info.category+" "+info.tags+(desc.isInstrument?" Instrument":" Effect")).containsIgnoreCase(query))continue;
+    auto file=File(desc.fileOrIdentifier);
+    available.emplace(Preferences09::key(desc),Entry{file,2,file.exists()?"Registered":"Missing",i});
+  }
+  for(String folder:{"Recently used","Starred plugins","All instruments","All effects"}){
+    entries.push_back({{},1,folder});
+    if(!expanded.contains(folder))continue;
+    auto before=entries.size();
+    if(folder=="Recently used"){
+      for(auto& id:pluginHistory)if(available.count(id))entries.push_back(available.at(id));
+    }else{
+      std::vector<Entry> items;
+      for(auto& pair:available){
+        auto& e=pair.second;
+        bool instrument=e.factory>=0||catalog[e.plugin].isInstrument;
+        if(folder=="Starred plugins"?stars.contains(e.factory>=0?pair.first:e.f.getFullPathName()):instrument==(folder=="All instruments"))items.push_back(e);
+      }
+      auto name=[&](const Entry& e){return e.factory>=0?String(patches[e.factory].name):catalog[e.plugin].name;};
+      std::sort(items.begin(),items.end(),[&](auto& a,auto& b){return name(a).compareNatural(name(b))<0;});
+      entries.insert(entries.end(),items.begin(),items.end());
+    }
+    if(before==entries.size())entries.push_back({{},2,"No matching plugins"});
+  }
+}
 File picked;
 bool dragging = false;
 int L() { return 0; }
@@ -770,13 +908,35 @@ Colour tintFor(int i) { return Colour::fromHSV(std::fmod(.455f + .137f * i, 1.f)
 void listFiles(File f, int depth = 0) {
   if (depth > 8 || entries.size() > 5000)
     return;
+  if(depth==1 && f.getParentDirectory()==packRoot() && search.getText().isEmpty()){
+    auto name=f.getFileName();
+    if(name=="Instruments")for(int i=0;i<patchCount;i++)if(patches[i].program<=-3)entries.push_back({{},depth,{},-1,i});
+    if(name=="Instruments"||name=="Drums"){
+      for(int i=0;i<int(catalog.size());++i){
+        auto& d=catalog[i];
+        if(d.isInstrument&&!blocked(d)&&(name=="Instruments"||d.name.containsIgnoreCase("drum")))
+          entries.push_back({File(d.fileOrIdentifier),depth,"Instrument",i});
+      }
+    }
+    if(name=="Presets"||name=="Vocals"){
+      for(int i=0;i<patchCount;++i)if(name=="Presets"||String(patches[i].name)=="Choir")
+        entries.push_back({{},depth,"Preset",-1,i});
+    }
+    auto include=[&](String subdir){
+      auto dir=factoryRoot().getChildFile(subdir);
+      if(dir.isDirectory()&&dir!=f)listFiles(dir,depth);
+    };
+    if(name=="Instruments"){include("Instrument One-shots");include("Synth One-shots");}
+    else if(name=="Drums")include("Toms");
+    else if(name!="Custom Packs"){include(name);if(name=="Sound FX")include("Risers");}
+  }
   auto files = f.findChildFiles(File::findFilesAndDirectories | File::ignoreHiddenFiles, false, "*");
   files.sort();
   for (bool dir : {true, false})
     for (auto v : files)
       if (v.isDirectory() == dir && !v.isSymbolicLink()) {
         auto query = search.getText();
-        if (!dir && !v.hasFileExtension("wav;aif;aiff;mp3;flac;ogg;kks;mid;fxp;vstpreset"))
+        if (!dir && !v.hasFileExtension("wav;aif;aiff;mp3;flac;ogg;kks;mid;midi;fxp;vstpreset"))
           continue;
         if (query.isEmpty() || v.getFileName().containsIgnoreCase(query))
           entries.push_back({v, depth});
@@ -813,12 +973,39 @@ void publishMatches(){
   entries.insert(entries.end(),matches->files.begin(),matches->files.end());
   matches.reset();repaint();
 }
+StringArray externalFolders(){
+  StringArray dirs;
+  root().getChildFile("ContentFolders.txt").readLines(dirs);
+  dirs.removeEmptyStrings();dirs.removeDuplicates(true);return dirs;
+}
+void folderMenu(File f){
+  auto dirs=externalFolders();auto path=f.getFullPathName();
+  PopupMenu m;
+  m.addItem(1,"Open in Explorer");m.addItem(2,"Copy path");
+  m.addItem(3,"Add content folder...");
+  for(int i=0;i<dirs.size();++i)m.addItem(i+10,"Remove link  /  "+dirs[i]);
+  menu(m,[this,f,path,dirs](int n)mutable{
+    if(n==1)f.startAsProcess();
+    if(n==2)SystemClipboard::copyTextToClipboard(path);
+    if(n>=10){dirs.remove(n-10);root().getChildFile("ContentFolders.txt").replaceWithText(dirs.joinIntoString("\n"));tree();}
+    if(n==3){
+      chooser=std::make_unique<FileChooser>("Link content folder",f);
+      chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectDirectories,[this](auto& c){
+        auto dir=c.getResult();if(!dir.isDirectory())return;
+        auto list=externalFolders();list.addIfNotAlreadyThere(dir.getFullPathName(),true);
+        root().getChildFile("ContentFolders.txt").replaceWithText(list.joinIntoString("\n"));tree();
+      });
+    }
+  });
+}
 void tree(bool background=false) {
   if(matches){matches->cancelled=true;matches.reset();}
   entries.clear();
   scroll = 0;
+  for(int i=0;i<patchCount;++i)if(patches[i].program<=-3&&(String("Crown Strings Instruments ")+patches[i].name).containsIgnoreCase(search.getText().trim()))entries.push_back({{},0,{},-1,i});
+  pluginLibrary();
   for (auto p : stars)
-    if (File::isAbsolutePath(p) && !File(p).hasFileExtension("vst3"))
+    if (File::isAbsolutePath(p) && !File(p).hasFileExtension("vst3;dll"))
       entries.push_back({File(p), 0});
   String queryText = search.getText().trim();
   String rootName = "Factory Instruments";
@@ -880,25 +1067,33 @@ void tree(bool background=false) {
       groups["Favorites"].push_back(i);
   }
   for (auto &[title, ids] : groups) {
+    if(queryText.isEmpty()&&(title=="Instruments"||title=="Drums"))continue;
     entries.push_back({{}, 0, title});
     if (expanded.contains(title) || queryText.isNotEmpty())
       for (int i : ids)
         entries.push_back({File(catalog[i].fileOrIdentifier), 1, title, i});
   }
-  auto factory = factoryRoot();
+  auto factory = factoryRoot();auto external=externalFolders();
   if(background&&queryText.isNotEmpty()){
     matches=std::make_shared<Matches>();
-    indexing.addJob([p=matches,queryText,factory,packs=packRoot()]{
-      p->collect(factory,queryText,1);p->collect(packs,queryText,0);p->done=true;
+    indexing.addJob([p=matches,queryText,factory,external,packs=packRoot()]{
+      p->collect(factory,queryText,1);p->collect(packs,queryText,0);
+      for(auto dir:external)if(File::isAbsolutePath(dir)&&File(dir).isDirectory())p->collect(File(dir),queryText,1);
+      p->done=true;
     });
     repaint();return;
   }
-  if (factory.isDirectory()) {
+  if (factory.isDirectory()&&queryText.isNotEmpty()) {
     auto query = search.getText();
     if (query.isEmpty() || factory.getFileName().containsIgnoreCase(query))
       entries.push_back({factory, 0});
     if (query.isNotEmpty() || expanded.contains(factory.getFullPathName()))
       listFiles(factory, 1);
+  }
+  for(auto path:external)if(File::isAbsolutePath(path)&&File(path).isDirectory()){
+    File dir(path);
+    if(queryText.isEmpty()||path.containsIgnoreCase(queryText))entries.push_back({dir,0});
+    if(expanded.contains(path)||queryText.isNotEmpty())listFiles(dir,1);
   }
   listFiles(packRoot());
   for (auto p : recent)
@@ -966,6 +1161,7 @@ void dock() {
   addAndMakeVisible(search);
   search.setTextToShowWhenEmpty("Search plugins / packs", dim);
   search.onTextChange = [this] { tree(true); };
+  pluginHistory=StringArray::fromLines(root().getChildFile("RecentPlugins.txt").loadFileAsString());
   stars = StringArray::fromLines(root().getChildFile("favorites.txt").loadFileAsString());
   recent = StringArray::fromLines(root().getChildFile("recent.txt").loadFileAsString());
   tree();
@@ -973,6 +1169,7 @@ void dock() {
     syncRoll();
     refreshPage();
   };
+  beat.newSample=roll.newSample=[this](ValueTree c){allocateSample(c);};
   beat.assignment = [this](ValueTree c) {
     int i = number(c["instrument"].toString());
     if (!i)
@@ -985,6 +1182,7 @@ void dock() {
   beat.adjust = [this](ValueTree c, int delta) {
     setAssignment(c, jlimit(0, 512, beat.assignment(c) + delta));
   };
+  beat.addFromRow = [this] { rackMenu(); };
   beat.action = [this](ValueTree c, int op) { channelAction(c, op); };
   beat.route = [this](ValueTree c) {
     PopupMenu m;
@@ -1010,18 +1208,18 @@ void dock() {
   tabs[1].setTooltip("Mixer (F9)");
   tabs[2].setTooltip("Beat Rack (F6)");
   int j = 0;
-  for (auto title : {"Packs", "Guide", "Piano roll", "Layout"}) {
+  btn(hideRecording, {0,0,66,26}, "Collapse Recording panel", [this] { toggleRecordingPanel(); });
+  for (auto title : {"Packs", "Recording", "Piano roll", "Settings"}) {
     auto &b = nav[j];
     b.setButtonText(title);
     btn(b, {10, 10, 70, 26}, title, [this, j] {
+      if (j == 1) { toggleRecordingPanel(); return; }
       if (job || recording())
         return;
       if (j == 0) {
         browser = !browser;
         tree();
       }
-      if (j == 1)
-        guide = !guide;
       if (j == 2) {
         openView(3);
       }
@@ -1031,10 +1229,26 @@ void dock() {
         m.addItem(2, "Guided recording");
         m.addItem(3, "Full width");
         m.addItem(4, "Refresh browser");
-        m.addItem(5, "Reset Layout");
+        m.addSeparator();m.addItem(6,"Save Layout");m.addItem(5, "Revert Layout");
+        PopupMenu look;
+        look.addSectionHeader("DAW window glass");
+        look.addItem(10,"Opaque",true,glass==0);
+        look.addItem(11,"Light",true,glass==12);
+        look.addItem(12,"Smoked",true,glass==22);
+        look.addItem(13,"Deep",true,glass==36);
+        look.addSectionHeader("New suite editors");
+        look.addItem(14,"70%",true,editorFraction==.70f);
+        look.addItem(15,"78%",true,editorFraction==.78f);
+        look.addItem(16,"80%",true,editorFraction==.80f);
+        m.addSubMenu("Appearance",look);
         menu(m, [this](int n) {
-          if (n == 5)
-            resetLayout();
+          if(n>=10&&n<=16){
+            if(n<=13){int values[]={0,12,22,36};glass=values[n-10];}
+            else{float sizes[]={.70f,.78f,.80f};editorFraction=sizes[n-14];}
+            workspace.repaint();saveLayout();return;
+          }
+          if(n==6){saveLayout();message="Layout saved";return;}
+          if (n == 5){resetLayout();saveLayout();drawPage();}
           else if (n == 4)
             tree();
           else {
@@ -1097,12 +1311,16 @@ void layout() {
   erase.setVisible(false);
   add.setVisible(false);
   patternPick.setButtonText("Pattern    /    " + beat.pattern["name"].toString() + "    +");
-  nav[0].setTooltip("Collapse or restore USER PACKS");
+  nav[0].setButtonText(browser?"< Packs":"Packs >");nav[0].setTooltip("Collapse or restore USER PACKS");
   tabs[0].setTooltip("Playlist  F5");
   tabs[1].setTooltip("Mixer  F9");
   tabs[2].setTooltip("Beat Rack  F6");
   nav[2].setTooltip("Piano Roll  F7");
   toggle(nav[0], browser);
+  nav[1].setButtonText(guide ? "Recording >" : "< Recording");
+  nav[1].setTooltip(guide ? "Collapse Recording panel" : "Show Recording panel");
+  hideRecording.setVisible(guide);
+  at(hideRecording, getWidth() - 84, 132, 66, 26);
   toggle(nav[1], guide);
   toggle(nav[2], page == 3);
   for(Component* c:std::initializer_list<Component*>{&autoHear,&silence,&levelHear})c->setVisible(browser);
@@ -1130,6 +1348,7 @@ void layout() {
 }
 void browserClick(const MouseEvent &e) {
   if (e.y < 155) {
+    if(e.mods.isRightButtonDown()){folderMenu(packRoot());return;}
     if (e.x < bw - 63)
       tree();
     else
@@ -1142,6 +1361,8 @@ void browserClick(const MouseEvent &e) {
   if (i >= int(entries.size()))
     return;
   auto ent = entries[i];
+  if(ent.group=="No matching plugins")return;
+  if(ent.group=="Missing"){message="Missing plug-in / locate the file in Plugins and rescan";return;}
   if (ent.factory >= 0) {
     int ix = ent.factory;
     if (e.mods.isRightButtonDown()) {
@@ -1149,10 +1370,15 @@ void browserClick(const MouseEvent &e) {
       m.addItem(1, "Preview");
       m.addItem(2, "Add to Beat Rack");
       m.addItem(3, "Replace selected channel");
+      m.addItem(4,stars.contains(nativeKey(ix))?"Remove favorite":"Add favorite");
       menu(m, [this, ix](int n) {
         if (n == 1)
           auditionPatch(ix);
-        else if (n)
+        else if(n==4){
+          auto key=nativeKey(ix);
+          if(stars.contains(key))stars.removeString(key);else stars.add(key);
+          root().getChildFile("favorites.txt").replaceWithText(stars.joinIntoString("\n"));tree();
+        }else if (n)
           addFactory(ix, n == 3);
       });
     } else if (e.getNumberOfClicks() > 1)
@@ -1178,14 +1404,19 @@ void browserClick(const MouseEvent &e) {
     return;
   if (ent.plugin >= 0 && !e.mods.isRightButtonDown()) {
     auto &d = catalog.at(ent.plugin);
-    message = d.name + "   v" + d.version + "   /   " + d.fileOrIdentifier;
+    if(e.getNumberOfClicks()>1){dragging=false;if(!job&&!recording()){
+      if(d.isInstrument){remember();insertFx(d);}
+      else if(projectLoaded()&&!masterSelected&&lane().rack->slots.size()<9)installEffect(int(lane().rack->slots.size()),d);
+      else message="Select a mixer channel with an available insert";
+    }return;}
+    message = d.name + "   v" + d.version;
     draggingPlugin = ent.plugin;
     dragging = true;
     picked = f;
     return;
   }
   if (e.mods.isRightButtonDown() && f.isDirectory() && ent.plugin < 0) {
-    f.revealToUser();
+    folderMenu(f);
     return;
   }
   if (e.mods.isRightButtonDown()) {
@@ -1243,6 +1474,11 @@ void touchStrip(int i) {
   }
 }
 struct ConsoleSlider : Slider {
+  std::function<void()> automate;
+  void mouseDown(const MouseEvent& e) override {
+    if(e.mods.isRightButtonDown()&&automate){automate();return;}
+    Slider::mouseDown(e);
+  }
   std::function<void(const MouseWheelDetails &)> scroll;
   void mouseWheelMove(const MouseEvent &e, const MouseWheelDetails &w) override {
     if (w.deltaX || e.mods.isShiftDown())
@@ -1382,6 +1618,7 @@ struct AudioView : Component, SettableTooltipClient, private Timer {
         l->edit = {};
         l->clipGain = 0;
         l->mute = l->reverse = false;
+        l->cutHead=l->cutTail=l->fadeLead=l->fadeTrail=0;
         l->trim = l->offset = l->fadeIn = l->fadeOut = 0;
         commit();
         pull();
@@ -1471,10 +1708,10 @@ struct AudioView : Component, SettableTooltipClient, private Timer {
             end = jmin(dur, jmax(l->offset + 1 / l->rate, dur - v));
             break;
           case 8:
-            l->fadeIn = v;
+            l->fadeLead=0; l->fadeIn = v;
             break;
           case 9:
-            l->fadeOut = v;
+            l->fadeTrail=0; l->fadeOut = v;
             break;
           case 10:
             a.trem = v / 100;
@@ -1646,7 +1883,7 @@ struct AudioView : Component, SettableTooltipClient, private Timer {
       return;
     int w = getWidth(), y = base(), h = y - 113;
     auto gold = d.skin.accent;
-    g.fillAll(Colour(0xff191b24));
+    Suite::Style::finish(g,getLocalBounds().toFloat(),Colour(0xff191b24),5);
     g.setFont(d.skin.font(13));
     g.setColour(Colours::white);
     auto write = [&](String s, int x, int top, int width) {
@@ -1731,7 +1968,166 @@ struct InstrumentView : Component {
   String id;
   AudioView::ClipKnob knobs[16];
   bool adjusting = false;
+  int stringsMode=0,held=-1;
+  TextButton library{"Map"};
+  std::unique_ptr<FileChooser> mapping;
+  void stringMenu(){
+    int i=d.number(id)-1;if(i<0||d.job||d.recording())return;
+    auto cfg=d.song.lanes[i].sound;PopupMenu m;
+    m.addSectionHeader(cfg.mapPath.isEmpty()?"Factory recordings":File(cfg.mapPath).getFileName());
+    m.addItem(1,"Link WAV region map...");m.addItem(2,"Restore factory recordings",cfg.mapPath.isNotEmpty());
+    m.addItem(3,"Velocity thresholds...");
+    m.addItem(4,"WAV mapping instructions");m.addItem(5,"Strings, tuning and strum...");m.addItem(6,"Performance and pickups...");
+    m.showMenuAsync(PopupMenu::Options(),[s=SafePointer<InstrumentView>(this),key=id,cfg](int choice){
+      if(!s||!choice||s->id!=key)return;
+      auto commit=[s,key](Sound x){
+        if(!s||s->id!=key||s->d.job||s->d.recording())return;
+        int lane=s->d.number(key)-1;if(lane<0)return;
+        s->d.releaseKeys();s->d.remember();s->d.song.lanes[lane].sound=x;
+        s->d.changed();s->pull();s->d.grabKeyboardFocus();
+      };
+      if(choice==6){
+        bool bass=s->stringsMode==4;
+        auto* w=new AlertWindow("Performance","Preferred string yields to playable notes and chords. Slap and pop require mapped samples for each pitch.",MessageBoxIconType::NoIcon);
+        StringArray strings{"Auto"};
+        for(int i=1;i<=(bass?4+jmin(1,cfg.extra):6+cfg.extra);++i)strings.add("String "+String(i)+(i==1?" (highest)":""));
+        w->addComboBox("string",strings,"Preferred string");
+        w->getComboBoxComponent("string")->setSelectedItemIndex(cfg.preferred<strings.size()?cfg.preferred:0);
+        bool styles[5]{},pickups[17]{};
+        if(cfg.custom)for(auto& r:cfg.custom->regions)if(!r.release){styles[r.style]=true;pickups[r.pickup]=true;}
+        if(bass||styles[2]||styles[3]||styles[4]){
+          w->addComboBox("attack",{"Picked"},"Attack");
+          auto* a=w->getComboBoxComponent("attack");
+          if(styles[2]||bass)a->addItem(styles[2]?"Finger (model for untagged regions)":"Finger (modeled)",2);
+          if(styles[3])a->addItem("Slap",3);
+          if(styles[4])a->addItem("Pop",4);
+          a->setSelectedId(a->indexOfItemId(cfg.attackStyle)>=0?cfg.attackStyle:1);
+        }
+        if(std::any_of(pickups+1,pickups+17,[](bool on){return on;})){
+          w->addComboBox("pickup",{"Auto"},"Recorded pickup");
+          auto* box=w->getComboBoxComponent("pickup");
+          for(int n=1;n<=16;n++)if(pickups[n])box->addItem("Pickup "+String(n),n+1);
+          box->setSelectedId(pickups[cfg.pickup]?cfg.pickup+1:1);
+        }
+        w->addButton("Apply",1);w->addButton("Cancel",0);
+        w->enterModalState(true,ModalCallbackFunction::create([w,cfg,commit](int ok){
+          if(!ok)return;auto x=cfg;
+          x.preferred=w->getComboBoxComponent("string")->getSelectedItemIndex();
+          auto* a=w->getComboBoxComponent("attack");auto* p=w->getComboBoxComponent("pickup");
+          x.attackStyle=a?a->getSelectedId():1;x.pickup=p?p->getSelectedId()-1:0;commit(x);
+        }),true);return;
+      }
+      if(choice==5){
+        auto* w=new AlertWindow("Fretboard","Position favors the nearest playable fret. Strum spreads attacks from the lowest or highest string.",MessageBoxIconType::NoIcon);
+        bool bass=s->stringsMode==4;
+        w->addComboBox("rows",bass?StringArray{"4","5"}:StringArray{"6","7","8"},"String count");
+        w->getComboBoxComponent("rows")->setSelectedItemIndex(jmin(cfg.extra,bass?1:2));
+        w->addTextEditor("drop",String(cfg.drop),"Lower bottom string by 0–5 semitones");
+        w->addTextEditor("pos",String(cfg.position),"Preferred fret 0–17");
+        w->addTextEditor("strum",String(cfg.strum),"Strum 0–35 ms per string");
+        w->addTextEditor("span",String(cfg.fretSpan),"Max fret spread 1–12 (0 unrestricted, open strings exempt)");
+        w->addButton("Apply",1);w->addButton("Cancel",0);
+        w->enterModalState(true,ModalCallbackFunction::create([w,cfg,commit](int ok){
+          if(!ok)return;auto x=cfg;x.extra=jmax(0,w->getComboBoxComponent("rows")->getSelectedItemIndex());
+          x.position=jlimit(0,17,w->getTextEditorContents("pos").getIntValue());
+          x.drop=jlimit(0,5,w->getTextEditorContents("drop").getIntValue());
+          x.fretSpan=jlimit(0,12,w->getTextEditorContents("span").getIntValue());
+          x.strum=jlimit(0,35,w->getTextEditorContents("strum").getIntValue());commit(x);
+        }),true);return;
+      }
+      if(choice==4){AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Crown WAV library",
+        "Create regions.txt next to your samples. Each line uses low note | high note | root | low velocity | high velocity | relative WAV path, without spaces around the bars. Example\n35|38|36|1|92|soft/Take1.wav\nRepeat the same range for different takes. Optional columns after WAV path: technique index 1–15, string number from highest, pick 1 down or 2 up, attack 1 pick / 2 finger / 3 slap / 4 pop, pickup 1–16, release flag 1 for note-off, take ID 1–1024. Use 0 for untagged fields. Match attack and release take IDs. Tagged techniques use recorded sound. Keep this folder available to your project.");return;}
+      if(choice==2){auto x=cfg;x.mapPath.clear();x.custom.reset();x.attackStyle=1;x.pickup=0;commit(x);return;}
+      if(choice==3){
+        auto* w=new AlertWindow("Metal Rhythm","Upper velocity limits. Higher velocities use aggressive picking.",MessageBoxIconType::NoIcon);
+        w->addComboBox("curve",{"Soft / original","Linear","Hard"},"Velocity response");
+        w->getComboBoxComponent("curve")->setSelectedItemIndex(cfg.velocityCurve);
+        for(int n=0;n<4;n++)w->addTextEditor(String(n),String(cfg.edges[n]),StringArray{"Tight","Medium","Loose","Open"}[n]);
+        w->addButton("Apply",1);w->addButton("Cancel",0);
+        w->enterModalState(true,ModalCallbackFunction::create([w,commit,cfg](int ok){
+          if(!ok)return;auto x=cfg;x.velocityCurve=w->getComboBoxComponent("curve")->getSelectedItemIndex();for(int n=0;n<4;n++)x.edges[n]=jlimit(n?x.edges[n-1]+1:1,123+n,w->getTextEditorContents(String(n)).getIntValue());
+          commit(x);
+        }),true);return;
+      }
+      s->mapping=std::make_unique<FileChooser>("Link WAV regions",File{},"*.txt;*.kkmap");
+      s->mapping->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,[commit,cfg](const FileChooser& f){
+        File map=f.getResult();if(!map.existsAsFile())return;
+        auto source=std::make_shared<StringBank>(false,map);
+        if(source->regions.empty()||source->missing){AlertWindow::showMessageBoxAsync(MessageBoxIconType::WarningIcon,"WAV region map","Invalid or missing recordings. Check the map, file paths and library size. The current sound was kept.");return;}
+        auto x=cfg;x.mapPath=map.getFullPathName();x.custom=source;commit(x);
+      });
+    });
+  }
+  TextButton amp{"KKG Amp"},pair{"L / R"};
+  void pairDialog(){
+    int i=d.number(id)-1;if(i<0||d.recording()||d.job)return;
+    auto cfg=d.song.lanes[i].sound;
+    auto* w=new AlertWindow("Double-Tracked Guitar","Separate performances. Pan ranges from -100 to 100.",MessageBoxIconType::NoIcon);
+    w->addTextEditor("l",String(cfg.panL),"Left pan");w->addTextEditor("r",String(cfg.panR),"Right pan");
+    w->addTextEditor("a",String(cfg.levelL),"Left dB");w->addTextEditor("b",String(cfg.levelR),"Right dB");
+    w->addTextEditor("time",String(cfg.lag),"Right delay 0–30 ms");
+    w->addComboBox("style",{"Follow left","Direct DI","Glass clean","Valve crunch","Heavy drive","Bass grit"},"Right tone");
+    w->addComboBox("pick",{"Follow left","Alternate","Down","Up"},"Right pick");
+    w->getComboBoxComponent("style")->setSelectedId(cfg.rightTone+2);
+    w->getComboBoxComponent("pick")->setSelectedId(cfg.rightPick+2);
+    w->addButton("Apply",1);w->addButton("Cancel",0);
+    w->enterModalState(true,ModalCallbackFunction::create([s=SafePointer<InstrumentView>(this),w,key=id](int ok){
+      if(!s||!ok||s->id!=key)return;auto& desk=s->d;int ix=desk.number(key)-1;if(ix<0||desk.job||desk.recording())return;
+      auto input=[w](String name,int lo,int hi){return jlimit(lo,hi,w->getTextEditorContents(name).getIntValue());};
+      desk.remember();auto& cfg=desk.song.lanes[ix].sound;
+      cfg.panL=input("l",-100,100);cfg.panR=input("r",-100,100);cfg.levelL=input("a",-60,12);cfg.levelR=input("b",-60,12);
+      cfg.lag=input("time",0,30);cfg.rightTone=w->getComboBoxComponent("style")->getSelectedId()-2;cfg.rightPick=w->getComboBoxComponent("pick")->getSelectedId()-2;
+      desk.changed();desk.grabKeyboardFocus();
+    }),true);
+  }
+  ComboBox tone,technique;
+  TextButton rhythm{"Metal Rhythm"},direction{"Alternate"};
+  int nStrings=6,lower=0;
+  int neck()const{return stringsMode?jmin(148,getHeight()/3):0;}
+  void stopNote(){if(held>=0)d.releaseNote(held);held=-1;repaint();}
+  void visibilityChanged()override{if(!isShowing())stopNote();}
+  void mouseDown(const MouseEvent& m)override{mouseDrag(m);}
+  void mouseUp(const MouseEvent&)override{stopNote();}
+  void mouseDrag(const MouseEvent& m)override{
+    if(!stringsMode||m.y<34||m.y>=neck()-4||m.x<22||m.x>=getWidth()-22){stopNote();return;}
+    auto c=d.beat.channels().getChildWithProperty("instrument",id);if(!c.isValid())return;
+    int row=(m.y-34)*nStrings/(neck()-38);
+    int pitch=Strings::openPitch(row,nStrings,lower)+(m.x-22)*25/(getWidth()-44);
+    if(pitch==held)return;stopNote();
+    d.beat.selected=d.beat.channels().indexOf(c);d.syncRoll();
+    {
+      const ScopedLock guard(d.engine.devices.getAudioCallbackLock());int j=d.engine.graph.index(id);
+      if(j>=0)if(auto& player=d.engine.graph.channels[j]->player)if(auto& neck=player->strings){
+        neck->hint=row;neck->hintNote=pitch;
+      }
+    }
+    d.pressNote(pitch);held=pitch;repaint();
+  }
   InstrumentView(Desk &parent) : d(parent) {
+    addChildComponent(library);library.onClick=[this]{stringMenu();};
+    library.setTooltip("Velocity zones and linked user WAV recordings");
+    addChildComponent(amp);addChildComponent(pair);pair.onClick=[this]{pairDialog();};
+    amp.setTooltip("Open KingKGuitar on this instrument. Use Direct DI for an uncolored input.");
+    amp.onClick=[this]{
+      int ix=d.number(id)-1;if(ix<0||d.job||d.recording())return;
+      d.targetInstrument(id);
+      for(auto f:d.song.lanes[ix].rack->slots)if(f->desc.name=="KingKGuitar"){d.openEditor(f);return;}
+      d.remember();d.chosen=d.bound=ix;d.sync();d.insertFx(description(standard("KingKGuitar")));
+    };
+    addChildComponent(tone);addChildComponent(technique);
+    tone.addItemList({"Direct DI","Glass clean","Valve crunch","Heavy drive","Bass grit"},1);
+    technique.addItemList({"Auto velocity","Tight mute","Medium mute","Loose mute","Open","Aggressive","Dead note","Soft pick","Tremolo","Slide in","Hammer-on","Pull-off","Vibrato","Harmonic","Downstroke","Upstroke"},1);
+    tone.setTooltip("Instrument tone. Choose Direct DI to feed a KingKGuitar insert.");
+    technique.setTooltip("Default articulation. Individual Piano Roll techniques and keyswitches override it.");
+    tone.onChange=technique.onChange=[this]{
+      int i=d.number(id)-1;if(i<0||d.job||d.recording())return;
+      d.remember();auto& cfg=d.song.lanes[i].sound;
+      cfg.tone=tone.getSelectedId()-1;cfg.technique=technique.getSelectedId()-1;
+      d.changed();d.grabKeyboardFocus();pull();
+    };
+    addChildComponent(rhythm);addChildComponent(direction);
+    rhythm.onClick=[this]{int i=d.number(id)-1;if(i<0)return;d.remember();auto& cfg=d.song.lanes[i].sound;cfg.metal=!cfg.metal;d.changed();pull();};
+    direction.onClick=[this]{int i=d.number(id)-1;if(i<0)return;d.remember();auto& cfg=d.song.lanes[i].sound;cfg.pickMode=(cfg.pickMode+1)%4;d.changed();pull();};
     for (int i = 0; i < 16; i++) {
       auto &k = knobs[i];
       auto s = Sound::spec[i];
@@ -1772,22 +2168,72 @@ struct InstrumentView : Component {
       return;
     }
     auto &l = d.song.lanes[ix];
+    int program=patches[l.sound.id].program;
+    stringsMode=program<=-3?-program:0;
+    nStrings=stringsMode==4?4+jmin(1,l.sound.extra):6+l.sound.extra;lower=l.sound.drop;
+    library.setVisible(stringsMode!=0);
+    library.setButtonText(l.sound.custom&&(l.sound.custom->missing||l.sound.custom->regions.empty())?"Relink":"Map");
+    amp.setVisible(stringsMode!=0);pair.setVisible(stringsMode==5);
+    tone.setVisible(stringsMode!=0);technique.setVisible(stringsMode!=0);
+    tone.setSelectedId(l.sound.tone+1,dontSendNotification);technique.setSelectedId(l.sound.technique+1,dontSendNotification);
+    rhythm.setVisible(stringsMode!=0);direction.setVisible(stringsMode!=0);
+    rhythm.setToggleState(l.sound.metal,dontSendNotification);
+    direction.setButtonText(l.sound.pickMode==1?"Down":l.sound.pickMode==2?"Up":l.sound.pickMode==3?"Economy":"Alternate");
+    direction.setTooltip("Economy follows string crossings, alternates fast repeats and resets after half a beat. Untagged directions are modeled.");
+    rhythm.setTooltip("Edit velocity thresholds in Map. Per-note techniques take priority.");
+    resized();repaint();
     d.instrumentWindow.title = "Instrument    /    " + l.name;
     if (!adjusting)
       for (int i = 0; i < 16; i++)
         knobs[i].setValue(l.sound.v[i], dontSendNotification);
   }
   void resized() override {
-    for (int i = 0; i < 16; i++)
-      knobs[i].setBounds(i % 8 * getWidth() / 8 + 2, i / 8 * getHeight() / 2 + 24, getWidth() / 8 - 4,
-                         getHeight() / 2 - 30);
+    amp.setBounds(532,3,78,25);pair.setBounds(614,3,40,25);library.setBounds(658,3,50,25);
+    tone.setBounds(242,3,133,25);technique.setBounds(381,3,145,25);
+    rhythm.setBounds(8,3,118,25);direction.setBounds(134,3,102,25);
+    int h=(getHeight()-neck())/2;
+    for(int i=0;i<16;i++){
+      knobs[i].setBounds(i%8*getWidth()/8+2,neck()+i/8*h+24,getWidth()/8-4,h-26);
+      knobs[i].setVisible(!stringsMode||i!=13);
+    }
   }
   void paint(Graphics &g) override {
     g.fillAll(Colour(0xff191a20));
     g.setColour(d.skin.accent);
-    g.drawHorizontalLine(getHeight() / 2, 5, float(getWidth() - 5));
-    for (int i = 0; i < 16; i++)
-      g.drawText(Sound::spec[i].name, i % 8 * getWidth() / 8, i / 8 * getHeight() / 2, getWidth() / 8,
+    if(stringsMode){
+      int n=nStrings;
+      g.setColour(Colour(0xffefbb64));
+      if(getWidth()>790)g.drawFittedText(String(n==4?"BASS":stringsMode==5?"DOUBLE":"GUITAR"),711,3,getWidth()-716,25,Justification::centredLeft,1);
+      g.setGradientFill(ColourGradient(Colour(0xff583729),0,32,Colour(0xff211916),0,float(neck()),false));
+      g.fillRoundedRectangle(19.f,32.f,float(getWidth()-38),float(neck()-34),4.f);
+      float step=(getWidth()-44)/25.f;
+      for(int f=0;f<=25;f++){
+        g.setColour(Colour(0xffbdac9e));g.fillRect(22+f*step,34.f,f==1?4.f:1.f,float(neck()-38));
+        if(f==3||f==5||f==7||f==9||f==12||f==15||f==17||f==19||f==21||f==24)g.fillEllipse(19+(f+.5f)*step,31+(neck()-38)*.5f,6.f,6.f);
+      }
+      bool active[8][25]={};
+      {
+        const ScopedLock guard(d.engine.devices.getAudioCallbackLock());
+        int j=d.engine.graph.index(id);
+        if(j>=0)if(auto& player=d.engine.graph.channels[j]->player)if(auto& neck=player->strings)
+          for(auto& v:neck->voices)if(v.region&&!v.released&&v.age>=0&&isPositiveAndBelow(v.row,n)){
+            int f=v.note-Strings::openPitch(v.row,n,lower);
+            if(isPositiveAndBelow(f,25))active[v.row][f]=true;
+          }
+      }
+      for(int i=0;i<n;i++){
+        float y=34+(i+.5f)*(neck()-38)/n;
+        g.setColour(Colour(0xffdfdcd5));g.drawLine(16,y,float(getWidth()-16),y,1+i*.22f);
+        for(int f=0;f<25;f++){
+          if(active[i][f]){g.setColour(Colour(0xffffbb47));g.fillEllipse(16+(f+.5f)*step,y-6,12,12);}
+        }
+      }
+      g.setColour(d.skin.accent);
+    }
+    int h=(getHeight()-neck())/2;
+    g.drawHorizontalLine(neck()+h,5,float(getWidth()-5));
+    for(int i=0;i<16;i++)if(!stringsMode||i!=13)
+      g.drawText(Sound::spec[i].name,i%8*getWidth()/8,neck()+i/8*h,getWidth()/8,
                  25, Justification::centred);
   }
 } instrument{*this};
@@ -1803,13 +2249,15 @@ void showInstrument(int i) {
   }
   instrument.id = song.lanes[i].rack->id;
   instrument.pull();
+  if(instrument.stringsMode)w.normal.setHeight(jmax(w.normal.getHeight(),441));
   w.show();
 }
 void auditionPatch(int index) {
   Sound config;
   config.id = index;
   Player voice(config);
-  if (!voice.synth.fontSamples) {
+  if(voice.strings&&voice.strings->bank.regions.empty()){message="Missing Crown Strings library";return;}
+  if (!voice.strings&&!voice.synth.fontSamples) {
     message = "Missing FluidR3_GM.sf2";
     return;
   }
@@ -1818,7 +2266,7 @@ void auditionPatch(int index) {
   auto buffer = std::make_shared<Buffer>(2, 72000);
   buffer->clear();
   MidiBuffer events;
-  int key = index >= 23 && index <= 25 ? 36 : 60;
+  int key = patches[index].program==-4?35:index >= 23 && index <= 25 ? 36 : 60;
   events.addEvent(MidiMessage::noteOn(1, key, uint8(105)), 0);
   events.addEvent(MidiMessage::noteOff(1, key), 42000);
   voice.process(*buffer, events, 72000, 48000);
@@ -1827,6 +2275,7 @@ void auditionPatch(int index) {
   message = patches[index].name;
 }
 void addFactory(int index, bool replace = false) {
+  if(patches[index].program<=-3&&StringBank::get(patches[index].program==-4).regions.empty()){message="Missing Crown Strings library";return;}
   if (patches[index].program >= 0 && !soundBank()) {
     message = "Missing FluidR3_GM.sf2";
     return;
@@ -1847,9 +2296,8 @@ void addFactory(int index, bool replace = false) {
     beat.selected = beat.channels().getNumChildren() - 1;
   }
   if (ix < 0) {
-    ix = int(song.lanes.size());
-    song.lanes.emplace_back();
-    song.lanes.back().bus = c["dest"].toString();
+    ix=availableStrip();if(ix<0){message="Mixer full";return;}
+    song.lanes[ix].bus=c["dest"].toString();c.removeProperty("dest",nullptr);
   } else {
     chosen = ix;
     closeEditors();
@@ -1859,19 +2307,22 @@ void addFactory(int index, bool replace = false) {
       slots.erase(slots.begin());
   }
   auto &l = song.lanes[ix];
+  bool autoName=l.autoLabel==l.name||genericStrip(ix);
   l.kind = "instrument";
-  l.name = patches[index].name;
+  if(autoName)l.autoLabel=l.name=patches[index].name;
   l.sound = {};
-  l.sound.id = index;
+  l.sound.id = index;l.sound.metal=patches[index].program!=-4;
   c.removeProperty("path", nullptr);
   c.removeProperty("layer", nullptr);
   c.setProperty("instrument", l.rack->id, nullptr);
-  c.setProperty("name", l.name, nullptr);
+  c.setProperty("name", patches[index].name, nullptr);
   chosen = bound = ix;
   beat.row0 = jmax(0, beat.selected - beat.rows() + 1);
   sync();
   changed();
   openView(2);
+  if(patches[index].program<=-3){roll.low=patches[index].program==-4?24:35;syncRoll();showInstrument(ix);if(isShowing())grabKeyboardFocus();}
+  libraryUsed(nativeKey(index));
   message = "Ready    /    " + l.name;
 }
 bool masterSelected = false;
@@ -2137,20 +2588,7 @@ void buildPanel(int page) {
         changed();
       });
     });
-    key("+ Add", L() + 98, 126, 66, [this] {
-      PopupMenu m;
-      m.addItem(1, "Sample");
-      m.addItem(2, "Instrument / plug-in");
-      m.addItem(3, "MIDI channel");
-      menu(m, [this](int n) {
-        if (n == 1)
-          beat.add.triggerClick();
-        if (n == 2)
-          newTrack();
-        if (n == 3)
-          beat.addChannel({});
-      });
-    });
+    key("+ Inst", L() + 98, 126, 66, [this] { rackMenu(); });
     key(String(beat.steps()) + " steps", L() + 168, 126, 85, [this] {
       PopupMenu m;
       for (int i : {8, 16, 32, 64, 128, 256})
@@ -2280,7 +2718,7 @@ void buildPanel(int page) {
   key(projectLoaded() && lane().kind == "instrument" ? "Split KKD to Mixer" : "+ Strip", x1 - 141, 126,
       136, [this] {
         if (projectLoaded() && lane().kind == "instrument")
-          splitDrums();
+          chooseDrumOutputs();
         else {
           remember();
           ensureStrips(int(song.lanes.size()) + 1);
@@ -2301,16 +2739,19 @@ void buildPanel(int page) {
           [this](float v) { lane().wet = v * .01f; });
     for (int j = 0; j < 9; j++) {
       auto &slots = lane().rack->slots;
-      key(String(j + 1) + "    " +
-              (j < int(slots.size()) ? slots[j]->desc.name + (slots[j]->bypass ? "   OFF" : "") : "+"),
-          x1 - 278, 158 + 25 * j, 274, [this, j] { slotMenu(j); })
-          ->secondary = [this, j](bool) { slotMenu(j); };
+      bool used=j<int(slots.size()), muted=used&&slots[j]->bypass;
+      String title=used?String(j+1)+"    "+slots[j]->desc.name+(muted?"    BYPASS":""):"(Insert "+String(j+1)+")";
+      auto* slotButton=key(title,x1-262,158+25*j,242,[this,j]{slotMenu(j);});
+      slotButton->setColour(TextButton::textColourOffId,muted?Colours::orange:used?Colours::white:Colour(0xffacaeba));
+      slotButton->setTooltip(used?title:"Choose a mixer effect");
+      slotButton->setComponentID("insert:"+String(j));
+      slotButton->setSize(242,23);
+      slotButton->secondary = [this, j](bool) { slotMenu(j); };
     }
     key(
         engine.armed == chosen ? (recording() ? "REC" : "Armed") : "Arm", x1 - 138, 382, 60,
         [this] {
           if (!recording()) {
-            engine.monitor = false;
             engine.armed = engine.armed == chosen ? -1 : chosen;
             refreshPage();
           }
@@ -2323,13 +2764,22 @@ void buildPanel(int page) {
             setup(true);
             return;
           }
-          if (engine.armed != chosen)
-            return;
-          engine.monitor = !engine.monitor.load();
+          bool enable=!engine.monitor.load()||engine.monitorStrip!=chosen;
+          engine.monitorStrip=chosen;engine.monitor=enable;
           refreshPage();
         },
-        engine.armed == chosen && engine.monitor)
-        ->setEnabled(engine.armed == chosen);
+        engine.monitorStrip == chosen && engine.monitor)
+        ->setEnabled(chosen>=0);
+  }
+  else {
+    auto& cfg=song.guard;
+    key(cfg.enabled?"Limiter ON":"Limiter bypass",x1-277,163,166,[this]{remember();song.guard.enabled=!song.guard.enabled;changed();refreshPage();},cfg.enabled);
+    key("Reset",x1-106,163,102,[this]{remember();song.guard={};song.guard.enabled=true;changed();refreshPage();});
+    slide(x1-198,202,194,-18,18,cfg.input," dB",[this](float f){song.guard.input=f;});
+    slide(x1-198,239,194,-24,0,cfg.threshold," dB",[this](float f){song.guard.threshold=f;});
+    slide(x1-198,276,194,-12,0,cfg.ceiling," dB",[this](float f){song.guard.ceiling=f;});
+    slide(x1-198,313,194,.1,4,cfg.attack," ms",[this](float f){song.guard.attack=f;});
+    slide(x1-198,350,194,10,1000,cfg.release," ms",[this](float f){song.guard.release=f;});
   }
   auto eq = new EQView(*this);
   controls.add(eq);
@@ -2339,7 +2789,7 @@ void buildPanel(int page) {
     int i = k == 0 ? -1 : bankStart + k - 1;
     int x = L() + k * strip + 2, w = strip - 4;
     Lane reserve;
-    reserve.name = "Ins " + String(i + 1);
+    reserve.name = "(Insert " + String(i + 1)+")";
     reserve.kind = "strip";
     Lane *t = i < 0 ? nullptr : i < int(song.lanes.size()) ? &song.lanes[i] : &reserve;
     key(
@@ -2349,6 +2799,7 @@ void buildPanel(int page) {
           if (i >= 0) {
             touchStrip(i);
             chosen = i;
+            targetInstrument(song.lanes[i].rack->id);
           }
           sync();
         },
@@ -2368,9 +2819,15 @@ void buildPanel(int page) {
     };
     auto slider = [&](bool vert) {
       auto s = new ConsoleSlider();
+      s->setTooltip("Right-click to create an automation clip");
+      s->automate=[this,i,vert]{
+        PopupMenu m;m.addItem(1,"Create Automation Clip");
+        menu(m,[this,i,vert](int n){if(n==1){if(i>=0)touchStrip(i);makeCurve(i,vert?0:1);}});
+      };
       s->scroll = [this](auto &wheel) { scrollConsole(wheel); };
       controls.add(s);
       addAndMakeVisible(s);
+      if(!vert)s->getProperties().set("stripKnob",true);
       s->setSliderStyle(vert ? Slider::LinearVertical : Slider::RotaryHorizontalVerticalDrag);
       s->setBounds(vert ? x : x + (w - 42) / 2, vert ? 309 : 225, vert ? strip - 19 : 42,
                    vert ? 242 + extra : 42);
@@ -2425,7 +2882,6 @@ void buildPanel(int page) {
               l.solo = !l.solo;
             if (b == 2 && !recording()) {
               engine.armed = engine.armed == i ? -1 : i;
-              engine.monitor = false;
             }
             changed();
             refreshPage();

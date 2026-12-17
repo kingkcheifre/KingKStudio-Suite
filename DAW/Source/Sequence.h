@@ -12,7 +12,7 @@ void ensureStrips(int count) {
   while (int(song.lanes.size()) < count) {
     Lane t;
     t.kind = "strip";
-    t.name = "Insert " + String(song.lanes.size() + 1);
+    t.name = emptyLabel(int(song.lanes.size()));
     song.lanes.push_back(t);
   }
 }
@@ -37,7 +37,7 @@ void publish() {
 void activatePattern(ValueTree p) {
   if (!p.isValid())
     return;
-  audioSource.clear();
+  audioSource.clear();placement={};
   beat.choose(p);
   song.active = p["id"].toString();
   bound = chosen;
@@ -107,11 +107,21 @@ void appMenu(int i) {
                           "New pattern|Duplicate pattern|Rename active pattern|Pattern / Song",
                           "Playlist|Beat Rack|Piano Roll|Mixer|Browser|Reset layout",
                           "Audio setup|Snap windows|Typing keyboard|Refresh browser|Manage Plugins",
-                          "Keyboard shortcuts|Recording guide"};
+                          "Keyboard shortcuts|Recording guide|Check for updates (offline)"};
   list.addTokens(groups[i], "|", "");
   for (int j = 0; j < list.size(); j++)
     m.addItem(j + 1, list[j]);
+  if(i==0){
+    PopupMenu projects;
+    for(int j=0;j<recent.size();j++)if(File::isAbsolutePath(recent[j])){
+      File f(recent[j]);projects.addItem(100+j,f.getFileNameWithoutExtension()+(f.existsAsFile()?String():" (missing)"),f.existsAsFile());
+    }
+    projects.addSeparator();projects.addItem(99,"Clear Recent Projects",recent.size()>0);
+    m.addSubMenu("Open Recent",projects);
+  }
   menu(m, [this, i](int n) {
+    if(!i&&n==99){recent.clear();root().getChildFile("recent.txt").replaceWithText("");tree();return;}
+    if(!i&&n>=100){if(n-100<recent.size())replace(false,File(recent[n-100]));return;}
     if (i == 0) {
       TextButton *b[] = {&fresh, &open, &save, &as, &example, &tabs[5], &folder};
       b[n - 1]->triggerClick();
@@ -177,6 +187,11 @@ void appMenu(int i) {
         managePlugins();
     }
     if (i == 6) {
+      if(n==3){
+        auto helper=File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory().getChildFile("CrownUpdates.exe");
+        if(!helper.existsAsFile()||!helper.startAsProcess())message="Offline updates are available in the review installation.";
+        return;
+      }
       if (n == 1)
         message = "Space Play / Stop     F5 Playlist     F6 Rack     F7 Piano     F9 Mixer     "
                   "Middle-click tools";
@@ -268,11 +283,21 @@ void instanceMenu(int i) {
   m.addItem(2, "Make Unique");
   m.addItem(3, "Rename pattern");
   m.addItem(4, "Remove instance");
+  m.addItem(5,"Open piano roll");
+  m.addItem(6,"Open Beat Rack");
+  m.addItem(7,"Mute",true,song.clips[i].muted);
+  chopMenu(m);
+  m.addItem(8,"Export MIDI");editActions(m,0,i);
+  m.addItem(9,"Quantize pattern to 1/16");
+  m.addItem(16,"Transpose pattern +1");
+  m.addItem(17,"Transpose pattern -1");
   for (int j = 0; j < 6; j++)
     m.addColouredItem(10 + j, "Colour " + String(j + 1), tintFor(j));
   menu(m, [this, i](int n) {
+    if(n>=700){arrangeCommand(n);return;}
     if (!isPositiveAndBelow(i, int(song.clips.size())))
       return;
+    if(n>=600&&n<604){chop(false,i,n-600);return;}
     auto c = song.clips[i];
     auto p = song.patterns.getChildWithProperty("id", c.pattern);
     activatePattern(p);
@@ -290,7 +315,19 @@ void instanceMenu(int i) {
     }
     if (n == 4)
       removeClip(i);
-    if (n >= 10) {
+    if(n==5) openView(3);
+    if(n==6) openView(2);
+    if(n==7){remember();song.clips[i].muted=!c.muted;changed();}
+    if(n==8)beat.midi.triggerClick();
+    if(n==9||n==16||n==17){
+      remember();
+      for(auto ch:p.getChildWithName("Channels"))for(auto v:ch){
+        if(n==9)v.setProperty("beat",jmin(beat.steps()*.25-.001,std::round(double(v["beat"])*4)*.25),nullptr);
+        else v.setProperty("pitch",jlimit(0,127,int(v["pitch"])+(n==16?1:-1)),nullptr);
+      }
+      changed();
+    }
+    if (n >= 10 && n < 16) {
       remember();
       p.setProperty("colour", n - 10, nullptr);
       changed();
@@ -316,15 +353,24 @@ void drawInstances(Graphics &g, int track, int y, int rh) {
     g.fillRect(x, float(y + 2), width - 1, 16.f);
     g.setColour(ink);
     g.setFont(skin.font(12, true));
-    g.drawText(p["name"].toString(), int(x) + 4, y + 2, jmax(1, int(width) - 6), 16,
+    if(width>=22)g.fillPath(clipArrow(int(x),y));
+    g.drawText(p["name"].toString(), int(x) + 18, y + 2, jmax(1, int(width) - 19), 16,
                Justification::centredLeft);
     g.setColour(col);
     int ci = 0;
     for (auto ch : p.getChildWithName("Channels")) {
       for (auto n : ch) {
-        float xx = x + float(double(n["beat"]) * 60 / song.bpm * scale);
-        g.fillRect(xx, float(y + 20 + ((127 - int(n["pitch"]) + ci * 4) % jmax(1, rh - 25))),
-                   jmax(2.f, float(double(n["length"]) * 60 / song.bpm * scale)), 2.f);
+        double beatSeconds=60./song.bpm, period=song.period(c.pattern);
+        double start=(double(n["beat"])-c.phaseBeats)*beatSeconds;
+        double len=double(n["length"])*beatSeconds;
+        if(period<=0)continue;
+        start+=jmax(0.,std::floor((jmax(0.,origin-c.start)-start-len)/period))*period;
+        for(;start<song.length(c)&&c.start+start<origin+span();start+=period){
+          if(start+len<=0)continue;
+          float xx=x+float(jmax(0.,start)*scale);
+          float to=x+float(jmin(song.length(c),start+len)*scale);
+          if(to>xx)g.fillRect(xx,float(y+20+((127-int(n["pitch"])+ci*4)%jmax(1,rh-25))),to-xx,2.f);
+        }
       }
       ci++;
     }
@@ -382,10 +428,65 @@ void requestRemoval(int i, bool confirmed = false) {
                              .withAssociatedComponent(this),
                          eraseRack);
 }
-void setAssignment(ValueTree c, int i) {
+String emptyLabel(int i)const{return "(Insert "+String(i+1)+")";}
+bool genericStrip(int i)const{
+  auto& t=song.lanes[i];return t.kind=="strip"&&(t.name==emptyLabel(i)||t.name=="Insert "+String(i+1)||t.name.isEmpty());
+}
+int owners(int i,ValueTree* only=nullptr)const{
+  auto id=song.lanes[i].rack->id;int n=0;
+  for(auto pat:song.patterns)for(auto c:pat.getChildWithName("Channels"))
+    if(c["instrument"].toString()==id||c["dest"].toString()==id){++n;if(only)*only=c;}
+  for(auto& t:song.lanes)if(t.bus==id||t.send==id||t.parent==id)++n;
+  return n;
+}
+bool vacant(int i)const{
+  auto& t=song.lanes[i];
+  if(!genericStrip(i)||t.data||t.sound.valid()||t.rack->split||!t.rack->slots.empty()||t.bus.isNotEmpty()||t.parent.isNotEmpty()||
+    t.send.isNotEmpty()||t.pattern.isNotEmpty()||t.gain||t.pan||t.wet||t.mute||t.solo||t.colour||t.eq.bypass||owners(i)||engine.armed==i)return false;
+  ChannelEQ defaults;
+  for(int j=0;j<3;j++){auto b=t.eq.bands[j];if(b.db||b.q!=1||b.bypass||b.hz!=defaults.bands[j].hz)return false;}
+  for(auto& a:song.envelopes)if(a.rack==t.rack->id)return false;
+  return true;
+}
+int availableStrip(){
+  int n=int(song.lanes.size());for(int i=0;i<n;++i)if(vacant(i))return i;
+  if(n>=512)return -1;ensureStrips(n+1);return n;
+}
+void refreshNames(){
+  for(int i=0;i<int(song.lanes.size());++i){
+    auto& t=song.lanes[i];if(t.kind!="strip"&&t.kind!="instrument")continue;
+    if(t.name!=t.autoLabel&&!genericStrip(i))continue;
+    ValueTree src;int n=owners(i,&src);
+    if(n==1&&src.isValid()){t.autoLabel=src["name"].toString();t.name=t.autoLabel;}
+    else if(!n&&t.kind=="strip"){t.name=emptyLabel(i);t.autoLabel.clear();}
+  }
+}
+void allocateSample(ValueTree c){
+  int k=availableStrip();if(k<0)return;
+  c.setProperty("dest",song.lanes[k].rack->id,nullptr);
+  chosen=bound=k;bankStart=jmax(0,k+1-visible);refreshNames();sync();
+}
+void setAssignment(ValueTree c, int i,bool reroute=false) {
   if (!c.getParent().isValid() || i < 0 || i > 512)
     return;
   int ins = number(c["instrument"].toString());
+  int from=(ins?ins:number(c["dest"].toString()))-1;
+  int to=i-1;
+  if(!reroute&&i&&from>=0&&to!=from){
+    if(ins&&i<=int(song.lanes.size())){std::set<int> seen;if(reaches(to,from,seen)){message="Routing loop prevented";return;}}
+    bool dedicated=owners(from)==1&&(song.lanes[from].kind=="strip"||song.lanes[from].kind=="instrument")&&engine.armed!=from;
+    if(dedicated&&(to>=int(song.lanes.size())||vacant(to))){
+      releaseKeys();remember();ensureStrips(i);
+      bool generic=genericStrip(from);
+      std::swap(song.lanes[from],song.lanes[to]);
+      song.lanes[from].name=emptyLabel(from);
+      if(generic)song.lanes[to].name=emptyLabel(to);
+      chosen=bound=to;bankStart=jmax(0,i-visible);refreshNames();sync();changed();return;
+    }
+    if(to<int(song.lanes.size())&&song.lanes[to].kind=="instrument"){message="Occupied instrument. Select a mixer strip or bus.";return;}
+    PopupMenu options;options.addItem(1,"Reroute only (keep processing in place)");options.addItem(2,"Cancel");
+    menu(options,[this,c,i](int n){if(n==1)setAssignment(c,i,true);});return;
+  }
   if (!ins && i && i <= int(song.lanes.size()) && song.lanes[i - 1].kind == "instrument") {
     message = "Select a sample mixer strip or bus.";
     return;
@@ -395,7 +496,7 @@ void setAssignment(ValueTree c, int i) {
     message = "Select a numbered insert or bus.";
     return;
   }
-  remember();
+  releaseKeys();remember();
   ensureStrips(i);
   auto id = i ? song.lanes[i - 1].rack->id : String();
   if (ins) {
@@ -430,10 +531,14 @@ void channelEdit(ValueTree c, int n) {
         message = "Clone before splitting instrument outputs.";
         return;
       }
+      int target=availableStrip();if(target<0)return;
       cloneRack(l);
-      l.name += " copy";
+      l.name += " copy";l.autoLabel=l.name;
       clone.setProperty("instrument", l.rack->id, nullptr);
-      song.lanes.push_back(l);
+      song.lanes[target]=l;
+    }else if(c["path"].toString().isNotEmpty()){
+      int target=availableStrip();if(target<0)return;
+      clone.setProperty("dest",song.lanes[target].rack->id,nullptr);
     }
     clone.setProperty("name", c["name"].toString() + " copy", nullptr);
     beat.channels().addChild(clone, -1, nullptr);
@@ -542,8 +647,7 @@ void channelAction(ValueTree c, int op) {
             s->remember();
             c.setProperty("name", v, nullptr);
             int ix = s->number(c["instrument"].toString());
-            if (ix)
-              s->song.lanes[ix - 1].name = v;
+            if(ix&&s->song.lanes[ix-1].name==s->song.lanes[ix-1].autoLabel)s->refreshNames();
             s->changed();
           }
         }),
@@ -630,7 +734,7 @@ void channelAction(ValueTree c, int op) {
       openView(3);
     else if (n == 10 && ins) {
       chosen = ins - 1;
-      splitDrums();
+      chooseDrumOutputs();
     } else if (n == 9 || n == 25) {
       chooser = std::make_unique<FileChooser>(n == 25 ? "Layer a sample" : "Choose replacement audio",
                                               packRoot(), "*.wav;*.aif;*.aiff;*.flac");
@@ -671,7 +775,70 @@ void forkRack() {
   freshRack->slots = old->slots;
   lane().rack = freshRack;
 }
-void splitDrums() {
+bool drumTarget(int i)const{
+  if(i>=int(song.lanes.size()))return i<512;
+  auto& l=song.lanes[i];
+  return vacant(i)||(genericStrip(i)&&!owners(i)&&!l.data&&!l.sound.valid()&&!l.rack->split&&
+    l.bus.isEmpty()&&l.send.isEmpty()&&l.parent.isEmpty()&&l.pattern.isEmpty()&&engine.armed!=i&&
+    std::none_of(l.rack->slots.begin(),l.rack->slots.end(),[](auto& s){return s->desc.isInstrument;}));
+}
+struct DrumRoutes : Component {
+  ComboBox boxes[12];
+  Label labels[12];
+  Label hint;
+  TextButton confirm{"Confirm"},cancel{"Cancel"};
+  DrumRoutes(Desk& desk,Insert fx){
+    setSize(526,302);
+    StringArray names;
+    std::vector<int> eligible;
+    for(int i=0;i<jmin(512,int(desk.song.lanes.size())+12);++i)
+      if(desk.drumTarget(i)){
+        names.add("Insert "+String(i+1)+(i<int(desk.song.lanes.size())&&!desk.song.lanes[i].rack->slots.empty()?" + FX":""));
+        eligible.push_back(i);
+      }
+    for(int j=0;j<12;++j){
+      int x=6+260*(j/6),y=8+36*(j%6);
+      auto& box=boxes[j];auto& label=labels[j];
+      addAndMakeVisible(label);addAndMakeVisible(box);
+      label.setBounds(x,y,116,28);box.setBounds(x+116,y,136,28);
+      label.setText(fx->plugin->getBus(false,j+1)->getName(),dontSendNotification);
+      for(int k=0;k<names.size();++k)box.addItem(names[k],eligible[k]+1);
+      if(j<names.size())box.setSelectedId(eligible[j]+1,dontSendNotification);
+      box.onChange=[this]{validate();};
+    }
+    addAndMakeVisible(hint);hint.setBounds(6,225,512,30);
+    addAndMakeVisible(confirm);addAndMakeVisible(cancel);
+    confirm.setBounds(282,264,110,30);cancel.setBounds(400,264,116,30);
+    validate();
+    cancel.onClick=[this]{if(auto* box=findParentComponentOfClass<CallOutBox>())box->dismiss();};
+    confirm.onClick=[this,owner=SafePointer<Desk>(&desk),fx]{
+      if(!owner||!owner->projectLoaded()||owner->job||owner->recording()||owner->lane().rack->slots.empty()||
+         owner->lane().rack->slots.front()!=fx)return;
+      std::vector<int> targets;
+      for(auto& box:boxes){
+        int id=box.getSelectedId()-1;
+        if(id<0||!owner->drumTarget(id)){hint.setText("Routing changed. Reopen to refresh.",dontSendNotification);return;}
+        targets.push_back(id);
+      }
+      if(auto* box=findParentComponentOfClass<CallOutBox>())box->dismiss();
+      owner->splitDrums(targets);
+    };
+  }
+  void validate(){
+    std::set<int> ids;for(auto& box:boxes)if(box.getSelectedId())ids.insert(box.getSelectedId());
+    confirm.setEnabled(ids.size()==12);
+    hint.setText(ids.size()==12?"KKD / 12 separate returns to Master. Existing FX stay in place.":"Choose a different insert for every output.",dontSendNotification);
+  }
+};
+void chooseDrumOutputs(){
+  if(!projectLoaded()||lane().rack->slots.empty()||lane().rack->split||recording()||job)return;
+  auto f=lane().rack->slots.front();
+  if(!f->plugin||f->desc.name!="KingKDrums"||f->plugin->getBusCount(false)!=13){
+    message="Select a compatible KingKDrums instrument.";return;
+  }
+  CallOutBox::launchAsynchronously(std::make_unique<DrumRoutes>(*this,f),getScreenBounds().withSizeKeepingCentre(1,1),nullptr);
+}
+void splitDrums(std::vector<int> targets={}) {
   if (!projectLoaded() || lane().rack->split || lane().rack->slots.empty())
     return;
   remember();
@@ -682,6 +849,7 @@ void splitDrums() {
   auto f = s.front();
   if (f->plugin && f->split()) {
     rack->split = true;
+    if(!targets.empty())ensureStrips(*std::max_element(targets.begin(),targets.end())+1);
     for (int j = 1; j < f->plugin->getBusCount(false); j++) {
       Lane t;
       t.name = f->kit04
@@ -693,7 +861,11 @@ void splitDrums() {
       t.kind = "return";
       t.parent = rack->id;
       t.pair = j;
-      song.lanes.push_back(t);
+      if(targets.empty())song.lanes.push_back(t);
+      else{
+        auto& dst=song.lanes[targets[j-1]];
+        dst.kind=t.kind;dst.name=t.name;dst.parent=t.parent;dst.pair=j;
+      }
     }
   } else
     message = "Select a compatible KingKDrums instrument.";

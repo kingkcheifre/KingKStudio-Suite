@@ -1,7 +1,16 @@
-# Build the Windows suite
-Use the complete KingKStudio-Suite-V1.1.0-Source.zip. Extract into a fresh, short path such as C:/studio/repo. Reserve the parent for build, pubbin and publish. Use an x64 Visual Studio 2022 developer PowerShell with Windows SDK, CMake 3.31, Ninja, Git and Inno Setup 6 with Spanish.isl. Run ./Build.ps1 -ISCC 'C:/Program Files (x86)/Inno Setup 6/ISCC.exe'. For isolated QA use /CURRENTUSER /KKSQA=1 /NOICONS /VERYSILENT and an explicit /DIR in a disposable account. -Probe only changes output location. Run in a fresh parent each time. No installer is run by the script.
-The source archive contains the JUCE modules and CMake support for Windows, the pinned NAM core with Eigen and JSON, and the GPLv3-licensed ASIO headers used here. Proprietary AAX components and unneeded SDK files are excluded. The full source ZIP carries the SoundFont. DAW/GetBank.ps1 verifies its Debian download and output hashes. No proprietary media or SDK is required from the developer's personal folders.
-Run the DAW with --test, --workspace-check, --suite-host and --suite-snapshot in an isolated fixture directory. Set KKS_PREVIEW=1 and KKS_DAW_TEST_HOME to an empty temporary profile. For suite checks stage the three modules under VST3 and KKD/bank as bank beside the drum binary. Run VoxTests with a synthetic voiced WAV, KKDTests from an isolated copy containing bank, and KKGTunerTest. Pass a compatible test model path (e.g. the upstream lstm.nam) as the first argument to KKGChecks. Full KKGChecks requires private compatible capture and cabinet fixtures plus bass.wav and guitar.wav. Those tests cannot pass from a bare public checkout. Test data must stay outside Git.
+Download [KingKStudio-Suite-V2.0.0-Source.zip](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.0/KingKStudio-Suite-V2.0.0-Source.zip) for the complete build inputs, including dependency sources and factory media. Use that archive for the instructions below.
+# Windows x64 source build
 
-Use the matching source archive. Build.ps1 builds the two-class mda VST3 in mda/BuildMda.ps1 with the included MIT SDK sources and Steinberg validator. Reserve the mb sibling. Source pins are in MDA-Sources.txt. No symlinks or installation required. DAW/Expansion.ps1 is an optional PowerShell 7 generator. Prebuilt samples are provided. Use a short path.
+Extract the complete archive to a fresh short directory, for example C:\K2\source. Reserve adjacent build, mb, pubbin and publish directories for this build only. Use a Visual Studio 2022 x64 developer PowerShell with Windows SDK, .NET Framework 4.x compiler, CMake 3.31, Ninja, Git and Inno Setup 6. Use PowerShell 7.
 
+Run the following from the extracted source directory.
+
+    ./Build.ps1 -ISCC 'C:\Program Files (x86)\Inno Setup 6\ISCC.exe'
+
+The installer appears in the sibling publish folder. The script does not install anything. JUCE, NAM core, ASIO headers, FST, mda SDK sources, Kars sources and the SoundFont are included. The SoundFont helper verifies the existing bank. Keep the complete dependency directories. The script uses the provided Windows Kars binary with corresponding upstream source under Kars. Do not substitute SDKs, personal captures or IRs.
+
+CrownGuitar and CrownBass use DAW/Source/StringPlugin.cpp, DAW/Strings.cmake and the two CC0 banks in Strings. The shared preset and sizing headers belong at the archive root. Updates/CrownUpdates.cs builds the offline helper. Suite.iss expects the sibling pubbin layout created by Build.ps1.
+
+For isolated checks install with /KKSQA=1 /NOICONS /VERYSILENT /NORESTART and /DIR pointing to a new disposable directory ending in Suite2. Run the installed DAW from that Suite2 directory with KKS_PREVIEW=1 and KKS_DAW_TEST_HOME and KKD_HOME set to fresh absolute test folders. Use --playlist-pass, --recording-panel and --device-flow separately. Playlist.txt covers Beat Rack routing and placement. Check Panel.txt and DeviceFlow.txt in the test profile. These tests use synthesized input and virtual drivers. Some older tests require local media or hardware.
+
+The release build uses a clean DAW build and previously verified plug-in builds. A fresh source build can differ in timestamps, toolchain output, generated resources and metadata. Unchanged plug-ins were not recompiled in the final DAW pass.

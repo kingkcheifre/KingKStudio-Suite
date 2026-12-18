@@ -366,6 +366,20 @@ struct StudioApp final : JUCEApplication {
             low.attackStyle=4;pluck();test(low.voices[2].region&&low.voices[2].region->style==4,"pop remains distinct");
             low.attackStyle=2;pluck();test(low.voices[3].finger,"untagged bass finger fallback");
           }else test(false,"map fixture");
+          {
+            kks::Sound source;source.id=kks::patchCount-3;source.extra=2;source.tuningMode=18;
+            XmlElement doc("Lane");source.save(doc);kks::Sound recalled;recalled.read(doc);
+            test(recalled.extra==2&&recalled.tuningMode==18&&recalled.openPitches()[7]==29,"eight-string Drop F preset reload");
+            source.id=kks::patchCount-2;source.tuningMode=crown_tuning::custom;
+            test(crown_tuning::parse("F0 C1 F1 Bb1 D2 G2",true,6,source.customPitches),"six-string custom bass validation");
+            XmlElement bassDoc("Lane");source.save(bassDoc);recalled.read(bassDoc);
+            test(recalled.stringCount()==6&&recalled.openPitches()==source.customPitches,"six-string custom bass reload");
+            kks::Strings bass(-4);bass.configure(6,0,recalled.tuningMode,recalled.customPitches);
+            test(bass.open(5)==17&&bass.stringFor(17)==5&&bass.stringFor(16)<0,"custom low bass fret mapping");
+            test(!crown_tuning::keyswitch(bass.pitches(),6,17,true),"low bass note bypasses legacy keyswitch");
+            kks::Strings guitar(-3);guitar.configure(6,0,18,{});
+            test(guitar.open(5)==29&&guitar.stringFor(29)==5&&guitar.stringFor(28)<0,"Drop F guitar fret mapping");
+          }
           kks::Strings pair(-5);pair.event(MidiMessage::noteOn(1,43,uint8(40)),16,1.);
           test(pair.voices[0].art==2&&pair.voices[1].art==2&&pair.voices[0].region!=pair.voices[1].region,"velocity + distinct L/R takes");
           pair.event(MidiMessage::controllerEvent(1,119,2),16,1.);pair.event(MidiMessage::noteOn(5,45,uint8(12)),16,1.);
@@ -951,3 +965,4 @@ struct StudioApp final : JUCEApplication {
   }
 };
 START_JUCE_APPLICATION(StudioApp)
+

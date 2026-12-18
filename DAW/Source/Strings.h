@@ -5,7 +5,7 @@ struct StringBank {
     int lo,hi,root,minVel,maxVel;
     double rate;
     AudioBuffer<float> pcm;
-    int articulation=0,stringNo=0,direction=0,style=0,pickup=0,release=0,take=0;
+    int articulation=0,stringNo=0,direction=0,style=0,pickup=0,release=0,take=0,recordedOpen=-1;
   };
   std::vector<Region> regions;
   int missing=0;bool hasRelease=false;
@@ -29,7 +29,7 @@ struct StringBank {
       if(line.trim().isEmpty()||line.trimStart().startsWith("#"))continue;
       ++missing;
       auto cols=StringArray::fromTokens(line,"|","");
-      if(cols.size()<6||cols.size()>13)continue;
+      if(cols.size()<6||cols.size()>14)continue;
       if(File::isAbsolutePath(cols[5]))continue;
       auto f=dir.getChildFile(cols[5]);
       if(!f.isAChildOf(dir))continue;
@@ -44,6 +44,10 @@ struct StringBank {
       if(cols.size()>10)r.pickup=cols[10].getIntValue();
       if(cols.size()>11)r.release=cols[11].getIntValue();
       if(cols.size()>12)r.take=cols[12].getIntValue();
+      if(cols.size()>13){
+        auto token=cols[13].trim().toStdString();r.recordedOpen=crown_tuning::parseNote(token);
+        if(r.recordedOpen<0||r.stringNo==0||r.root<r.recordedOpen||r.root>r.recordedOpen+crown_tuning::fretCount)continue;
+      }
       if(!isPositiveAndBelow(r.style,5)||!isPositiveAndBelow(r.pickup,17)||!isPositiveAndBelow(r.release,2)||!isPositiveAndBelow(r.take,1025))continue;
       if(!isPositiveAndBelow(r.articulation,16)||!isPositiveAndBelow(r.stringNo,9)||!isPositiveAndBelow(r.direction,3))continue;
       frames+=reader->lengthInSamples;if(frames>96000000)break;
@@ -60,6 +64,17 @@ struct StringBank {
 struct Strings {
   const StringBank& bank;
   bool doubled,automatic;
+  const bool bass;
+  int tuningMode=crown_tuning::legacy;
+  crown_tuning::Pitches customPitches{};
+  bool modern()const{return tuningMode!=crown_tuning::legacy||(bass&&rows==6);}
+  auto pitches()const{return crown_tuning::resolve(bass,rows,tuningMode,customPitches,drop);}
+  int open(int row)const{return pitches()[row];}
+  void configure(int n,int lower,int mode,const crown_tuning::Pitches& user){
+    if(rows==n&&drop==lower&&tuningMode==mode&&customPitches==user)return;
+    if(modern()||mode!=crown_tuning::legacy||(bass&&n==6))panic();
+    rows=n;drop=lower;tuningMode=mode;customPitches=user;
+  }
   struct Voice {
     const StringBank::Region* region=nullptr;
     int note=0,art=0,side=0,row=-1;
@@ -93,7 +108,7 @@ struct Strings {
   int stringFor(int key,bool legato=false){
     int best=-1,cost=10000;
     for(int i=0;i<rows;++i){
-      int fret=key-openPitch(i,rows,drop);
+      int fret=key-open(i);
       if(fret<0||fret>24)continue;
       int score=std::abs(fret-position)-(i+1==preferred?24:0);
       bool occupied=false,wide=false;
@@ -104,7 +119,7 @@ struct Strings {
           score+=legato&&fretSpan?-32:32;
           if(!fretSpan)break;
         }else if(fretSpan&&fret>0){
-          int other=v.note-openPitch(v.row,rows,drop);
+          int other=v.note-open(v.row);
           if(other>0&&std::abs(fret-other)>fretSpan)wide=true;
         }
       }
@@ -114,7 +129,7 @@ struct Strings {
     }
     return best;
   }
-  Strings(int p,const StringBank* custom=nullptr):bank(custom?*custom:StringBank::get(p==-4)),doubled(p==-5),automatic(p!=-4){rows=p==-4?4:6;}
+  Strings(int p,const StringBank* custom=nullptr):bank(custom?*custom:StringBank::get(p==-4)),doubled(p==-5),automatic(p!=-4),bass(p==-4){rows=p==-4?4:6;}
   void panic(){voices={};tails={};next=0;stroke=0;mode=-1;nextArt=previousRow=-1;elapsed=1;previousUp=false;cab[0]=cab[1]=bassCut[0]=bassCut[1]=0;sustain=false;bend=0;for(auto& x:rr)x[0]=x[1]=0;}
   void event(const MidiMessage& m,int limit,double sensitivity){
     if(m.isAllNotesOff()||m.isAllSoundOff()){panic();return;}
@@ -129,7 +144,7 @@ struct Strings {
     }
     if(!m.isNoteOnOrOff())return;
     int key=m.getNoteNumber(),vel=m.getVelocity();
-    if(key>=12&&key<=21&&!(rows==5&&key>=openPitch(4,5,drop))){if(m.isNoteOn())mode=key-12;return;}
+    if(crown_tuning::keyswitch(pitches(),rows,key,modern())){if(m.isNoteOn())mode=key-12;return;}
     if(m.isNoteOff()){
       for(auto& v:voices)if(v.region&&v.note==key){if(!sustain)releaseNote(v);else if(!v.released)v.held=true;}
       return;
@@ -139,7 +154,7 @@ struct Strings {
     nextArt=-1;
     if(!art)art=!automatic?4:vel<=edges[0]?1:vel<=edges[1]?2:vel<=edges[2]?3:vel<=edges[3]?4:5;
     const int row=stringFor(key,art==10||art==11);
-    if(fretSpan&&row<0)return;
+    if((fretSpan||modern())&&row<0)return;
     bool fast=previousRow>=0&&elapsed<=30./jlimit(30.,300.,bpm);
     bool economyUp=fast&&(row==previousRow?!previousUp:row>previousRow);
     if(!fretSpan&&(art==10||art==11))for(auto& prev:voices)
@@ -159,8 +174,10 @@ struct Strings {
         if(vel<r.minVel||vel>r.maxVel||(r.articulation&&r.articulation!=art)||
            (r.direction&&r.direction!=(up?2:1))||(r.stringNo&&r.stringNo!=row+1))continue;
         bool within=key>=r.lo&&key<=r.hi;
-        if(!within&&(key<jmin(22,openPitch(rows-1,rows,drop))||key>96||r.articulation||r.direction||r.stringNo||tail||r.style||r.pickup))continue;
-        int score=(r.style?0:8)+(pickup?(r.pickup==pickup?0:16):r.pickup*16)+(tail&&r.take!=take?32:0)+(within?0:500+std::abs(key-r.root))+(r.articulation?0:4)+(r.stringNo?0:2)+(r.direction?0:1);
+        if(!within&&(key<jmin(22,open(rows-1))||key>96||r.articulation||r.direction||r.stringNo||tail||r.style||r.pickup))continue;
+        if(modern()&&r.recordedOpen>=0&&row>=0&&std::abs(key-r.root)>3)continue;
+        int tuningCost=modern()&&row>=0?crown_tuning::regionTuningPenalty(r.recordedOpen,open(row))+2*std::abs(key-r.root):0;
+        int score=tuningCost+(r.style?0:8)+(pickup?(r.pickup==pickup?0:16):r.pickup*16)+(tail&&r.take!=take?32:0)+(within?0:500+std::abs(key-r.root))+(r.articulation?0:4)+(r.stringNo?0:2)+(r.direction?0:1);
         if(score<best){best=score;count=0;}
         if(score==best&&count<64)matches[count++]=&r;
       }
@@ -169,7 +186,7 @@ struct Strings {
       auto* selected=choose(false,0);if(!selected)continue;
       if(!side){
         previousRow=row;previousUp=up;elapsed=0;
-        if(fretSpan)for(auto& old:voices)if(old.region&&!old.released&&old.row==row){
+        if(fretSpan||modern())for(auto& old:voices)if(old.region&&!old.released&&old.row==row){
           old.released=true;old.held=false;old.choked=true;
         }
       }
@@ -221,3 +238,4 @@ struct Strings {
     }
   }
 };
+

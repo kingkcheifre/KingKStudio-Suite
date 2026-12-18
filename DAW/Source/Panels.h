@@ -2016,7 +2016,7 @@ struct InstrumentView : Component {
         bool bass=s->stringsMode==4;
         auto* w=new AlertWindow("Performance","Preferred string yields to playable notes and chords. Slap and pop require mapped samples for each pitch.",MessageBoxIconType::NoIcon);
         StringArray strings{"Auto"};
-        for(int i=1;i<=(bass?4+jmin(1,cfg.extra):6+cfg.extra);++i)strings.add("String "+String(i)+(i==1?" (highest)":""));
+        for(int i=1;i<=(cfg.stringCount());++i)strings.add("String "+String(i)+(i==1?" (highest)":""));
         w->addComboBox("string",strings,"Preferred string");
         w->getComboBoxComponent("string")->setSelectedItemIndex(cfg.preferred<strings.size()?cfg.preferred:0);
         bool styles[5]{},pickups[17]{};
@@ -2046,15 +2046,55 @@ struct InstrumentView : Component {
       if(choice==5){
         auto* w=new AlertWindow("Fretboard","Position favors the nearest playable fret. Strum spreads attacks from the lowest or highest string.",MessageBoxIconType::NoIcon);
         bool bass=s->stringsMode==4;
-        w->addComboBox("rows",bass?StringArray{"4","5"}:StringArray{"6","7","8"},"String count");
-        w->getComboBoxComponent("rows")->setSelectedItemIndex(jmin(cfg.extra,bass?1:2));
-        w->addTextEditor("drop",String(cfg.drop),"Lower bottom string by 0–5 semitones");
+        w->addComboBox("rows",bass?StringArray{"4","5","6"}:StringArray{"6","7","8"},"String count");
+        w->getComboBoxComponent("rows")->setSelectedItemIndex(jmin(cfg.extra,2));
+        StringArray tunes;
+        for(int t=0;t<=crown_tuning::custom;++t)tunes.add(String(crown_tuning::presetName(t)));
+        w->addComboBox("tuning",tunes,"Tuning preset");
+        w->getComboBoxComponent("tuning")->setSelectedItemIndex(cfg.tuningMode);
+        w->addTextEditor("custom",String(crown_tuning::format(cfg.openPitches(),cfg.stringCount())),"Custom notes (low to high, e.g. E2 A2 D3 G3 B3 E4)");
+        w->addTextEditor("drop",String(cfg.drop),"Legacy: lower bottom string by 0–5 semitones");
+        w->addTextEditor("current",String(crown_tuning::format(cfg.openPitches(),cfg.stringCount())),"Current tuning (reference)");
+        w->getTextEditor("current")->setReadOnly(true);
+        auto updateTuning=[w,bass]{
+          int n=crown_tuning::stringCount(bass,jmax(0,w->getComboBoxComponent("rows")->getSelectedItemIndex()));
+          auto* menu=w->getComboBoxComponent("tuning");
+          for(int t=1;t<crown_tuning::custom;++t)menu->setItemEnabled(t+1,crown_tuning::presetAvailable(bass,n,t));
+          int mode=menu->getSelectedItemIndex();
+          if(mode>0&&mode<crown_tuning::custom&&!crown_tuning::presetAvailable(bass,n,mode)){
+            mode=crown_tuning::standardMode(bass,n);menu->setSelectedItemIndex(mode,dontSendNotification);
+          }
+          crown_tuning::Pitches custom{};
+          bool valid=mode!=crown_tuning::custom||crown_tuning::parse(w->getTextEditorContents("custom").toStdString(),bass,n,custom);
+          auto p=crown_tuning::resolve(bass,n,mode,custom,jlimit(0,5,w->getTextEditorContents("drop").getIntValue()));
+          w->getTextEditor("current")->setText(valid?String(crown_tuning::format(p,n)):String("Enter valid custom notes"),false);
+        };
+        w->getComboBoxComponent("rows")->onChange=[w,bass,updateTuning]{
+          if(w->getComboBoxComponent("tuning")->getSelectedItemIndex()==crown_tuning::legacy){
+            int n=crown_tuning::stringCount(bass,jmax(0,w->getComboBoxComponent("rows")->getSelectedItemIndex()));
+            w->getComboBoxComponent("tuning")->setSelectedItemIndex(crown_tuning::standardMode(bass,n),dontSendNotification);
+          }updateTuning();
+        };
+        w->getComboBoxComponent("tuning")->onChange=updateTuning;
+        w->getTextEditor("custom")->onTextChange=updateTuning;
+        w->getTextEditor("drop")->onTextChange=updateTuning;
+        updateTuning();
         w->addTextEditor("pos",String(cfg.position),"Preferred fret 0–17");
         w->addTextEditor("strum",String(cfg.strum),"Strum 0–35 ms per string");
         w->addTextEditor("span",String(cfg.fretSpan),"Max fret spread 1–12 (0 unrestricted, open strings exempt)");
         w->addButton("Apply",1);w->addButton("Cancel",0);
-        w->enterModalState(true,ModalCallbackFunction::create([w,cfg,commit](int ok){
+        w->enterModalState(true,ModalCallbackFunction::create([w,cfg,commit,bass](int ok){
           if(!ok)return;auto x=cfg;x.extra=jmax(0,w->getComboBoxComponent("rows")->getSelectedItemIndex());
+          x.tuningMode=w->getComboBoxComponent("tuning")->getSelectedItemIndex();
+          if(x.extra!=cfg.extra&&x.tuningMode==crown_tuning::legacy)
+            x.tuningMode=crown_tuning::standardMode(bass,x.stringCount());
+          if(x.tuningMode==crown_tuning::custom&&!crown_tuning::parse(w->getTextEditorContents("custom").toStdString(),bass,x.stringCount(),x.customPitches)){
+            AlertWindow::showMessageBoxAsync(MessageBoxIconType::WarningIcon,"Invalid tuning","Enter one ascending pitch per string (low to high), with octave numbers. Existing settings were kept.");return;
+          }
+          if(x.tuningMode!=crown_tuning::legacy&&x.tuningMode!=crown_tuning::custom&&!crown_tuning::presetAvailable(bass,x.stringCount(),x.tuningMode)){
+            AlertWindow::showMessageBoxAsync(MessageBoxIconType::WarningIcon,"Unavailable tuning","Choose a preset compatible with the string count and register, or use Custom. Existing settings were kept.");return;
+          }
+          x.preferred=jmin(x.preferred,x.stringCount());
           x.position=jlimit(0,17,w->getTextEditorContents("pos").getIntValue());
           x.drop=jlimit(0,5,w->getTextEditorContents("drop").getIntValue());
           x.fretSpan=jlimit(0,12,w->getTextEditorContents("span").getIntValue());
@@ -2062,7 +2102,7 @@ struct InstrumentView : Component {
         }),true);return;
       }
       if(choice==4){AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Crown WAV library",
-        "Create regions.txt next to your samples. Each line uses low note | high note | root | low velocity | high velocity | relative WAV path, without spaces around the bars. Example\n35|38|36|1|92|soft/Take1.wav\nRepeat the same range for different takes. Optional columns after WAV path: technique index 1–15, string number from highest, pick 1 down or 2 up, attack 1 pick / 2 finger / 3 slap / 4 pop, pickup 1–16, release flag 1 for note-off, take ID 1–1024. Use 0 for untagged fields. Match attack and release take IDs. Tagged techniques use recorded sound. Keep this folder available to your project.");return;}
+        "Create regions.txt next to your samples. Each line uses low note | high note | root | low velocity | high velocity | relative WAV path, without spaces around the bars. Example\n35|38|36|1|92|soft/Take1.wav\nRepeat the same range for different takes. Optional columns after WAV path: technique index 1–15, string number from highest, pick 1 down or 2 up, attack 1 pick / 2 finger / 3 slap / 4 pop, pickup 1–16, release flag 1 for note-off, take ID 1–1024, recorded open-string MIDI pitch (optional 14th field, requires string number). Use 0 for untagged fields except recorded pitch. Match attack and release take IDs. Tagged techniques use recorded sound. Keep this folder available to your project.");return;}
       if(choice==2){auto x=cfg;x.mapPath.clear();x.custom.reset();x.attackStyle=1;x.pickup=0;commit(x);return;}
       if(choice==3){
         auto* w=new AlertWindow("Metal Rhythm","Upper velocity limits. Higher velocities use aggressive picking.",MessageBoxIconType::NoIcon);
@@ -2108,7 +2148,8 @@ struct InstrumentView : Component {
   }
   ComboBox tone,technique;
   TextButton rhythm{"Metal Rhythm"},direction{"Alternate"};
-  int nStrings=6,lower=0;
+  int nStrings=6;
+  crown_tuning::Pitches openPitches=crown_tuning::native(false,6);
   int neck()const{return stringsMode?jmin(148,getHeight()/3):0;}
   void stopNote(){if(held>=0)d.releaseNote(held);held=-1;repaint();}
   void visibilityChanged()override{if(!isShowing())stopNote();}
@@ -2117,8 +2158,8 @@ struct InstrumentView : Component {
   void mouseDrag(const MouseEvent& m)override{
     if(!stringsMode||m.y<34||m.y>=neck()-4||m.x<22||m.x>=getWidth()-22){stopNote();return;}
     auto c=d.beat.channels().getChildWithProperty("instrument",id);if(!c.isValid())return;
-    int row=(m.y-34)*nStrings/(neck()-38);
-    int pitch=Strings::openPitch(row,nStrings,lower)+(m.x-22)*25/(getWidth()-44);
+    int row=jlimit(0,nStrings-1,(m.y-34)*nStrings/(neck()-38));
+    int pitch=openPitches[row]+(m.x-22)*25/(getWidth()-44);
     if(pitch==held)return;stopNote();
     d.beat.selected=d.beat.channels().indexOf(c);d.syncRoll();
     {
@@ -2196,7 +2237,7 @@ struct InstrumentView : Component {
     auto &l = d.song.lanes[ix];
     int program=patches[l.sound.id].program;
     stringsMode=program<=-3?-program:0;
-    nStrings=stringsMode==4?4+jmin(1,l.sound.extra):6+l.sound.extra;lower=l.sound.drop;
+    nStrings=l.sound.stringCount();openPitches=l.sound.openPitches();
     library.setVisible(stringsMode!=0);
     library.setButtonText(l.sound.custom&&(l.sound.custom->missing||l.sound.custom->regions.empty())?"Relink":"Map");
     amp.setVisible(stringsMode!=0);pair.setVisible(stringsMode==5);
@@ -2229,7 +2270,7 @@ struct InstrumentView : Component {
     if(stringsMode){
       int n=nStrings;
       g.setColour(Colour(0xffefbb64));
-      if(getWidth()>790)g.drawFittedText(String(n==4?"BASS":stringsMode==5?"DOUBLE":"GUITAR"),711,3,getWidth()-716,25,Justification::centredLeft,1);
+      if(getWidth()>790)g.drawFittedText(String(stringsMode==4?"BASS":stringsMode==5?"DOUBLE":"GUITAR"),711,3,getWidth()-716,25,Justification::centredLeft,1);
       g.setGradientFill(ColourGradient(Colour(0xff583729),0,32,Colour(0xff211916),0,float(neck()),false));
       g.fillRoundedRectangle(19.f,32.f,float(getWidth()-38),float(neck()-34),4.f);
       float step=(getWidth()-44)/25.f;
@@ -2243,7 +2284,7 @@ struct InstrumentView : Component {
         int j=d.engine.graph.index(id);
         if(j>=0)if(auto& player=d.engine.graph.channels[j]->player)if(auto& neck=player->strings)
           for(auto& v:neck->voices)if(v.region&&!v.released&&v.age>=0&&isPositiveAndBelow(v.row,n)){
-            int f=v.note-Strings::openPitch(v.row,n,lower);
+            int f=v.note-openPitches[v.row];
             if(isPositiveAndBelow(f,25))active[v.row][f]=true;
           }
       }
@@ -2929,3 +2970,4 @@ void buildPanel(int page) {
     });
   }
 }
+

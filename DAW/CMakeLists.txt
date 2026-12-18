@@ -39,6 +39,8 @@ if(KKS_ASIO_SDK)
  target_compile_definitions(KingKStudio PRIVATE JUCE_ASIO=1)
 endif()
 enable_testing()
+add_executable(CrownStringTuningTest tests/StringTuningTest.cpp)
+add_test(NAME crown-string-tuning COMMAND CrownStringTuningTest)
 add_test(NAME studio COMMAND KingKStudio --test)
 
 set_tests_properties(studio PROPERTIES ENVIRONMENT "KKS_DAW_TEST_HOME=${CMAKE_CURRENT_BINARY_DIR}/test-profile;KKS_PREVIEW=1")
@@ -47,3 +49,4 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/FluidR3_GM.sf2")
 endif()
 
 include(Strings.cmake)
+

@@ -1,6 +1,7 @@
 #pragma once
 #define TSF_IMPLEMENTATION
 #include "../vendor/tsf.h"
+#include "StringTuning.h"
 namespace kks {
 using namespace juce;
 struct Patch {
@@ -57,6 +58,11 @@ struct Sound {
   int panL=-100,panR=100,levelL=0,levelR=0,lag=6,rightTone=-1,rightPick=-1;
   int fretSpan=0,velocityCurve=0;
   int extra=0,drop=0,position=0,strum=0,preferred=0,attackStyle=1,pickup=0;
+  int tuningMode=crown_tuning::legacy;
+  crown_tuning::Pitches customPitches{};
+  bool isBass() const {return valid()&&patches[id].program==-4;}
+  int stringCount() const {return crown_tuning::stringCount(isBass(),extra);}
+  auto openPitches() const {return crown_tuning::resolve(isBass(),stringCount(),tuningMode,customPitches,drop);}
   bool metal=true;int pickMode=0,tone=0,technique=0;
   struct Spec {
     const char *name;
@@ -79,6 +85,9 @@ struct Sound {
     auto *node = e.createNewChildElement("Factory");
     if(sfPath.isNotEmpty()){node->setAttribute("sf2",sfPath);node->setAttribute("sfPreset",sfPreset);}
     node->setAttribute("extraStrings",extra);node->setAttribute("drop",drop);
+    if(tuningMode!=crown_tuning::legacy){node->setAttribute("tuningMode",tuningMode);
+      if(tuningMode==crown_tuning::custom)node->setAttribute("customTuning",String(crown_tuning::format(customPitches,stringCount())));
+    }
     node->setAttribute("fretPosition",position);node->setAttribute("strum",strum);
     node->setAttribute("fretSpan",fretSpan);node->setAttribute("velocityCurve",velocityCurve);
     node->setAttribute("preferredString",preferred);node->setAttribute("attackStyle",attackStyle);node->setAttribute("pickup",pickup);
@@ -106,6 +115,12 @@ struct Sound {
       levelL=jlimit(-60,12,node->getIntAttribute("levelL"));levelR=jlimit(-60,12,node->getIntAttribute("levelR"));
       lag=jlimit(0,30,node->getIntAttribute("lag",6));rightTone=jlimit(-1,4,node->getIntAttribute("rightTone",-1));rightPick=jlimit(-1,2,node->getIntAttribute("rightPick",-1));
       tone=jlimit(0,4,node->getIntAttribute("tone"));technique=jlimit(0,15,node->getIntAttribute("technique"));id = node->getIntAttribute("id", -1);metal=node->getBoolAttribute("metal",true);pickMode=jlimit(0,3,node->getIntAttribute("pickMode",0));
+      tuningMode=jlimit(0,crown_tuning::custom,node->getIntAttribute("tuningMode"));
+      customPitches={};
+      if(tuningMode==crown_tuning::custom&&!crown_tuning::parse(node->getStringAttribute("customTuning").toStdString(),isBass(),stringCount(),customPitches))
+        tuningMode=crown_tuning::legacy;
+      else if(tuningMode!=crown_tuning::legacy&&tuningMode!=crown_tuning::custom&&!crown_tuning::presetAvailable(isBass(),stringCount(),tuningMode))
+        tuningMode=crown_tuning::legacy;
       for (int i = 0; i < 16; i++) {
         double x = node->getDoubleAttribute("p" + String(i), v[i]);
         if (std::isfinite(x))
@@ -153,7 +168,7 @@ struct Player {
   } lp[2], hp[2];
   Player(Sound config) : sound(config) {
     int program = patches[sound.id].program;
-    if(program<=-3){strings=std::make_unique<Strings>(program,sound.custom.get());return;}
+    if(program<=-3){strings=std::make_unique<Strings>(program,sound.custom.get());strings->configure(sound.stringCount(),sound.drop,sound.tuningMode,sound.customPitches);return;}
     if (program >= 0) {
       auto *bank = sound.sfPath.isEmpty()?soundBank():sound.external.get();
       if (!bank)
@@ -311,8 +326,8 @@ struct Player {
     };
     for (auto meta : events) {
       render(jlimit(0, n, meta.samplePosition));
-      if(strings){strings->rows=patches[sound.id].program==-4?4+jmin(1,sound.extra):6+sound.extra;
-        strings->position=sound.position;strings->drop=sound.drop;strings->strum=sound.strum;
+      if(strings){strings->configure(sound.stringCount(),sound.drop,sound.tuningMode,sound.customPitches);
+        strings->position=sound.position;strings->strum=sound.strum;
         strings->fretSpan=sound.fretSpan;strings->velocityCurve=sound.velocityCurve;
         strings->preferred=sound.preferred;strings->pickup=sound.pickup;
         strings->attackStyle=sound.attackStyle>=3&&!sound.custom?1:sound.attackStyle;
@@ -322,3 +337,4 @@ struct Player {
   }
 };
 } // namespace kks
+

@@ -2,15 +2,31 @@
 #include <JuceHeader.h>
 #include "Session.h"
 namespace kks {
+#include "Highlight.h"
 class PatternEditor : public juce::Component, private juce::ScrollBar::Listener, public juce::SettableTooltipClient, public juce::FileDragAndDropTarget {
 public:
   std::set<int> lit;
   std::function<void(ValueTree, int)> action;
   int playStep = -1;
   double playColumn=-1;
+  Highlight highlight;
+  bool autoFollow=true;
+  static constexpr int maxSteps=1048576;
+  int dragOrigin=0,extent=0;
+  void growTo(double end){
+    int needed=jmin(maxSteps,int(std::ceil(end*4.-1.e-7)));
+    if(needed>steps())pattern.setProperty("steps",jmin(maxSteps,((needed+barSteps-1)/barSteps)*barSteps),&session.undo);
+  }
+  std::function<void(int)> rangeAction;
+  double rulerBeat(int x){return jlimit(0.,steps()*.25,quant(.25*(first+(x-left())/double(width()))));}
+  void saveHighlight(double a,double b){
+    session.undo.beginNewTransaction("Piano roll range");
+    pattern.setProperty("fromBeat",a,&session.undo);pattern.setProperty("toBeat",b,&session.undo);
+    changed();repaint();
+  }
   juce::ScrollBar horizontal{false},vertical{true};
   void scrollBarMoved(juce::ScrollBar* bar,double start)override{
-    if(bar==&horizontal)first=roundToInt(start);
+    if(bar==&horizontal){first=roundToInt(start);ranges();}
     else low=jlimit(0,128-rows(),128-rows()-roundToInt(start));
     repaint();
   }
@@ -23,15 +39,17 @@ public:
   }
   void performanceMenu(bool picking){
     PopupMenu m;int i=picking?120:100;
-    auto names=picking?StringArray{"Follow instrument","Downstroke","Upstroke"}:StringArray{"Auto","Tight mute","Medium mute","Loose mute","Open","Aggressive","Dead","Soft","Tremolo","Slide in","Hammer-on","Pull-off","Vibrato","Harmonic","Downstroke","Upstroke"};
+    auto names=picking?StringArray{"Follow instrument","Downstroke","Upstroke","Gallop","Chug","Scrape","Fret noise"}:StringArray{"Auto","Tight mute","Medium mute","Loose mute","Open","Aggressive","Dead","Soft","Tremolo","Slide in","Hammer-on","Pull-off","Vibrato","Harmonic","Downstroke","Upstroke","Gallop","Chug","Scrape","Fret noise"};
     if(drumMode)drumChoices(m);else for(auto name:names)m.addItem(i++,name);
     m.showMenuAsync(PopupMenu::Options(),[s=SafePointer<PatternEditor>(this)](int cmd){if(s&&cmd)s->groupEdit(cmd);});
   }
   void ranges(){
     if(!piano)return;
-    first=jlimit(0,jmax(0,steps()-cols),first);
+    first=jlimit(0,maxSteps-cols,first);
+    int spare=jmax(cols,barSteps*2);
+    extent=jmin(maxSteps,jmax(extent,jmax(steps()+spare,first+cols+spare)));
     low=jlimit(0,128-rows(),low);
-    horizontal.setRangeLimits(0,jmax(steps(),cols),dontSendNotification);
+    horizontal.setRangeLimits(0,extent,dontSendNotification);
     horizontal.setCurrentRange(first,cols,dontSendNotification);
     vertical.setRangeLimits(0,128,dontSendNotification);
     vertical.setCurrentRange(128-rows()-low,rows(),dontSendNotification);
@@ -39,8 +57,8 @@ public:
   void follow(double step){
     if(step==playColumn)return;
     playColumn=step;
-    if(drag!=4&&step>=0&&(step<first||step>=first+cols))
-      first=jlimit(0,jmax(0,steps()-cols),int(step)/cols*cols);
+    if(autoFollow&&drag==0&&!highlight.editing&&step>=0&&(step<first||step>=first+cols))
+      first=jlimit(0,maxSteps-cols,int(step)/cols*cols);
     ranges();repaint();
   }
   std::function<int(ValueTree)> assignment;
@@ -50,13 +68,16 @@ public:
   double pasteBeat=0;
 #include "Creative.h"
   static void emitPerformance(juce::MidiMessageSequence& seq,int mc,ValueTree n,double t){
-    int art=jlimit(0,15,int(n["technique"])),pick=jlimit(0,2,int(n["stroke"]));
+    int art=jlimit(0,19,int(n["technique"])),pick=jlimit(0,2,int(n["stroke"]));
     auto event=[&](MidiMessage m){m.setTimeStamp(t);seq.addEvent(m);};
     if(art||pick)event(MidiMessage::textMetaEvent(1,"KKS.Tech/"+String(mc)+"/"+String(int(n["pitch"]))+"/"+String(art)+"/"+String(pick)));
     event(MidiMessage::controllerEvent(mc,117,art));
     if(pick)event(MidiMessage::controllerEvent(mc,119,pick));
   }
+  #include "Expression.h"
   void groupEdit(int cmd){
+    if(cmd==59){legato();return;}
+    if(cmd==60||cmd==61){expression(cmd==60);return;}
     if(cmd==57||cmd==58){creative(cmd==57,{},juce::Random::getSystemRandom().nextInt64());return;}
     session.undo.beginNewTransaction("Edit selected notes");
     auto dest=active();if(!dest.isValid())return;
@@ -66,7 +87,7 @@ public:
       low=jlimit(0,jmax(0,128-rows()),cmd-300-rows()/2);ranges();
     }
     if(cmd>=120&&cmd<=122)for(auto note:group)note.setProperty("stroke",cmd-120,&session.undo);
-    if(cmd>=100&&cmd<=115)for(auto note:group)note.setProperty("technique",cmd-100,&session.undo);
+    if(cmd>=100&&cmd<=119)for(auto note:group)note.setProperty("technique",cmd-100,&session.undo);
     if(cmd==50) {group.clear();for(auto v:dest)group.add(v);}
     if(cmd==51||cmd==53){clipboard.clear();for(auto v:group)clipboard.add(v.createCopy());}
     if((cmd==52||cmd==53)&&clipboard.size()){
@@ -241,7 +262,7 @@ public:
     pattern = pat;
     if (!channels().isValid())
       pattern.addChild(ValueTree("Channels"), -1, nullptr);
-    selected = row0 = first = 0;
+    extent=0;selected = row0 = first = 0;
     repaint();
   }
 
@@ -296,7 +317,7 @@ public:
     g.setColour(Colour(0x87101117));
     g.fillRect(0,36,getWidth(),getHeight()-36);
     if (piano)
-      label("KEYS", 0, 36, left(), 23, Colours::silver);
+      label(highlight.editing||double(pattern["toBeat"])>double(pattern["fromBeat"])?"":"KEYS", 0, 36, left(), 23, Colours::silver);
     else {
       label("M   S", 2, 36, 47, 23, Colours::silver);
       label("V    P", 50, 36, 54, 23, Colours::silver);
@@ -305,9 +326,9 @@ public:
     }
     for (int i = 0; i < cols; i++) {
       int x = left() + w * i;
-      if (i % 4 == 0)
-        label(String(1 + (first + i) / barSteps) + "." + String(1 + ((first + i) % barSteps) / 4), x, 36,
-              jmax(29, w), 23, a);
+      int pos=(first+i)%barSteps;
+      if (!pos || (pos%4==0&&w>=12&&barSteps-pos>=4))
+        label(String(1+(first+i)/barSteps)+(pos?"."+String(1+pos/4):String()),x,36,jmax(32,w*3),23,a);
     }
     if (!piano) {
       for (int j = 0; j < rows(); j++) {
@@ -410,16 +431,24 @@ public:
               g.setColour(c);
               g.fillRoundedRectangle(jmax(x, left()) + 1, y + 1, jmax(2, r - jmax(x, left()) - 2), rowHeight-2,
                                      2);
-              if(pass&&int(n["technique"])>0&&r-x>12){static const char* tags[]={"","T","M","L","O","A","X","S","TR","/","H","P","V","AH","D","U"};label(tags[jlimit(0,15,int(n["technique"]))],jmax(left(),x),y,18,14,Colours::black);}
+              if(pass&&int(n["delta"])){
+                Graphics::ScopedSaveState saved(g);g.reduceClipRegion(left(),60,getWidth()-left(),end-60);
+                int dx=jmin(r,px(double(n["beat"])+double(n["span"])));
+                int dy=py(int(n["pitch"])+int(n["delta"]))+rowHeight/2;
+                g.setColour(Colours::gold);
+                g.drawArrow(Line<float>(float(x),float(y+rowHeight/2),float(dx),float(dy)),1.6f,6,6);
+                label(bool(n["slide"])?"S":"B",x,y,12,rowHeight,Colours::black);
+              }
+              else if(pass&&int(n["technique"])>0&&r-x>12){static const char* tags[]={"","T","M","L","O","A","X","S","TR","/","H","P","V","AH","D","U","G","C","SC","FN"};label(tags[jlimit(0,19,int(n["technique"]))],jmax(left(),x),y,18,14,Colours::black);}
               else if (pass && r - x > 38)
                 label(MidiMessage::getMidiNoteName(n["pitch"], true, true, 4), jmax(left(), x), y, 38,
                       14, Colours::black);
             }
             if (pass && x >= left()) {
               if(performance){
-                static const char* names[]={"Auto","Tight","Mid","Loose","Open","Hard","Dead","Soft","Trem","Slide","H-on","Pull","Vib","Harm","Down","Up"};
+                static const char* names[]={"Auto","Tight","Mid","Loose","Open","Hard","Dead","Soft","Trem","Slide","H-on","Pull","Vib","Harm","Down","Up","Gallop","Chug","Scrape","Fret"};
                 int len=jlimit(14,55,r-x);
-                label(names[jlimit(0,15,int(n["technique"]))],x,getHeight()-52,len,18,c);
+                label(names[jlimit(0,19,int(n["technique"]))],x,getHeight()-52,len,18,c);
                 label(int(n["stroke"])==1?"D":int(n["stroke"])==2?"U":"-",x,getHeight()-34,len,18,c);
               }
               if(drumMode){
@@ -435,6 +464,13 @@ public:
     for(auto v:previewNotes){
       int x=px(v["beat"]),y=py(v["pitch"]);
       if(y>=60&&y<end){g.setColour(Colours::gold);g.drawRect(x,y,jmax(2,px(double(v["beat"])+double(v["length"]))-x),rowHeight-1,2);}
+    }
+    double start=highlight.editing?highlight.from:double(pattern["fromBeat"]);
+    double stop=highlight.editing?highlight.to:double(pattern["toBeat"]);
+    if(piano&&stop>start){
+      int x=jmax(left(),px(start)),r=jmin(getWidth(),px(stop));
+      if(r>x){g.setColour(a.withAlpha(.14f));g.fillRect(x,36,r-x,end-36);g.setColour(a);g.fillRect(x,36,r-x,3);}
+      label(String(start,3)+" - "+String(stop,3),0,36,left(),23,a);
     }
     if(playColumn>=first&&playColumn<first+cols){
       float x=left()+float((playColumn-first)*w);
@@ -463,10 +499,10 @@ public:
       int x=jmax(0,e.x-left());
       double at=first+double(x)/width();
       cols=jlimit(4,64,d>0?cols/2:cols*2);
-      first=jlimit(0,jmax(0,steps()-cols),roundToInt(at-double(x)/width()));
+      first=jlimit(0,maxSteps-cols,roundToInt(at-double(x)/width()));
     }
     else if (e.mods.isShiftDown())
-      first = jlimit(0, jmax(0, steps() - cols), first - 4 * d);
+      first = jlimit(0, jmax(0, (piano?maxSteps:steps()) - cols), first - 4 * d);
     else if (piano)
       low = jlimit(0, 128 - rows(), low + 3 * d);
     else
@@ -508,12 +544,13 @@ public:
     ranges();repaint();
   }
   void mouseUp(const MouseEvent &e) override {
+    if(highlight.editing){highlight.editing=false;saveHighlight(highlight.from,highlight.to);return;}
     if(pendingClick){
       auto down=std::move(pendingClick);
       if(!panning&&e.getDistanceFromDragStart()<4){dispatchClick=true;mouseDown(*down);dispatchClick=false;}
       panning=false;
     }
-    if(drag==4){beginDragAutoRepeat(0);if(focus.isValid()&&!group.contains(focus)){group.clear();group.add(focus);}}
+    if(drag==3||drag==4){beginDragAutoRepeat(0);if(focus.isValid()&&!group.contains(focus)){group.clear();group.add(focus);}}
     audition(-1);
     if (drag >= 6)
       session.undo.beginNewTransaction();
@@ -525,6 +562,14 @@ public:
     drag = 0;
     ensure();
     int x = e.x, y = e.y;
+    if(piano&&y>=36&&y<60&&x>=left()){
+      if(e.mods.isPopupMenu()){
+        if(double(pattern["toBeat"])>double(pattern["fromBeat"]))Highlight::menu(this,[s=SafePointer<PatternEditor>(this)](int cmd){
+          if(s&&cmd&&s->rangeAction)s->rangeAction(cmd);
+        });
+      }else if(e.mods.isLeftButtonDown())highlight.begin(rulerBeat(x),pattern["fromBeat"],pattern["toBeat"],1.5/width());
+      return;
+    }
     if (y < 60)
       return;
     if(e.mods.isMiddleButtonDown()&&!dispatchClick){pendingClick=std::make_unique<MouseEvent>(e);initialRow=piano?low:row0;initialColumn=first;return;}
@@ -581,10 +626,10 @@ public:
         drag=-2;marquee={};group.clear();focus={};return;
       }
       if (e.mods.isMiddleButtonDown()) {
-        pasteBeat=jlimit(0.,steps()*.25-.001,quant(.25*(first+jmax(0,x-left())/double(width()))));
+        pasteBeat=jlimit(0.,maxSteps*.25-length,quant(.25*(first+jmax(0,x-left())/double(width()))));
         PopupMenu m,selection;
         int cmd=50;
-        for(auto name:StringArray{"Select all","Copy","Paste here","Duplicate","Up one semitone","Down one semitone","Delete selected","Arpeggiator...","Randomize..."}){
+        for(auto name:StringArray{"Select all","Copy","Paste here","Duplicate","Up one semitone","Down one semitone","Delete selected","Arpeggiator...","Randomize...","Legato  Ctrl+L","Slide notes...","Pitch bend..."}){
           selection.addItem(cmd,name,cmd==50||(cmd==52?!clipboard.isEmpty():!group.isEmpty()));++cmd;
         }
         if(drumMode&&!group.isEmpty()){
@@ -592,11 +637,12 @@ public:
         }
         if(performance&&!group.isEmpty()){
           PopupMenu techniques;int index=100;
-          for(auto text:StringArray{"Auto / velocity","Tight mute","Medium mute","Loose mute","Open","Aggressive","Dead","Soft pick","Tremolo","Slide in","Hammer-on","Pull-off","Vibrato","Harmonic","Downstroke","Upstroke"})techniques.addItem(index++,text);
+          for(auto text:StringArray{"Auto / velocity","Tight mute","Medium mute","Loose mute","Open","Aggressive","Dead","Soft pick","Tremolo","Slide in","Hammer-on","Pull-off","Vibrato","Harmonic","Downstroke","Upstroke","Gallop","Chug","Scrape","Fret noise"})techniques.addItem(index++,text);
           m.addSubMenu("Crown Strings / selected notes",techniques);
         }
         m.addSubMenu("Selection  /  Ctrl-drag",selection);
         m.addItem(1, "Snap to grid", true, snap);
+        m.addItem(2,"Follow playback",true,autoFollow);
         m.addItem(2, "Beat Rack");
         PopupMenu stamps, keys, grid;
         int i=0;
@@ -613,6 +659,7 @@ public:
         m.showMenuAsync(PopupMenu::Options().withParentComponent(this),
                         [s = SafePointer<PatternEditor>(this)](int n) {
                           if(!s||!n)return;
+                          if(n==2){s->autoFollow=!s->autoFollow;return;}
                           if(n>=10&&n<20)s->chord=n-10;
                           if(n>=20&&n<30)s->scale=n-20;
                           if(n>=30&&n<35){s->quantum=1./(1<<(n-30));s->snap=true;}
@@ -655,7 +702,7 @@ public:
         }
       pasteBeat=jmax(0.,quant(.25*(first+(x-left())/double(width()))));
       if(!focus.isValid()&&!vel&&e.mods.isLeftButtonDown()&&!dispatchClick){pendingClick=std::make_unique<MouseEvent>(e);group.clear();return;}
-      if(!focus.isValid()&&step>=steps())return;
+      if(!focus.isValid()&&step>=maxSteps)return;
       if(!group.contains(focus)){group.clear();if(focus.isValid())group.add(focus);}
       if((performance||drumMode)&&vel&&y>=getHeight()-15-laneHeight()){
         if(focus.isValid())performanceMenu(y>=getHeight()-34);
@@ -671,7 +718,8 @@ public:
         mouseDrag(e);
       } else if (!focus.isValid()) {
         key=tone(key);
-        auto at=jlimit(0.,steps()*.25-.001,quant((first+(x-left())/double(width()))*.25));
+        auto at=jlimit(0.,maxSteps*.25-length,quant((first+(x-left())/double(width()))*.25));
+        growTo(at+length);
         static constexpr int stamps[][4]={{},{4,7},{3,7},{4,7,10},{4,7,11},{3,7,10},{4,7,11,14},{3,7,10,14}};
         for(int delta:stamps[chord])if(delta && key+delta<128)
           session.addNote(active(),key+delta,at,length,velocity);
@@ -681,7 +729,8 @@ public:
       } else
         drag = x >= jmin(left()+cols*width(),px(double(focus["beat"])+double(focus["length"]))) - 7 ? 4 : 3;
       if (focus.isValid()) {
-        if(drag==4&&!dispatchClick)beginDragAutoRepeat(55);
+        dragOrigin=first;
+        if((drag==3||drag==4)&&!dispatchClick)beginDragAutoRepeat(55);
         initial = focus["beat"];
         baseKey = focus["pitch"];
         if(!vel)audition(baseKey);
@@ -691,11 +740,12 @@ public:
     repaint();
   }
   void mouseDrag(const MouseEvent &e) override {
+    if(highlight.editing){highlight.move(rulerBeat(e.x));repaint();return;}
     if(pendingClick){
       if(!panning&&e.getDistanceFromDragStart()<4)return;
       panning=true;
       if(pendingClick->mods.isMiddleButtonDown()){
-        first=jlimit(0,jmax(0,(piano?steps():256)-cols),initialColumn-e.getDistanceFromDragStartX()/width());
+        first=jlimit(0,jmax(0,(piano?maxSteps:256)-cols),initialColumn-e.getDistanceFromDragStartX()/width());
         if(piano){low=jlimit(0,128-rows(),initialRow+e.getDistanceFromDragStartY()/rowHeight);ranges();}
         else row0=jlimit(0,jmax(0,channels().getNumChildren()+1-rows()),initialRow-e.getDistanceFromDragStartY()/33);
         repaint();return;
@@ -724,21 +774,30 @@ public:
                                   initial - e.getDistanceFromDragStartY() * .01),
                            &session.undo);
     else if (focus.isValid() && drag >= 3) {
-      auto q = [&](double t) { return quant(t); };
+      if(drag==3){
+        if(e.x>=left()+cols*width()-10)first=jmin(maxSteps-cols,first+1);
+        if(e.x<=left()+10)first=jmax(0,first-1);
+        ranges();
+      }
+      auto q = [&](double t) { return quant(t+(first-dragOrigin)*.25); };
       if(drag==3&&group.size()>1&&group.contains(focus)){
         double dt=q(initial+e.getDistanceFromDragStartX()/(4.*width()))-double(focus["beat"]);
         int dp=baseKey-e.getDistanceFromDragStartY()/rowHeight-int(focus["pitch"]);
-        for(auto v:group){dt=jmax(dt,-double(v["beat"]));dp=jlimit(-int(v["pitch"]),127-int(v["pitch"]),dp);}
+        for(auto v:group){dt=jlimit(-double(v["beat"]),maxSteps*.25-double(v["length"])-double(v["beat"]),dt);dp=jlimit(-int(v["pitch"]),127-int(v["pitch"]),dp);}
         for(auto v:group){v.setProperty("beat",double(v["beat"])+dt,&session.undo);v.setProperty("pitch",int(v["pitch"])+dp,&session.undo);}
       }else if (drag == 3) {
         focus.setProperty("beat",
-                          jlimit(0., steps() * .25 - .0625,
+                          jlimit(0., maxSteps*.25-double(focus["length"]),
                                  q(initial + e.getDistanceFromDragStartX() / (4. * width()))),
                           &session.undo);
         focus.setProperty("pitch", tone(baseKey - e.getDistanceFromDragStartY() / rowHeight),
                           &session.undo);
       }
-      if(drag==3)audition(int(focus["pitch"]));
+      if(drag==3){
+        growTo(double(focus["beat"])+double(focus["length"]));
+        for(auto v:group)growTo(double(v["beat"])+double(v["length"]));
+        audition(int(focus["pitch"]));
+      }
       if(drag==4)resizeEnd(e.x);
       if (drag == 5)
         focus.setProperty("velocity", jlimit(1, 127, (getHeight() - 15 - laneHeight() - e.y) * 127 / (68-laneHeight())), &session.undo);

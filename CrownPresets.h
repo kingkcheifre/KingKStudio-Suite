@@ -56,14 +56,14 @@ struct PresetBank final : TextButton {
   void menu(){
     PopupMenu m;
     m.addSectionHeader("User presets  /  "+processor->getName());
-    m.addItem(1,"Search, favorites and recent…");m.addItem(2,"Save new preset…");
+    m.addItem(1,"Search, favorites and recent...");m.addItem(2,"Save new preset...");
     m.addSeparator();
     for(int i=0;i<2;++i){
       String slot=i?"B":"A";
       m.addItem(3+i,"Store "+slot);m.addItem(5+i,"Recall "+slot,!compare[i].isEmpty());
     }
     m.addItem(7,"Undo preset recall",!back.isEmpty());m.addItem(8,"Redo preset recall",!forward.isEmpty());
-    m.addSeparator();m.addItem(9,"Export user collection…");m.addItem(10,"Import trusted collection…");
+    m.addSeparator();m.addItem(9,"Export user collection...");m.addItem(10,"Import trusted collection...");
     m.showMenuAsync(PopupMenu::Options().withTargetComponent(this),[s=SafePointer<PresetBank>(this)](int id){
       if(s&&id)s->select(id);
     });

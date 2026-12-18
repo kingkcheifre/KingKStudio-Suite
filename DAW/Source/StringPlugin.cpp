@@ -1,19 +1,26 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <array>
 #include <vector>
+#include "Suite.h"
 using namespace juce;
 namespace kks {
 #include "Strings.h"
 class CrownInstrument final : public AudioProcessor {
  public:
  static constexpr bool bass=CROWN_BASS;
+ std::array<std::atomic<int>,13> settings{};
+ void setPerformance(const Performance& x){for(int i=0;i<13;i++)settings[i]=x.values[i];}
+ Performance performance()const{Performance x;for(int i=0;i<13;i++)x.values[i]=settings[i].load();return x;}
+ MidiKeyboardState keyboard;
+ std::array<std::atomic<int>,8> lit{};
+ std::atomic<int> pendingRow{-1};
  Strings voices{bass?-4:-3};
  AudioProcessorValueTreeState params;
  static AudioProcessorValueTreeState::ParameterLayout controls(){
    AudioProcessorValueTreeState::ParameterLayout l;
    auto slider=[&](String key,String name,float min,float max,float initial){l.add(std::make_unique<AudioParameterFloat>(ParameterID{key,1},name,NormalisableRange<float>(min,max,.1f),initial));};
    auto choice=[&](String key,String name,StringArray items){l.add(std::make_unique<AudioParameterChoice>(ParameterID{key,1},name,items,0));};
-   choice("voice","Technique",{"Automatic","Tight mute","Medium mute","Loose mute","Open","Aggressive","Dead","Soft","Tremolo","Slide","Hammer-on","Pull-off","Vibrato","Harmonic","Down","Up"});
+   choice("voice","Technique",{"Automatic","Tight mute","Medium mute","Loose mute","Open","Aggressive","Dead","Soft","Tremolo","Slide","Hammer-on","Pull-off","Vibrato","Harmonic","Down","Up","Gallop","Chug","Scrape","Fret noise"});
    choice("tone","Tone",{"Direct DI","Glass clean","Valve crunch","Heavy drive","Bass grit"});
    choice("pick","Picking",{"Alternate","Down","Up"});
    if(!bass)choice("pair","Tracking",{"Single","Double"});
@@ -22,10 +29,10 @@ class CrownInstrument final : public AudioProcessor {
    choice("reach","Fret spread",{"Unrestricted","3 frets","4 frets","5 frets","6 frets"});
    choice("response","Velocity",{"Soft","Linear","Hard"});
    choice("motion","Pick movement",{"Follow picking","Economy"});
-   choice("stringCount","Strings",bass?StringArray{"4","5"}:StringArray{"6","7","8"});
+   choice("stringCount","Strings",bass?StringArray{"4","5","6"}:StringArray{"6","7","8"});
    return l;
  }
- CrownInstrument():AudioProcessor(BusesProperties().withOutput("Main",AudioChannelSet::stereo(),true)),params(*this,nullptr,"CrownPerformance",controls()){}
+ CrownInstrument():AudioProcessor(BusesProperties().withOutput("Main",AudioChannelSet::stereo(),true)),params(*this,nullptr,"CrownPerformance",controls()){setPerformance({});}
  const String getName()const override{return JucePlugin_Name;}
  bool acceptsMidi()const override{return true;}
  bool producesMidi()const override{return false;}
@@ -43,10 +50,11 @@ class CrownInstrument final : public AudioProcessor {
  float value(const char* key){return params.getRawParameterValue(key)->load();}
  void processBlock(AudioBuffer<float>& out,MidiBuffer& midi)override{
    ScopedNoDenormals guard;out.clear();if(out.getNumChannels()!=2)return;
+   keyboard.processNextMidiBuffer(midi,0,out.getNumSamples(),true);
    bool dual=!bass&&value("pair")>.5f;
    if(voices.doubled!=dual){voices.panic();voices.doubled=dual;}
    if(bass)voices.attackStyle=1+int(value("attackStyle"));
-   voices.artDefault=int(value("voice"));voices.pickMode=value("motion")>.5f?3:int(value("pick"));
+   voices.perf=performance();voices.artDefault=int(value("voice"));voices.pickMode=value("motion")>.5f?3:int(value("pick"));
    int reach=int(value("reach"));voices.fretSpan=reach?reach+2:0;
    voices.velocityCurve=int(value("response"));voices.rows=(bass?4:6)+int(value("stringCount"));
    if(auto* ph=getPlayHead())if(auto pos=ph->getPosition())if(auto tempo=pos->getBpm())voices.bpm=*tempo;
@@ -59,42 +67,72 @@ class CrownInstrument final : public AudioProcessor {
       for(int c=0;c<2;c++)out.addFrom(c,at,block+c*n,n,gain);
       at+=n;
    }};
-   for(auto e:midi){render(jlimit(0,out.getNumSamples(),e.samplePosition));voices.event(e.getMessage(),24,sensitivity);}
+   for(auto e:midi){render(jlimit(0,out.getNumSamples(),e.samplePosition));auto msg=e.getMessage();
+     if(msg.isNoteOn()){int hint=pendingRow.exchange(-1);if(hint>=0){voices.hint=hint;voices.hintNote=msg.getNoteNumber();}}
+     voices.event(msg,24,sensitivity);}
    render(out.getNumSamples());midi.clear();
+   int active[8]{};
+   for(auto& v:voices.voices)if(v.region&&!v.released&&v.age>=0&&isPositiveAndBelow(v.row,8))active[v.row]=Luthier::light(voices,v);
+   for(int i=0;i<8;i++)lit[i].store(active[i],std::memory_order_relaxed);
  }
- void getStateInformation(MemoryBlock& data)override{if(auto t=params.copyState().createXml())copyXmlToBinary(*t,data);}
- void setStateInformation(const void* data,int bytes)override{if(auto t=getXmlFromBinary(data,bytes))if(t->hasTagName("CrownPerformance"))params.replaceState(ValueTree::fromXml(*t));}
+ void getStateInformation(MemoryBlock& data)override{if(auto t=params.copyState().createXml()){performance().save(*t);copyXmlToBinary(*t,data);}}
+ void setStateInformation(const void* data,int bytes)override{if(auto t=getXmlFromBinary(data,bytes))if(t->hasTagName("CrownPerformance")){Performance x;x.read(*t);setPerformance(x);params.replaceState(ValueTree::fromXml(*t));}}
  bool hasEditor()const override{return true;}
- struct Panel final:AudioProcessorEditor {
-   CrownInstrument& p;ComboBox choice[8];Slider controls[3];Label labels[11];
+ struct Panel final:AudioProcessorEditor,private Timer {
+   Suite::Style finish;
+   CrownStage stage;
+   TooltipWindow tips{this,400};
+   void timerCallback()override{
+     stage.sync(bass,(bass?4:6)+int(p.value("stringCount")),0,p.performance());stage.repaint();
+   }
+   ~Panel()override{stopTimer();stage.stop();setLookAndFeel(nullptr);}
+   TextButton edit{"Tuning / Performance"};CrownInstrument& p;ComboBox choice[8];Slider controls[3];Label labels[11];
    std::vector<std::unique_ptr<AudioProcessorValueTreeState::ComboBoxAttachment>> ca;
    std::vector<std::unique_ptr<AudioProcessorValueTreeState::SliderAttachment>> sa;
    Panel(CrownInstrument& owner):AudioProcessorEditor(owner),p(owner){
+     finish.theme(0);setLookAndFeel(&finish);addAndMakeVisible(stage);
+     stage.change=[this](int rows,Performance config){
+       auto* param=p.params.getParameter("stringCount");
+       param->beginChangeGesture();param->setValueNotifyingHost(param->convertTo0to1(float(rows-(bass?4:6))));param->endChangeGesture();
+       p.setPerformance(config);p.updateHostDisplay(AudioProcessorListener::ChangeDetails{}.withNonParameterStateChanged(true));timerCallback();
+     };
+     stage.trigger=[this](int k,int row,bool on){if(on){p.pendingRow=row;p.keyboard.noteOn(1,k,.82f);}else p.keyboard.noteOff(1,k,0);};
+     stage.read=[this](std::array<int,8>& a){for(int i=0;i<8;i++)a[i]=p.lit[i].load();};
+     timerCallback();startTimerHz(24);
+     addAndMakeVisible(edit);
+     edit.onClick=[this]{p.performance().edit((bass?4:6)+int(p.value("stringCount")),[s=Component::SafePointer<Panel>(this)](Performance x){if(s){s->p.setPerformance(x);s->p.updateHostDisplay(AudioProcessorListener::ChangeDetails{}.withNonParameterStateChanged(true));}});};
      for(auto* param:p.getParameters()){
        int i=dynamic_cast<AudioParameterChoice*>(param)?int(ca.size()):8+int(sa.size());
-       auto& label=labels[i];label.setText(param->getName(32),dontSendNotification);label.setJustificationType(Justification::centred);addAndMakeVisible(label);
+       auto& label=labels[i];label.setFont(finish.font(14.f).withExtraKerningFactor(.035f));label.setColour(Label::textColourId,Colour(0xffe6d9c5));label.setText(param->getName(32),dontSendNotification);label.setJustificationType(Justification::centred);addAndMakeVisible(label);
        auto id=dynamic_cast<AudioProcessorParameterWithID*>(param)->paramID;
        if(auto* menu=dynamic_cast<AudioParameterChoice*>(param)){
          auto& box=choice[i];box.addItemList(menu->choices,1);addAndMakeVisible(box);
          ca.push_back(std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment>(p.params,id,box));
        }else{
-         auto& dial=controls[sa.size()];dial.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);dial.setTextBoxStyle(Slider::TextBoxBelow,false,92,22);
+         auto& dial=controls[sa.size()];dial.getProperties().set("crownStage",true);dial.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);dial.setTextBoxStyle(Slider::TextBoxBelow,false,92,22);
          dial.setColour(Slider::rotarySliderFillColourId,Colour(0xffefba62));addAndMakeVisible(dial);
          sa.push_back(std::make_unique<AudioProcessorValueTreeState::SliderAttachment>(p.params,id,dial));
        }
      }
-     setResizable(true,true);setResizeLimits(560,360,1280,780);setSize(660,400);
+     setResizable(true,true);setResizeLimits(750,518,1580,990);setSize(948,630);
    }
    void resized()override{
      int w=getWidth(),h=getHeight(),menus=4;
-     for(int i=0;i<8;i++){int x=i%4*w/menus,y=62+i/4*60;labels[i].setBounds(x,y,w/menus,22);choice[i].setBounds(x+8,y+23,w/menus-16,30);}
-     for(int i=0;i<3;i++){labels[i+8].setBounds(i*w/3,188,w/3,22);controls[i].setBounds(i*w/3,213,w/3,h-252);}
+     stage.space=jlimit(174,244,h/3);stage.setBounds(0,55,w,h-55);
+     int top=55+stage.bottom()-stage.space;edit.setBounds(w-185,12,170,30);
+     for(int i=0;i<7;i++){
+       int width=w/(i<4?menus:3),x=i%4*width,y=top+i/4*44;
+       labels[i].setBounds(x,y,width,18);choice[i].setBounds(x+8,y+18,width-16,26);
+     }
+     labels[7].setVisible(false);choice[7].setVisible(false);
+     for(int i=0;i<3;i++){labels[i+8].setBounds(i*w/3,top+89,w/3,18);controls[i].setBounds(i*w/3,top+107,w/3,stage.space-109);}
    }
    void paint(Graphics& g)override{
      g.setGradientFill(ColourGradient(Colour(0xff303037),0,0,Colour(0xff101115),0,float(getHeight()),false));g.fillAll();
-     g.setColour(Colour(0xffefba62));g.setFont(23.f);g.drawText(p.getName(),18,7,getWidth()-36,45,Justification::centredLeft);
+     g.setColour(Colour(0xffefba62));g.setFont(finish.font(23.f,true));g.drawText(bass?"CROWN BASS":"CROWN GUITAR",18,7,getWidth()-36,45,Justification::centredLeft);
      g.drawHorizontalLine(54,14,getWidth()-14);g.setFont(14.f);
-     g.drawText(p.voices.bank.regions.empty()?"Missing Strings library • restore the review bundle":"MIDI 12–21 keyswitches    /    Use Direct DI before KingKGuitar",0,getHeight()-34,getWidth(),26,Justification::centred);
+     g.setFont(finish.font(14.f));
+     g.drawFittedText(p.voices.bank.regions.empty()?"Missing Strings library":"Title bar menu   /   Piano Roll  +  Playlist",215,14,getWidth()-407,26,Justification::centred,1);
    }
  };
  AudioProcessorEditor* createEditor()override{return new Panel(*this);}

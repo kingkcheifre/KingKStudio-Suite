@@ -206,10 +206,17 @@ struct StudioApp final : JUCEApplication {
   const String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
   bool moreThanOneInstanceAllowed() override { return true; }
   void initialise(const String &args) override {
+#include "../tests/Phase2.h"
+#include "../tests/EngineeringCheck.h"
+#include "../tests/CompressorCheck.h"
+#include "../tests/ProductionMetrics.h"
+#include "../tests/StudioReview.h"
+#include "../tests/Phase2UI.h"
 #include "../tests/PlaylistPass.h"
 #include "../tests/RecordingPanel.h"
 #include "../tests/DeviceFlow.h"
 #include "CrownFlow.h"
+#include "../tests/DrumReview.h"
     if(args=="--gallery"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
       File::getCurrentWorkingDirectory().getChildFile("Verification").createDirectory();
       galleryMode=true;kks::suiteProbe=true;
@@ -752,7 +759,7 @@ struct StudioApp final : JUCEApplication {
       quit();
       return;
     }
-    if (args == "--suite-host" || args == "--suite-snapshot") {
+    if (args == "--suite-host" || args == "--suite-snapshot" || args=="--compressor-snapshot") {
       if (!File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME", "")) ||
           SystemStats::getEnvironmentVariable("KKS_PREVIEW", "") != "1") {
         setApplicationReturnValue(3);
@@ -771,7 +778,7 @@ struct StudioApp final : JUCEApplication {
       d.install(false, {});
       d.guide = false;
       d.browser = false;
-      editors(0);
+      onlyCompressor=args=="--compressor-snapshot";editors(0);
       return;
     }
     if (args == "--host") {
@@ -790,6 +797,8 @@ struct StudioApp final : JUCEApplication {
         File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory()
             .getChildFile("CrownUpdates.exe").startAsProcess("--discover");
       };
+      File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory()
+          .getChildFile("CrownUpdates.exe").startAsProcess("--startup");
       discovery.onTimer();
       discovery.startTimer(90000);
     }
@@ -826,13 +835,15 @@ struct StudioApp final : JUCEApplication {
     if (!ok)
       setApplicationReturnValue(7);
   }
+  bool onlyCompressor=false;
   void editors(int i) {
-    if (i == (galleryMode?5:3)) {
+    if(onlyCompressor&&i){shot.reset();quit();return;}
+    if (i == ((galleryMode||SystemStats::getEnvironmentVariable("KKS_ACCEPTANCE_VIEWS","")=="1")?5:3)) {
       shot.reset();
       quit();
       return;
     }
-    auto name = StringArray{"KingKVox", "KingKGuitar", "KingKDrums", "CrownGuitar", "CrownBass"}[i];
+    auto name = onlyCompressor?String("Crown Compressor"):StringArray{"KingKVox", "KingKGuitar", "KingKDrums", "CrownGuitar", "CrownBass"}[i];
     auto desc = kks::description(kks::standard(name));
     if (kks::suiteProbe) {
       auto &d = window->frame->desk;

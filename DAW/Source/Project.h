@@ -50,7 +50,16 @@ struct ClipParams {
   double speed = 1, stretch = 1, pitch = 0, width = 1, balance = 0, trem = 0, autoPan = 0, hz = 4;
   bool invert = false, normal = false, sync = false, bypass = false;
 };
+#include "MixReading.h"
+#include "Comp.h"
+#include "CrownBands.h"
 struct Lane {
+  int alignSamples=0;
+  String keySource;
+  File printPath; Audio printed; double printRate=0;
+  CrownBands crown;
+  Comp comp;
+  float compression=0;
   ChannelEQ eq;
   Sound sound;
   ClipParams edit;
@@ -107,6 +116,7 @@ struct PlaylistRow {
   int colour = -1, height = 0;
 };
 struct Envelope {
+  String plugin,parameter;int native=-1;
   String rack,name;
   int row=0,kind=0,curve=0;
   bool mute=false;
@@ -124,6 +134,9 @@ struct Envelope {
   }
 };
 struct Song {
+  CrownBands crown;
+  Comp comp;
+  float width=1,glue=0;
   std::vector<Envelope> envelopes;
   ChannelEQ eq;
   std::map<int, PlaylistRow> playlist;
@@ -156,6 +169,7 @@ struct Song {
   float master = -3;
   double inPoint = 0, outPoint = 0;
   std::vector<double> markers;
+  bool rangeOnly=false;
   bool click = false, loop = false;
   String title = "Untitled";
   double end() const {
@@ -209,6 +223,7 @@ struct Library {
     }
     for(auto& a:song.envelopes){
       auto* e=doc.createNewChildElement("Envelope");
+      e->setAttribute("insert",a.plugin);e->setAttribute("parameter",a.parameter);e->setAttribute("native",a.native);
       e->setAttribute("rack",a.rack);e->setAttribute("label",a.name);
       e->setAttribute("row",a.row);e->setAttribute("kind",a.kind);
       e->setAttribute("mute",a.mute);e->setAttribute("curve",a.curve);
@@ -232,7 +247,7 @@ struct Library {
     doc.setAttribute("numerator", song.numerator);
     doc.setAttribute("denominator", song.denominator);
     doc.setAttribute("preRoll", int(song.preRoll));
-    song.eq.save(doc);
+    song.comp.save(doc);song.crown.save(doc);song.eq.save(doc);doc.setAttribute("stereoWidth",song.width);doc.setAttribute("glue",song.glue);
     doc.setAttribute("title", song.title);
     doc.setAttribute("bpm", song.bpm);
     doc.setAttribute("loopIn", song.inPoint);
@@ -254,7 +269,8 @@ struct Library {
       t->setAttribute("autoLabel",l.autoLabel);
       t->setAttribute("name", l.name);
       l.sound.save(*t);
-      l.eq.save(*t);
+      if(l.printed)t->setAttribute("freeze",l.printPath.getFullPathName());
+      t->setAttribute("align",l.alignSamples);t->setAttribute("keySource",l.keySource);l.comp.save(*t);l.crown.save(*t);l.eq.save(*t);t->setAttribute("compression",l.compression);
       t->setAttribute("kind", l.kind);
       t->setAttribute("pattern", l.pattern);
       t->setAttribute("bus", l.bus);
@@ -362,7 +378,7 @@ struct Library {
     };
     for(auto e:doc->getChildWithTagNameIterator("Envelope")){
       Envelope a;a.rack=e->getStringAttribute("rack");a.name=e->getStringAttribute("label");
-      a.row=jlimit(0,511,e->getIntAttribute("row"));a.kind=jlimit(0,1,e->getIntAttribute("kind"));
+      a.row=jlimit(0,511,e->getIntAttribute("row"));a.kind=jlimit(0,3,e->getIntAttribute("kind"));a.plugin=e->getStringAttribute("insert");a.parameter=e->getStringAttribute("parameter");a.native=e->getIntAttribute("native",-1);
       a.mute=e->getBoolAttribute("mute");a.curve=jlimit(0,2,e->getIntAttribute("curve"));
       a.start=num(*e,"start",0,864000,0);a.duration=num(*e,"duration",.001,864000,4);
       a.points.clear();
@@ -372,7 +388,7 @@ struct Library {
       }
       if(a.points.size()>=2)song.envelopes.push_back(a);
     }
-    song.eq.read(*doc);
+    song.comp.read(*doc);song.crown.read(*doc);song.eq.read(*doc);song.width=float(num(*doc,"stereoWidth",0,2,1));song.glue=float(num(*doc,"glue",0,1,0));
     song.guard={doc->getBoolAttribute("limiter",false),float(num(*doc,"limInput",-18,18,0)),float(num(*doc,"limThreshold",-24,0,-1)),float(num(*doc,"limCeiling",-12,0,-1)),float(num(*doc,"limAttack",.1,4,.6)),float(num(*doc,"limRelease",10,1000,110))};
     song.inPoint = num(*doc, "loopIn", 0, 864000, 0);
     song.outPoint = num(*doc, "loopOut", 0, 864000, 0);
@@ -407,7 +423,7 @@ struct Library {
       l.mixerColour=jlimit(-1,5,t->getIntAttribute("mixColour",-1));
       l.colour = jlimit(0, 5, t->getIntAttribute("colour"));
       l.sound.read(*t);
-      l.eq.read(*t);
+      l.alignSamples=jlimit(0,8192,t->getIntAttribute("align"));l.keySource=t->getStringAttribute("keySource");l.comp.read(*t);l.crown.read(*t);l.eq.read(*t);l.compression=float(num(*t,"compression",0,1,0));
       l.kind = t->getStringAttribute("kind", "audio");
       l.pattern = t->getStringAttribute("pattern");
       l.bus = t->getStringAttribute("bus");
@@ -437,6 +453,11 @@ struct Library {
       l.fadeOut = num(*t, "release", 0, 864000, 0);
       l.reverse = t->getBoolAttribute("reverse");
       l.rack->restore(*t);
+      auto freeze=t->getStringAttribute("freeze");
+      if(File::isAbsolutePath(freeze)){
+        Lane cached;cached.file=File(freeze);
+        if(read(cached)){l.printed=cached.data;l.printRate=cached.rate;l.printPath=cached.file;}
+      }
       auto path = t->getStringAttribute("media");
       if (path.isEmpty()) {
         song.lanes.push_back(l);

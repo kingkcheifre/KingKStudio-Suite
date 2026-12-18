@@ -1428,6 +1428,11 @@ class StudioKnobs final : public Suite::Style
         g.setGradientFill(juce::ColourGradient(juce::Colour(0xff4b5057), face.getX(), face.getY(),
                                                juce::Colour(0xff111317), face.getRight(), face.getBottom(), false));
         g.fillEllipse(face);
+        juce::ColourGradient rim(juce::Colour(0xfff4e9d3),r.getX(),r.getY(),juce::Colour(0xff08090a),r.getRight(),r.getBottom(),false);
+        rim.addColour(.32,juce::Colour(0xff898f95));rim.addColour(.58,juce::Colour(0xff35363b));rim.addColour(.87,juce::Colour(0xff85837d));
+        g.setGradientFill(rim);
+        g.drawEllipse(r.reduced(.45f),.9f);
+        g.drawEllipse(face.expanded(.6f),1.15f);
         if (design % 4 == 1 || design % 4 == 3)
         {
             auto cap = face.reduced(design % 4 == 1 ? 2 : 4);
@@ -1439,6 +1444,9 @@ class StudioKnobs final : public Suite::Style
             g.setGradientFill(chrome);
             g.fillEllipse(cap);
         }
+        juce::ColourGradient gleam(juce::Colours::white.withAlpha(.24f),centre.x-radius*.34f,centre.y-radius*.62f,
+                                  juce::Colours::transparentWhite,centre.x+radius*.32f,centre.y+radius*.25f,true);
+        g.setGradientFill(gleam);g.fillEllipse(face.reduced(.8f));
         g.setColour(juce::Colours::white.withAlpha(.17f));
         g.drawEllipse(face.reduced(1), 1.f);
 
@@ -1496,20 +1504,36 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
     StudioKnobs studioKnobs;
     juce::TooltipWindow tips{this,650};
     juce::ComboBox themes;
-    // Public artwork: draw a small cabinet preview from the procedural materials.
+    juce::Image materials=juce::ImageCache::getFromMemory(BinaryData::Hardware_png,BinaryData::Hardware_pngSize);
+    void material(juce::Graphics& g,int index,juce::Rectangle<float> r,float opacity,float radius=2)const{
+        juce::Graphics::ScopedSaveState state(g);
+        juce::Path mask;mask.addRoundedRectangle(r,radius);g.reduceClipRegion(mask);
+        int h=materials.getHeight()/4;
+        auto tile=materials.getClippedImage({0,h*index+6,materials.getWidth(),h-12});
+        g.setOpacity(opacity);g.drawImage(tile,r,juce::RectanglePlacement::fillDestination);
+    }
     juce::Image makeCabPreview() const
     {
         juce::Image im(juce::Image::RGB, 768, 242, true);
         juce::Graphics g(im);
         g.setTiledImageFill(cabinetTolex,0,0,1.f); g.fillAll();
         auto cloth = im.getBounds().toFloat().reduced(19);
-        g.setTiledImageFill(ownerGrille,0,0,1.f); g.fillRoundedRectangle(cloth,7);
+        material(g,3,cloth,1,7);
         g.setColour(juce::Colour(0xff97815a)); g.drawRoundedRectangle(cloth,7,3);
         auto badge = cloth.withSizeKeepingCentre(124,56);
         g.setColour(juce::Colour(0xff161415)); g.fillRoundedRectangle(badge,5);
         g.setColour(juce::Colour(0xffe5c99e)); g.drawRoundedRectangle(badge,5,2);
         g.setFont(juce::Font(34.f,juce::Font::bold));
         g.drawText("KKG",badge.toNearestInt(),juce::Justification::centred);
+        for(float x:{210.f,558.f}){
+            juce::Graphics::ScopedSaveState hold(g);
+            g.addTransform(juce::AffineTransform::rotation(x<300?-.35f:.42f,x,134));
+            g.setGradientFill(juce::ColourGradient(juce::Colours::black,x-12,0,juce::Colours::grey,x+10,0,false));
+            g.fillRoundedRectangle(x-10,121,20,172,5);
+            g.setColour(juce::Colours::silver);g.fillRoundedRectangle(x-14,98,28,32,5);
+            g.setTiledImageFill(ownerGrille,0,0,.75f);g.fillRoundedRectangle(x-13,99,26,27,5);
+            g.setColour(juce::Colours::silver);g.fillRect(x-11,135.f,22.f,2.f);
+        }
         return im;
     }
     juce::Image hdCab = makeCabPreview();
@@ -2293,7 +2317,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             g.setTiledImageFill(cabinetTolex, 0, 0, .65f); g.fillRoundedRectangle(cabinet,8);
             auto cloth = cabinet.reduced(10);
             g.setColour(juce::Colour(0xff514332)); g.fillRoundedRectangle(cloth,3);
-            g.setTiledImageFill(ownerGrille,0,0,.9f); g.fillRoundedRectangle(cloth,3);
+            material(g,3,cloth,.98f,3);
             g.setColour(juce::Colour(0xffa18a66)); g.drawRoundedRectangle(cloth,3,1.5f);
             g.setColour(juce::Colour(0xff151515)); auto badge=cloth.withSizeKeepingCentre(74,22); g.fillRoundedRectangle(badge,3);
             g.setColour(juce::Colour(0xffd9bb87)); g.setFont(juce::Font("Bahnschrift",15.f,juce::Font::bold)); g.drawText("KKG",badge.toNearestInt(),juce::Justification::centred);
@@ -2324,8 +2348,12 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             g.setGradientFill(juce::ColourGradient(bodyColour.brighter(.22f), body.getX(), body.getY(),
                                                    bodyColour.darker(.32f), body.getX(), body.getBottom(), false));
             g.fillRoundedRectangle(body, 7);
-            g.setTiledImageFill(cabinetTolex, 0, 0, .18f);
-            g.fillRoundedRectangle(body, 7);
+            material(g,2,body,.49f,7);
+            auto handle=R(139,2,62,9);
+            g.setGradientFill(juce::ColourGradient(juce::Colours::grey,0,handle.getY(),juce::Colours::black,0,handle.getBottom(),false));
+            g.fillRoundedRectangle(handle,4);
+            g.setColour(juce::Colours::silver);
+            for(float x:{140.f,194.f})g.fillRoundedRectangle(R(x,4,6,5),2);
             g.setColour(juce::Colours::black.withAlpha(.7f));
             g.drawRoundedRectangle(body.reduced(1), 6, 2);
             g.setColour(juce::Colours::white.withAlpha(.18f));
@@ -2335,6 +2363,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             g.setTiledImageFill(ownerGrille, 0, 0, .65f);
             g.fillRoundedRectangle(R(17, 15 + meshOffset, 306, 34), 2);
             auto mesh = R(17, 15 + meshOffset, 306, 34);
+            material(g,0,mesh,model==5||model==2?.36f:.82f);
             {
                 juce::Graphics::ScopedSaveState clip(g);
                 g.reduceClipRegion(mesh.toNearestInt());
@@ -2424,6 +2453,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             g.setGradientFill(juce::ColourGradient(fc.brighter(.22f), face.getX(), face.getY(), fc.darker(.18f),
                                                    face.getX(), face.getBottom(), false));
             g.fillRoundedRectangle(face, 2);
+            material(g,1,face,.41f);
             g.setGradientFill(juce::ColourGradient(juce::Colours::black.withAlpha(.33f), 0, face.getY(),
                                                    juce::Colours::transparentBlack, 0, face.getY() + 7, false));
             g.fillRect(face.withHeight(7));
@@ -2473,7 +2503,8 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             g.setOpacity(1.f); g.drawImage(hdCab, panel.reduced(8).toFloat(), juce::RectanglePlacement::centred);
             g.setColour(juce::Colours::whitesmoke); g.setFont(14.f);
             auto path = proc.state.state.getProperty("irPath").toString();
-            g.drawFittedText(path.isEmpty() ? juce::String("Factory cabinet / algorithmic fallback") : juce::File(path).getFileNameWithoutExtension(), footer.removeFromTop(30), juce::Justification::centred, 1);
+            auto point=proc.state.state.getProperty("micPoint").toString();
+            g.drawFittedText(point.isNotEmpty()?point:path.isEmpty() ? juce::String("Factory cabinet / algorithmic fallback") : juce::File(path).getFileNameWithoutExtension(), footer.removeFromTop(30), juce::Justification::centred, 1);
             g.setColour(juce::Colours::silver); g.setFont(12.f);
             g.drawText("Primary cabinet IR  |  Parallel rig blend", footer, juce::Justification::centred);
         }
@@ -2516,6 +2547,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             g.setGradientFill(juce::ColourGradient(pc.brighter(.24f), p.getX(), p.getY(), pc.darker(.25f), p.getX(),
                                                    p.getBottom(), false));
             g.fillRoundedRectangle(p, 3 + 2 * (j % 5));
+            material(g,1,p,.24f,3+2*(j%5));
             juce::Random grain(941+j);
             g.setColour(juce::Colour(0x25ffffff));
             for(int n=0;n<1450;++n)g.fillRect(p.getX()+6+grain.nextFloat()*(p.getWidth()-12),p.getY()+6+grain.nextFloat()*(p.getHeight()-12),.8f,.8f);
@@ -2544,6 +2576,11 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
                 }
             g.setColour(active ? juce::Colour(0xffffbd4a) : juce::Colour(0xff333333));
             g.fillEllipse(p.getCentreX() - 4, p.getBottom() - 78, 8, 8);
+            if(active){
+                float cx=p.getCentreX(),cy=p.getBottom()-74;
+                g.setGradientFill(juce::ColourGradient(juce::Colour(0xdffff8a0),cx,cy,juce::Colour(0x00ff8520),cx+17,cy,true));
+                g.fillEllipse(cx-17,cy-17,34,34);
+            }
             g.setColour(juce::Colours::white.withAlpha(.22f));
             g.drawHorizontalLine(juce::roundToInt(p.getY() + 3), p.getX() + 6, p.getRight() - 6);
             g.setColour(juce::Colours::white.withAlpha(.22f));

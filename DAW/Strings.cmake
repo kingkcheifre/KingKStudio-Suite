@@ -13,5 +13,5 @@ foreach(target CrownGuitar CrownBass)
   target_sources(${target} PRIVATE Source/StringPlugin.cpp)
   target_compile_definitions(${target} PRIVATE CROWN_EXTERNAL=1 CROWN_BASS=${bass}
     PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
-  target_link_libraries(${target} PRIVATE juce::juce_audio_utils juce::juce_dsp PUBLIC juce::juce_recommended_config_flags)
+  target_link_libraries(${target} PRIVATE StudioAssets juce::juce_audio_utils juce::juce_dsp PUBLIC juce::juce_recommended_config_flags)
 endforeach()

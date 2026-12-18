@@ -13,7 +13,30 @@ struct Groove : Component {
   StepChoice list, pieceBox;
   TextEditor search;
   Slider size, seed, knobs[Feel::Count];
-  TextButton buttons[15];
+  TextButton buttons[16],compose{"Generate"};
+  void composeDialog(){
+    auto* w=new AlertWindow("Groove composer","Creates editable hits in this groove. Undo restores the previous take.",MessageBoxIconType::NoIcon);
+    w->addComboBox("style",{"Rock","Metal / half-time","Dance","Trap","Blast beat"},"Style");
+    w->addComboBox("section",{"Verse","Chorus","Transition","Replace ending only"},"Section");
+    w->addComboBox("fill",{"1 beat","2 beats","4 beats"},"Ending fill");
+    for(auto id:{"style","section","fill"})w->getComboBoxComponent(id)->setSelectedId(1);
+    w->addTextEditor("complex","50","Complexity 0-100");
+    w->addTextEditor("power","96","Intensity 1-127");
+    w->addButton("Generate",1);w->addButton("Variation",2);w->addButton("Cancel",0,KeyPress(KeyPress::escapeKey));
+    w->enterModalState(true,ModalCallbackFunction::create([s=SafePointer<Groove>(this),w](int result){
+      if(!s||!result)return;
+      auto& engine=s->p;
+      auto index=[w](String key){return w->getComboBoxComponent(key)->getSelectedItemIndex();};
+      double tempo=engine.effectiveRate();
+      auto next=s->clip();
+      auto seed=result==2?1+engine.feel.seed%999999:engine.feel.seed;
+      Composer::generate(next,index("style"),index("section"),jlimit(0,100,w->getTextEditorContents("complex").getIntValue()),
+        jlimit(1,127,w->getTextEditorContents("power").getIntValue()),seed,tempo,4<<index("fill"));
+      s->remember();
+      {const ScopedLock lock(engine.getCallbackLock());s->clip()=std::move(next);engine.feel.seed=seed;}
+      s->pull();
+    }),true);
+  }
   StringArray caption{"Velocity", "Timing", "Swing",    "Intensity", "Ghosts",   "Accents",
                       "Hands",    "Fills",  "Hat open", "Tightness", "Humanize", "RR"};
   int page = 0, top = 0, selected = 2, last = -1, origin = -1, historyId = -1;
@@ -60,7 +83,7 @@ struct Groove : Component {
       p.arrange = false;
       p.beat = 0;
       p.reseed();
-      if (p.clips[i].bpm && !p.sync())
+      if (p.clips[i].bpm && !p.hostRate())
         p.setTempo(p.clips[i].bpm);
       if (p.autoPlay && !p.sync())
         p.play = true;
@@ -80,7 +103,7 @@ struct Groove : Component {
       auto &c = p.clips[i];
       String n = c.name;
       if (!c.bpm)
-        n += "   /   " + String(p.tempo, 0) + " BPM   " + (c.length == 7 ? "7/8" : "4/4");
+        n += "   /   " + String(p.effectiveRate(), 0) + " BPM   " + (c.length == 7 ? "7/8" : "4/4");
       if (term.isEmpty() || n.containsIgnoreCase(term))
         list.addItem(n, i + 1);
     }
@@ -120,10 +143,11 @@ struct Groove : Component {
       repaint();
     };
     StringArray names{"<",    ">",    "Auto",      "Undo",   "Redo",   "Copy",    "Paste",  "Quantize",
-                      "Feel", "Bake", "Full loop", "< Time", "Time >", "Lanes +", "Lanes -"};
+                      "Feel", "Bake", "Full loop", "< Time", "Time >", "Lanes +", "Lanes -","Limbs"};
     int x = 140;
-    for (int i = 0; i < 15; i++) {
+    for (int i = 0; i < 16; i++) {
       auto &b = buttons[i];
+      if(i==15)b.setTooltip("Resolve simultaneous hits for two hands and two feet. Undo restores all notes.");
       addAndMakeVisible(b);
       b.setButtonText(names[i]);
       if (i < 3)
@@ -152,6 +176,15 @@ struct Groove : Component {
         if (i == 5) {
           copied = clip();
           return;
+        }
+        if(i==15){
+          remember();
+          {
+            const ScopedLock guard(p.getCallbackLock());
+            auto& c=clip();
+            Composer::resolve(c,p.effectiveRate());
+          }
+          pull();return;
         }
         if (i >= 11) {
           if (i <= 12)
@@ -194,7 +227,9 @@ struct Groove : Component {
     }
     size.setBounds(708, 4, 190, 26);
     size.setTextValueSuffix(" beats");
-    seed.setBounds(905, 4, 182, 26);
+    seed.setBounds(905,4,100,26);
+    addAndMakeVisible(compose);compose.setBounds(1008,4,79,26);
+    compose.onClick=[this]{composeDialog();};
     seed.setTextValueSuffix(" seed");
     size.onValueChange = [this] {
       remember();
@@ -310,12 +345,14 @@ struct Groove : Component {
   void paint(Graphics &g) override {
     auto a = skin.accent;
     auto &c = clip();
-    g.fillAll(panel);
+    g.setGradientFill(ColourGradient(panel.brighter(.12f),0,0,dark,0,414,false));g.fillAll();
+    g.setColour(a.withAlpha(.48f));g.drawHorizontalLine(66,3.f,1070.f);
     g.setFont(skin.face(13));
     for (int j = 0; j < 10; j++) {
       int y = 88 + j * 18;
       g.setColour(j + top == selected ? a.withAlpha(.24f) : j % 2 ? dark : Colour(0xff23242d));
       g.fillRect(3, y, 1067, 17);
+      if(j+top==selected){g.setColour(a);g.fillRoundedRectangle(3.f,float(y),3,17,1.5f);}
       g.setColour(snow);
       g.drawText(drums[j + top], 9, y, 96, 17, Justification::centredLeft);
     }
@@ -333,7 +370,8 @@ struct Groove : Component {
         g.setColour(a.withAlpha(.5f));
         g.fillRect(x, 68, 30, 19);
       }
-      g.setColour(j % 4 ? grey.withAlpha(.16f) : grey);
+      if(t%16<4){g.setColour(a.withAlpha(.045f));g.fillRect(x,88,30,230);}
+      g.setColour(t%16==0?a:j % 4 ? grey.withAlpha(.16f) : grey);
       g.fillRect(x, 88, 1, 230);
       if (t % 4 == 0)
         g.drawText(String(1 + t / 16) + "." + String(1 + (t / 4) % 4), x + 4, 67, 60, 20,

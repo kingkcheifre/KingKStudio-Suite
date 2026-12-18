@@ -24,6 +24,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   double loopIn = 0, end = 0, sr = 48000, bpm = 110, position = 0;
   std::atomic<float> clickLevel{1.f};
   bool running = false, click = false, loop = false;
+  std::atomic<float> compareLevel{1.f};
   float master = 1;
   int numerator = 4, denominator = 4;
   int input = 0, mode = 0;
@@ -208,7 +209,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
           continue;
         }
         if (a.player && b.player && a.lane.sound.id == b.lane.sound.id &&
-            a.lane.sound.external==b.lane.sound.external && a.lane.sound.sfPreset==b.lane.sound.sfPreset) {
+            a.lane.sound.custom==b.lane.sound.custom && a.lane.sound.external==b.lane.sound.external && a.lane.sound.sfPreset==b.lane.sound.sfPreset) {
           a.player->sound = b.lane.sound;
           a.player.swap(b.player);
         }
@@ -217,7 +218,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       next.channels[j]->releaseLayer=graph.channels[j]->releaseLayer;
     if (same && !graph.reset)
       next.reset = false;
-    std::swap(graph, next);
+    graph.releaseAutomation();std::swap(graph, next);
     end = duration;
     bpm = s.bpm;
     numerator = s.numerator;
@@ -227,7 +228,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     click = s.click;
     loop = s.loop;
     loopIn = 0;
-    if (loop && s.outPoint > s.inPoint + .02 && s.outPoint <= duration) {
+    if ((loop||s.rangeOnly) && s.outPoint > s.inPoint && s.outPoint <= duration+1.e-6) {
       loopIn = s.inPoint;
       end = s.outPoint;
     }
@@ -252,9 +253,10 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     const ScopedLock guard(devices.getAudioCallbackLock());
     if (rec)
       return;
-    if (on && position >= end && end > 0)
+    if (on && (position >= end||position<loopIn) && end > 0)
       position = loopIn;
     graph.reset = true;
+    if(!on)graph.releaseAutomation();
     playing = running = on;
     cursor = position;
   }
@@ -444,7 +446,8 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
                  bpm * denominator / 4, numerator);
         met += pulse;
       } else if (running || listen || liveKeys) {
-        if (!rec && position >= end - 1.e-10 && end > 0) {
+        double renderEnd=end+(loop||rec?0.:(graph.pdc+guardFX.delay)/sr);
+        if (!rec && position >= renderEnd - 1.e-10 && end > 0) {
           if (loop) {
             position = loopIn;
             graph.reset = true;
@@ -483,7 +486,8 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
               if (liveHeld[k])
                 pending.addEvent(MidiMessage::noteOn(1, k, liveVel[k]), 0);
           }
-          graph.render(sum, position, sr, bpm, len, running, arm, mono ? mono + i : nullptr,
+          graph.releaseAtEnd=!loop&&!rec&&end>0&&std::abs(position-end)<1./sr;
+          graph.render(sum, position, sr, bpm, len, running&&(rec||end<=0||position<end-1.e-10), arm, mono ? mono + i : nullptr,
                        other ? other + i : nullptr, listen, -1, live, &pending,
                        voiceCount ? &sampleBus : nullptr, sampleStrip, panicStrip,live==-2?&layerParts:nullptr);
           panicStrip = -1;
@@ -495,7 +499,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
           r += sum.getSample(1, i - at);
         }
         if (running) {
-          if (click) {
+          if (click&&(rec||end<=0||position<end)) {
             auto tone = tick(position, bpm * denominator / 4, numerator);
             met += tone;
           }
@@ -520,6 +524,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       l *= master;
       r *= master;
       guardFX.tick(l,r);
+      float compare=compareLevel.load();l*=compare;r*=compare;
       float cue=met*clickLevel.load();l+=cue;r+=cue;
       li = jmax(li, std::abs(l));
       ri = jmax(ri, std::abs(r));
@@ -532,6 +537,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       rec->remaining -= skip;
       countLeft = rec->remaining / sr;
     }
+    if(playing&&!running)graph.releaseAutomation();
     cursor = position;
     playing = running;
     reduction=-Decibels::gainToDecibels(guardFX.gain,-90.f);

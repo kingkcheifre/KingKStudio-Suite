@@ -2,20 +2,18 @@
 
 Use Windows x64, a compatible audio output and sufficient free space for the application, instruments and your recordings. Back up work and close audio hosts. Compare the installer with SHA256SUMS.txt using Get-FileHash in PowerShell. This installer is unsigned. SmartScreen or antivirus tools such as Avast CyberCapture may delay or block installation. Keep protection enabled and stop if a warning cannot be resolved.
 
-Run KingKStudio-Suite-V2.0.1.exe as your regular user. It installs in %LOCALAPPDATA%\KingKStudio\Suite2. Open the Start menu shortcut or select the optional desktop shortcut. Version 1.1 and private reviews stay separate. Suite plug-ins reside inside Suite2, outside global VST directories. Crown instruments are supplied exclusively with KingKStudio DAW. Keep the adjacent factory data in place. Avoid indexing duplicate versions with the same plug-in identity.
+Run KingKStudio-v2.0.2-Windows-Setup.exe as your regular user. It installs in %LOCALAPPDATA%\KingKStudio\Suite2. Open the Start menu shortcut or select the optional desktop shortcut. Version 1.1 and private reviews stay separate. Suite plug-ins reside inside Suite2, outside global VST directories. Crown instruments are supplied exclusively with KingKStudio DAW. Keep the adjacent factory data in place. Avoid indexing duplicate versions with the same plug-in identity.
 
 The DAW uses Documents\KingKStudio\Crown 2\DAW. Keep recordings, projects, kits and custom packs outside the application folder. Plug-in libraries can be shared with previous versions. Keep the original project when saving an older session. For rollback, launch the previous version and open the original copy. Remove Suite 2 through Windows installed apps.
 
-## Upgrades
+Close the DAW and all plug-in hosts. Install as the normal Windows user. Keep existing libraries and projects outside the application folder. Use the complete installer for this update. If Windows reports a permissions error, exit Setup and verify the file and account before retrying. Do not disable security software.
 
-[Complete installer for all new users](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/KingKStudio-Suite-V2.0.1.exe). Includes Help → Check for updates. Close audio hosts before running the downloaded installer.
+## Instalación en español
 
-Existing stock v2.0.0 installations can use the [optional smaller patch](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/KingKStudio-Suite-V2.0.1-Patch.exe). Run the patch again to restore its original backup. [Previous release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v2.0.0)
+En Windows x64, guarda una copia de seguridad y cierra el programa y los demás anfitriones de complementos. Comprueba el SHA-256 del instalador completo con SHA256SUMS.txt. El instalador no está firmado. Si aparece una alerta que no puedes resolver, no continúes. Ejecuta KingKStudio-v2.0.2-Windows-Setup.exe con tu cuenta habitual. Abre KingKStudio Suite 2 desde Inicio. Los complementos incluidos se instalan dentro de la suite. Conserva los proyectos, las muestras y los ajustes fuera de la carpeta del programa. Para desinstalar, usa Aplicaciones instaladas de Windows.
+ 
+## Updates
+Normal launches check GitHub for a newer stable version. Use Help > Check for updates to retry. Choose Update Now or Remind Me Later (next launch). Cancel stops the transfer. KingKStudio checks the size and GitHub SHA-256 digest, then asks before running Setup. Save projects and close the DAW and other audio hosts first. Setup never needs your project files. If you use Open in browser, check SHA256SUMS.txt yourself. Both installer names contain the same complete suite. Users on 2.0.1 can still use the existing manual check and browser download.
 
-## Instalación rápida
-
-Usa el instalador completo con el actualizador integrado. Abre Help → Check for updates para buscar versiones estables. El parche es solo para usuarios de la versión 2.0.0.
-
-En Windows x64, guarda tus proyectos y cierra los programas de audio. Comprueba el SHA-256 del instalador sin desactivar el antivirus. El instalador no está firmado. Ejecuta el archivo con tu cuenta habitual y abre KingKStudio Suite 2 desde Inicio. En Audio setup selecciona la entrada y la salida. Usa auriculares antes de activar Monitor. Oculta el panel con Hide > y vuelve a abrirlo con Recording. Conserva los proyectos y las muestras personales fuera de la carpeta de instalación.
-
-If Windows denies access to the current-user uninstall key, exit Setup and open the verified installer from File Explorer in your normal desktop session. A restricted launcher may block registry access. Check Programs and Features for KingKStudio Suite v2.0.1 — The Crown Update. If the error persists, stop and report the exact error. Leave registry permissions and security protection unchanged.
+## Actualizaciones
+La aplicación busca versiones estables al iniciarse. Para repetir la consulta, usa Help > Check for updates. Elige Update Now para descargar o Remind Me Later para esperar al siguiente inicio. Puedes cancelar la descarga. Guarda tu trabajo y cierra el programa y los demás anfitriones antes de confirmar la instalación. Si usas el navegador, verifica SHA256SUMS.txt manualmente.

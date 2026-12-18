@@ -54,6 +54,42 @@ if(args=="--playlist-pass" && SystemStats::getEnvironmentVariable("KKS_PREVIEW",
       job.startThread();job.waitForThreadToExit(-1);kks::Lane wav;wav.file=job.dir.getChildFile("00 Stereo mix.wav");
       u.lib.read(wav);return wav.data;
     };
+    u.setTool(0);
+    gesture(x(.125),x(.5),166);
+    test(s.inPoint==.125&&s.outPoint==.5,"arrange range");
+    gesture(x(.5),x(.375),166);gesture(x(.125),x(.25),166);
+    test(s.inPoint==.25&&s.outPoint==.375,"range edge adjustment");
+    u.rangeCommand(1);test(e.playing&&e.cursor==.25&&e.end==.375&&!e.loop,"play once");
+    u.rangeCommand(2);test(e.loop&&e.loopIn==.25,"loop range");e.play(false);
+    for(double tail:{0.,.125}){
+      kks::Export part(s,dir.getChildFile(Uuid().toString()),false,48000,24,tail);
+      part.begin=.25;part.finish=.375;part.startThread();part.waitForThreadToExit(-1);
+      kks::Lane clip;clip.file=part.dir.getChildFile("00 Stereo mix.wav");u.lib.read(clip);
+      test(clip.data&&clip.data->getNumSamples()==6000+int(48000*tail)&&clip.data->getSample(0,1000)>.2f&&
+        (!tail||std::abs(clip.data->getSample(0,9000))<.0001f),"bounded render / no later dry audio");
+    }
+    u.rangeCommand(4);test(!s.outPoint&&!s.loop,"clear range");
+    {
+      kks::MixGraph probe;probe.build(s,u.lib);probe.prepare(48000);probe.measure=true;
+      AudioBuffer<float> block(2,512);
+      for(int i=0;i<40;i++)probe.render(block,.14+i*512./48000.,48000,s.bpm,512,true,-1,nullptr,nullptr,false);
+      auto meter=probe.channels[1]->meter;
+      test(meter.frames==20480&&meter.rms()>-18&&meter.share(0)>.9,"Engineer live channel levels / bands");
+      auto mix=s;mix.lanes[0].kind="strip";mix.lanes[0].bus.clear();mix.lanes[1].bus.clear();
+      auto report=kks::Engineer::recommend(mix,{meter,meter},1,1);
+      test(report.contains("masking")&&mix.lanes[1].gain<s.lanes[1].gain&&mix.lanes[1].pan>0,"Engineer masking / gain / placement");
+      kks::Dynamics d;block.clear();FloatVectorOperations::fill(block.getWritePointer(0),1.1f,512);
+      kks::MixReading loud;loud.push(block,512,48000);d.process(block,512,48000,1,true);
+      test(loud.clips==512&&block.getSample(0,511)<.5f,"Engineer clipping / linked compression");
+      auto session=dir.getChildFile("Engineer.kks");kks::Song restored;
+      mix.lanes[1].compression=.42f;
+      test(u.lib.save(mix,session)&&u.lib.load(session,restored)&&std::abs(restored.lanes[1].compression-.42f)<.0001,"Engineer session");
+      u.auditionMix(mix,.25);test(e.graph.channels[1]->lane.compression==.42f&&s.lanes[1].compression==0,"isolated B preview");
+      u.auditionMix(s,.25);test(e.graph.channels[1]->lane.compression==0,"A restore");e.play(false);
+      auto unchanged=s;kks::Engineer::recommend(unchanged,{meter,meter},3,0);
+      test(unchanged.lanes[1].gain==s.lanes[1].gain,"Engineer zero intensity");
+    }
+    #include "MasterPassTest.h"
     auto wav=render();
     test(wav&&wav->getNumSamples()>=30000&&std::abs(wav->getSample(0,9000)-.125)<.001&&
          std::abs(wav->getSample(0,18000)-.25)<.001&&std::abs(wav->getSample(0,27000)-.125)<.001,"WAV fade levels");
@@ -71,6 +107,7 @@ if(args=="--playlist-pass" && SystemStats::getEnvironmentVariable("KKS_PREVIEW",
     c.removeAllChildren(nullptr);c.setProperty("path","",nullptr);c.setProperty("instrument","",nullptr);
     u.bank.addNote(c,53,0,2.75,95);u.bank.addNote(c,62,3,.5,96);
     auto id=p["id"].toString();s.clips.clear();u.activatePattern(p);u.setTool(4);
+#include "RollPass.h"
     u.zoom=1;gesture(x(.125),x(4.3),y+60);
     test(s.clips.size()>=2,"pattern brush unchanged");
     s.clips.clear();s.clips.push_back({id,1,0,2,false});

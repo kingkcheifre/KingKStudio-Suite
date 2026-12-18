@@ -1,20 +1,22 @@
-# KingKStudio Suite v2.0.1 — The Crown Update
+# KingKStudio v2.0.2 — The Crown Suite
 
-**[Download the complete Windows x64 suite installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/KingKStudio-Suite-V2.0.1.exe)**
+This Windows x64 update brings project-aware mixing, mastering and dynamics into KingKStudio. Open the View menu for Crown Engineer, Crown Master and master compression. Right-click a mixer channel for compression, automation, sidechain input and rendering.
 
-The integrated updater checks the latest stable GitHub release from **Help → Check for updates**. It opens the full installer download in your browser. Verify its checksum and close audio hosts before running Setup.
+## Mixing and mastering
+- Analyze channels or the stereo mix, enter production instructions and load reference recordings. Local rules and measured audio features guide editable proposals. Artist descriptions are stylistic hints. There is no automatic access to an artist's recordings or guarantee of matching a production.
+- Preview with gain matching, revise a proposal, accept selected changes or reject it. Keep an original project copy before saving.
+- Crown Compressor offers peak and RMS detection, adjustable timing and knee, four circuit styles, multiband thresholds and splits, external key input, parallel mix, gain-reduction history, interactive transfer and presets.
 
-- Right-click Mixer channels for naming, color, ordering, routing and confirmed reset or deletion. Double-click the name to rename.
-- Choose Beat Rack → + → Layer to play several sounds from one part with independent child controls and routing.
-- Expand Your Studio indexes supported downloads locally. Look in KKG, KKD and Beat Rack → + → SoundFonts.
-- The complete version appears beside KINGK STUDIO and follows the installed build.
+## Production
+- Expanded Piano Roll navigation, performance expression, timeline selection and Playlist editing.
+- Updated Crown Guitar and Bass instruments, configuration-specific visual feedback and tuning. Refined KingKGuitar, KingKVox and KingKDrums editors.
+- Record automation using the parameter write control. Edit clips in the Playlist. Hosted targets need stable automatable IDs.
+- Compensate parallel mixer paths, adjust polarity and sample delay, mark transients, freeze or restore channels and render selected regions to new muted lanes.
 
-[Source with dependencies](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/KingKStudio-Suite-V2.0.1-Source.zip) · [Checksums](SHA256SUMS.txt) · [Verification](Verification.md)
+## Updates
 
-Existing stock v2.0.0 installations can use the [optional smaller patch](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/KingKStudio-Suite-V2.0.1-Patch.exe). Run the patch again to restore its original backup. [Previous release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v2.0.0)
+Startup checks for a newer stable release in the background. Help still offers manual checks. Download with progress, cancel or defer until next launch. Setup requires a verified SHA-256 digest, a closed DAW and confirmation when launched through the integrated downloader. Browser downloads require manual verification.
 
-Setup is unsigned. External KKD kits can still experience interruptions or incorrect rimshot and velocity mappings. See [known limitations](LIMITATIONS.md).
+## Distribution
+Install the complete suite. No separate Crown download or subscription is required. See INSTALL.md, LIMITATIONS.md and Notices/Media.md. Source and notices accompany this version under AGPL-3.0-only and the applicable third-party terms. Preserve projects and original media before upgrading.
 
-![Mixer](gallery/Mixer.png)
-
-![Beat Rack](gallery/Beat-Rack.png)

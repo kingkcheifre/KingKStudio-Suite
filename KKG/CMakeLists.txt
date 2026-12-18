@@ -25,7 +25,7 @@ juce_add_plugin(KingKGuitar
 )
 juce_generate_juce_header(KingKGuitar)
 file(GLOB KKG_FONTS "${CMAKE_CURRENT_SOURCE_DIR}/fonts/*.ttf")
-juce_add_binary_data(KKGArt SOURCES ${KKG_FONTS})
+juce_add_binary_data(KKGArt SOURCES Hardware.png ../branding/Crown.png ${KKG_FONTS})
 target_link_libraries(KingKGuitar PRIVATE KKGArt)
 target_sources(KingKGuitar PRIVATE Source/PluginProcessor.cpp)
 target_compile_features(KingKGuitar PRIVATE cxx_std_17)

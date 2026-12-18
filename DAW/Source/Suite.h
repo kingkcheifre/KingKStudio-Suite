@@ -51,6 +51,11 @@ struct Style : LookAndFeel_V4 {
     if(hot||down)body=body.interpolatedWith(accent,down?.23f:.115f);
     if(!b.isEnabled())body=body.darker(.65f);
     finish(g,r,body,4.5f,down);
+    if(bool(b.getProperties()["crownStage"])){
+      g.setColour((hot?accent:Colours::white).withAlpha(down?.08f:.24f));
+      g.drawLine(5,2,r.getRight()-4,2,1);
+      g.setColour(accent.withAlpha(hot?.85f:.25f));g.drawRoundedRectangle(r.reduced(.5f),4,1);
+    }
     if(on||hot||b.hasKeyboardFocus(true)){
       g.setColour(accent.withAlpha(on?.88f:hot?.56f:.75f));
       g.drawRoundedRectangle(r.reduced(.5f),4,1.f);
@@ -110,7 +115,7 @@ struct Style : LookAndFeel_V4 {
     setColour(Slider::textBoxBackgroundColourId, well);
     setColour(Slider::textBoxTextColourId, white);
   }
-  Font getTextButtonFont(TextButton &, int) override { return font(15); }
+  Font getTextButtonFont(TextButton &b, int) override { return bool(b.getProperties()["crownStage"])?font(14.f).withExtraKerningFactor(.025f):font(15); }
   Font getComboBoxFont(ComboBox &) override { return font(16); }
   void drawRotarySlider(Graphics &g, int x, int y, int w, int h, float v, float start, float end,
                         Slider &slider) override {
@@ -157,6 +162,14 @@ struct Style : LookAndFeel_V4 {
       g.drawEllipse(r.reduced(radius * (.38f + .04f * i)), .5f);
     }
     g.setColour(well);
+    if(bool(slider.getProperties()["crownStage"])){
+      auto face=r.reduced(radius*.40f);
+      g.setGradientFill(ColourGradient(Colour(0x61ffffff),c.x,c.y-radius*.6f,Colour(0x03000000),c.x,c.y+radius*.4f,false));
+      g.fillEllipse(face);g.setColour(Colour(0x88ced0d6));g.drawEllipse(face,.75f);
+      Path arc;arc.addCentredArc(c.x,c.y,radius*.9f,radius*.9f,0,start,a,true);
+      g.setColour(accent);g.strokePath(arc,PathStrokeType(1.4f));
+      g.setColour(well);
+    }
     mark(a, .2f, .79f, 5);
     g.setColour(accent.brighter(.3f));
     mark(a, .22f, .76f, 3);

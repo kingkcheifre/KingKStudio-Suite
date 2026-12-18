@@ -3,6 +3,7 @@ int automationDrag=-1,automationPoint=-1;
 double automationStart=0;
 void bindCurve(Envelope& a,int dest){
   a.rack=dest<0?String("MASTER"):song.lanes[dest].rack->id;
+  if(a.kind==2&&isPositiveAndBelow(a.native,int(Comp::Count))){a.name=(dest<0?String("Master"):song.lanes[dest].name)+" / Compressor / "+Comp::spec[a.native].label;return;}
   a.name=(dest<0?String("Master"):String(dest+1)+" / "+song.lanes[dest].name)+(a.kind?" / Pan":" / Volume");
 }
 void makeCurve(int dest,int kind){
@@ -22,7 +23,7 @@ void curveMenu(int ix){
   for(int k=0;k<3;k++)m.addItem(6+k,StringArray{"Linear","Smooth","Stepped"}[k],true,a.curve==k);
   targets.addItem(100,"0   Master",true,a.rack=="MASTER");
   int id=101;for(auto& l:song.lanes){targets.addItem(id,String(id-100)+"   "+l.name,true,l.rack->id==a.rack);id++;}
-  m.addSubMenu("Mixer destination",targets);editActions(m,2,ix);
+  if(a.kind<3)m.addSubMenu("Mixer destination",targets);editActions(m,2,ix);
   menu(m,[this,ix](int op){
     if(op>=700){arrangeCommand(op);return;}
     if(!op||!isPositiveAndBelow(ix,int(song.envelopes.size())))return;
@@ -105,7 +106,7 @@ void moveCurve(const MouseEvent& e){
       if(lo<hi)p.x=jlimit(lo,hi,grid(secondsAt(e.x)-a.start)/a.duration);
     }
     auto h=heightOf(a.row);p.y=jlimit(0.,1.,double(curveY(a.row)+h-4-e.y)/jmax(1,h-25));
-    message=a.name+"   "+String((a.kind?p.y*2-1:p.y*2)*100,1)+"%";
+    message=a.name+"   "+String((a.kind>=2?p.y:a.kind?p.y*2-1:p.y*2)*100,1)+"%";
   }
   repaint();
 }

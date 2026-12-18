@@ -56,6 +56,7 @@ struct Sound {
   int edges[4]{25,50,75,100};
   int panL=-100,panR=100,levelL=0,levelR=0,lag=6,rightTone=-1,rightPick=-1;
   int fretSpan=0,velocityCurve=0;
+  Performance performance;
   int extra=0,drop=0,position=0,strum=0,preferred=0,attackStyle=1,pickup=0;
   bool metal=true;int pickMode=0,tone=0,technique=0;
   struct Spec {
@@ -76,7 +77,7 @@ struct Sound {
   void save(XmlElement &e) const {
     if (!valid())
       return;
-    auto *node = e.createNewChildElement("Factory");
+    auto *node = e.createNewChildElement("Factory");performance.save(*node);
     if(sfPath.isNotEmpty()){node->setAttribute("sf2",sfPath);node->setAttribute("sfPreset",sfPreset);}
     node->setAttribute("extraStrings",extra);node->setAttribute("drop",drop);
     node->setAttribute("fretPosition",position);node->setAttribute("strum",strum);
@@ -92,7 +93,7 @@ struct Sound {
       node->setAttribute("p" + String(i), v[i]);
   }
   void read(XmlElement &e) {
-    if (auto *node = e.getChildByName("Factory")) {
+    if (auto *node = e.getChildByName("Factory")) {performance.read(*node);
       sfPath=node->getStringAttribute("sf2");sfPreset=node->getIntAttribute("sfPreset");
       external=openBank(sfPath);
       extra=jlimit(0,2,node->getIntAttribute("extraStrings"));drop=jlimit(0,5,node->getIntAttribute("drop"));
@@ -105,7 +106,7 @@ struct Sound {
       panL=jlimit(-100,100,node->getIntAttribute("panL",-100));panR=jlimit(-100,100,node->getIntAttribute("panR",100));
       levelL=jlimit(-60,12,node->getIntAttribute("levelL"));levelR=jlimit(-60,12,node->getIntAttribute("levelR"));
       lag=jlimit(0,30,node->getIntAttribute("lag",6));rightTone=jlimit(-1,4,node->getIntAttribute("rightTone",-1));rightPick=jlimit(-1,2,node->getIntAttribute("rightPick",-1));
-      tone=jlimit(0,4,node->getIntAttribute("tone"));technique=jlimit(0,15,node->getIntAttribute("technique"));id = node->getIntAttribute("id", -1);metal=node->getBoolAttribute("metal",true);pickMode=jlimit(0,3,node->getIntAttribute("pickMode",0));
+      tone=jlimit(0,4,node->getIntAttribute("tone"));technique=jlimit(0,19,node->getIntAttribute("technique"));id = node->getIntAttribute("id", -1);metal=node->getBoolAttribute("metal",true);pickMode=jlimit(0,3,node->getIntAttribute("pickMode",0));
       for (int i = 0; i < 16; i++) {
         double x = node->getDoubleAttribute("p" + String(i), v[i]);
         if (std::isfinite(x))
@@ -137,7 +138,7 @@ struct Player {
   std::vector<tsf_region> regions;
   std::vector<float> generated;
   Sound sound;
-  float glide[128]{};
+  float glide[128]{},noteBend[128]{};int bendKey=-1;float wheel=0;
   int last = -1;
   double phase = 0;
   bool pedal = false;
@@ -201,7 +202,7 @@ struct Player {
       v.playingPreset = -1;
     for (auto &h : sustained)
       h = false;
-    pedal = false;
+    pedal = false;std::fill_n(noteBend,128,0.f);bendKey=-1;wheel=0;
     last = -1;
     for (auto &f : lp)
       f = {};
@@ -209,6 +210,13 @@ struct Player {
       f = {};
   }
   void event(MidiMessage m) {
+    if(m.getChannel()==16&&m.isControllerOfType(116)){bendKey=m.getControllerValue();return;}
+    if(m.isPitchWheel()){
+      float amount=(m.getPitchWheelValue()-8192)/8192.f;
+      if(m.getChannel()==16&&bendKey>=0)noteBend[bendKey]=24*amount;
+      else wheel=2*amount;
+      bendKey=-1;return;
+    }
     if (m.isAllNotesOff() || m.isAllSoundOff()) {
       panic();
       return;
@@ -281,7 +289,7 @@ struct Player {
                           MathConstants<double>::twoPi);
         if(!strings)for (auto &voice : voices)
           if (voice.playingPreset >= 0)
-            tsf_voice_calcpitchratio(&voice, mod + glide[voice.playingKey], float(sr));
+            tsf_voice_calcpitchratio(&voice, mod + wheel + noteBend[voice.playingKey] + glide[voice.playingKey], float(sr));
         if (v[13] <= 0) {
           for (auto &a : glide)
             a = 0;
@@ -290,7 +298,7 @@ struct Player {
           for (auto &a : glide)
             a *= step;
         }
-        if(strings){strings->tone=sound.tone;strings->rightTone=sound.rightTone;strings->render(buf,len,sr,v,mod);
+        if(strings){strings->perf=sound.performance;strings->tone=sound.tone;strings->rightTone=sound.rightTone;strings->render(buf,len,sr,v,mod);
           if(strings->doubled){
             float left=Decibels::decibelsToGain(float(sound.levelL),-60.f),right=Decibels::decibelsToGain(float(sound.levelR),-60.f);
             for(int j=0;j<len;j++){
@@ -311,7 +319,7 @@ struct Player {
     };
     for (auto meta : events) {
       render(jlimit(0, n, meta.samplePosition));
-      if(strings){strings->rows=patches[sound.id].program==-4?4+jmin(1,sound.extra):6+sound.extra;
+      if(strings){strings->perf=sound.performance;strings->rows=patches[sound.id].program==-4?4+sound.extra:6+sound.extra;
         strings->position=sound.position;strings->drop=sound.drop;strings->strum=sound.strum;
         strings->fretSpan=sound.fretSpan;strings->velocityCurve=sound.velocityCurve;
         strings->preferred=sound.preferred;strings->pickup=sound.pickup;

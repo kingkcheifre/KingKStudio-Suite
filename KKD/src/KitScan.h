@@ -1,7 +1,8 @@
 #pragma once
 inline bool audioFile(File f) { return f.hasFileExtension("wav;flac;ogg;aif;aiff"); }
 inline String piece(int id) {
-  return id == 23                               ? "Percussion"
+  if(id>=44&&id<=46)return StringArray{"Snare center (87)","Snare off-center (88)","Snare edge (89)"}[id-44];
+  return id==41?"Snare Flam (84)":id==42?"Snare Roll (85)":id==43?"Crash 3 (86)":id == 23                               ? "Percussion"
          : isPositiveAndBelow(id, drums.size()) ? drums[id]
          : id >= 24                             ? "Group " + String(id - 23)
                                                 : "Skip";
@@ -43,6 +44,14 @@ inline Take identify(File file, String relative) {
     id = has("crash2") || has("crashr") ? 15 : 14;
   else if (has("perc") || has("shaker") || has("clap") || has("tamb") || has("cowbell"))
     id = 23;
+  if ((id==2||id<0) && has("flam"))id=41;
+  if ((id==2||id<0) && match("(^|[^a-z])rolls?([^a-z]|$)"))id=42;
+  if (has("crash3"))id=43;
+  if(id==2){
+    if(has("offcenter")||has("offcentre")||has("midradius"))id=45;
+    else if(has("edge"))id=46;
+    else if(has("center")||has("centre"))id=44;
+  }
   auto num = [&](const std::regex &pattern, int def) {
     std::smatch m;
     auto s = path.toStdString();
@@ -54,11 +63,11 @@ inline Take identify(File file, String relative) {
           id,
           1,
           127,
-          num(round, 1),
+          num(round, num(std::regex(R"((?:oh|room|hard|medium|soft|flam|roll|[ _-])[_ -]*(\d+)\.[a-z0-9]+$)"),1)),
           has("room")                                          ? 2
           : has("overhead") || match("(^|[^a-z])oh([^a-z]|$)") ? 1
                                                                : 0,
-          num(velocity, 0)};
+          num(velocity, has("supersoft")?1:has("soft")?2:has("medium")?3:has("hard")?4:0)};
 }
 using Plan = std::vector<Take>;
 inline void orderTakes(Plan &rows) {
@@ -77,13 +86,16 @@ inline Plan scanFolder(File rootDir) {
     auto r = identify(f, f.getRelativePathFrom(rootDir));
     if (r.id < 0)
       r = identify(f, rootDir.getFileName() + "/" + f.getFileName());
-    levels[{r.id, r.mic}].insert(r.vel);
+    // Untagged room/OH takes cover the full kit velocity range. They must
+    // never add a phantom quiet layer to the direct microphone.
+    if(r.vel||!r.mic)levels[{r.id,0}].insert(r.vel);
     rows.push_back(r);
     if (rows.size() > 4096)
       return {};
   }
   for (auto &r : rows) {
-    auto &v = levels[{r.id, r.mic}];
+    if(r.mic&&!r.vel)continue;
+    auto &v = levels[{r.id, 0}];
     int i = int(std::distance(v.begin(), v.find(r.vel))), n = int(v.size());
     r.low = 1 + 127 * i / n;
     r.high = 127 * (i + 1) / n;

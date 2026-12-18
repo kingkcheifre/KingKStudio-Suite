@@ -1,4 +1,4 @@
-KingKStudio DAW 0.8.0 | Factory instruments
+KingKStudio DAW 2.0.2 | Factory instruments
 
 27 instrument presets use bank 0 of the unmodified FluidR3 GM 3.1 SoundFont.
 Frank Wen, Toby Smithe and contributors. The MIT permission and contributor
@@ -11,5 +11,4 @@ Sub Bass and 808 use original generated waves. No external samples required.
 Player implementation uses TinySoundFont 0.9 under MIT. See TinySoundFont.txt.
 https://github.com/schellingb/TinySoundFont
 tsf.h SHA-256 70D55963C98F60EBB81518EAA1F25D46888D5180EB5F5289FD6B74FFC177D197
-The preset-to-program mapping is in Source/Factory.h. No GeneralUser GS or
-FreePats material is included.
+The preset-to-program mapping is in Source/Factory.h. The separate Crown instrument banks include FreePats material. See Media.md.

@@ -186,7 +186,10 @@ struct Console : Component, Timer {
       int i = channel(j), x = j * width;
       auto &ch = p.mix[i];
       auto color = i == 22 ? view.red : Colour::fromHSV(.06f + .1f * float((i / 3) % 9), .5f, .88f, 1.f);
-      g.setColour(i == selected ? view.red.withAlpha(.26f) : panel);
+      auto base=i==selected?panel.interpolatedWith(view.red,.28f):panel;
+      ColourGradient strip(base.brighter(.18f),float(x),26,base.darker(.7f),float(x+width),26,false);
+      strip.addColour(.08,base);strip.addColour(.78,base.darker(.18f));
+      g.setGradientFill(strip);
       g.fillRect(x, 26, width - 2, getHeight() - 26);
       g.setColour(color);
       g.fillRect(x, 26, width - 2, 3);
@@ -205,13 +208,21 @@ struct Console : Component, Timer {
       g.fillRect(x + width - 18, 63, 6, h);
       float level = Decibels::gainToDecibels(p.meters[i].load(), -60.f);
       int bars = int(jlimit(0.f, 1.f, (level + 60) / 60) * h);
-      g.setColour(level >= 0 ? Colours::red : Colours::aquamarine);
+      for(int db:{12,0,-12,-24,-36,-48,-60}){
+        int y=63+(12-db)*h/72;
+        g.setColour(db?grey.withAlpha(.55f):snow);
+        g.drawHorizontalLine(y,float(x+width/2-15),float(x+width/2-9));
+      }
+      ColourGradient led(Colours::red,float(x),63,Colours::aquamarine,float(x),float(63+h),false);
+      led.addColour(.08,Colours::orange);led.addColour(.23,Colours::aquamarine);g.setGradientFill(led);
       g.fillRect(x + width - 18, 63 + h - bars, 6, bars);
-      g.setGradientFill(ColourGradient(Colours::white, float(x), float(cy - 6), Colours::darkgrey,
-                                       float(x), float(cy + 6), false));
+      g.setColour(Colours::black.withAlpha(.68f));g.fillRoundedRectangle(float(x+width/2-16),float(cy-5),23,14,3);
+      ColourGradient cap(Colours::white,float(x),float(cy-6),Colours::darkgrey,float(x),float(cy+6),false);
+      cap.addColour(.2,grey);cap.addColour(.5,dark);cap.addColour(.8,snow);g.setGradientFill(cap);
       g.fillRoundedRectangle(float(x + width / 2 - 15), float(cy - 6), 21, 12, 2);
       g.setColour(view.red);
       g.drawHorizontalLine(cy, float(x + width / 2 - 15), float(x + width / 2 + 6));
+      g.setColour(dark);g.fillRoundedRectangle(float(x+5),float(bottom-18),float(width-10),17,3);
       txt(String(ch.p[Gain], 1), bottom - 18, 0, width - 2, snow);
       txt("M", bottom + 4, 0, width / 2, ch.mute ? Colours::orange : grey);
       txt("S", bottom + 4, width / 2, width / 2, ch.solo ? Colours::yellow : grey);
@@ -237,6 +248,20 @@ struct Console : Component, Timer {
         ch.mute = !ch.mute;
       else
         ch.solo = !ch.solo;
+    } else if(e.y>=getHeight()-47){
+      auto* dialog=new AlertWindow(name(selected),"Channel level and stereo position",MessageBoxIconType::NoIcon);
+      dialog->addTextEditor("gain",String(ch.p[Gain],2),"Gain (dB, -60 to +12)");
+      dialog->addTextEditor("pan",String(ch.p[Pan]*100,1),"Pan (-100 left to +100 right)");
+      dialog->addButton("Apply",1,KeyPress(KeyPress::returnKey));dialog->addButton("Cancel",0,KeyPress(KeyPress::escapeKey));
+      dialog->enterModalState(true,ModalCallbackFunction::create([s=SafePointer<Console>(this),dialog,i=selected](int ok){
+        if(!s||!ok||i>=s->count())return;
+        auto gain=dialog->getTextEditorContents("gain"),pan=dialog->getTextEditorContents("pan");
+        auto valid=[](String v){return v.containsAnyOf("0123456789")&&v.containsOnly("-+.0123456789");};
+        if(!valid(gain)||!valid(pan))return;
+        const ScopedLock lock(s->p.getCallbackLock());
+        s->p.mix[i].p[Gain]=jlimit(-60.f,12.f,gain.getFloatValue());
+        s->p.mix[i].p[Pan]=jlimit(-1.f,1.f,pan.getFloatValue()*.01f);s->repaint();
+      }),true);
     } else if (e.y >= 47) {
       touch = e.y < 61 ? 1 : 2;
       mouseDrag(e);

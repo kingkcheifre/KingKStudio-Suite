@@ -5,4 +5,4 @@ Original KingKStudio software, build scripts, original presets, grooves, synthes
 
 Third-party works retain their licenses. See THIRD-PARTY-NOTICES.md, component notices and the dependency tree. The GPLv3-covered parts retain GPLv3 terms in the combined work under the respective section 13 provisions. If you modify the program and users interact with it remotely over a computer network, see AGPLv3 section 13 for the corresponding source requirement.
 
-The matching source archive is KingKStudio-Suite-V2.0.0-Source.zip. Distribute it alongside the installer at no extra charge and keep it accessible wherever the binaries are distributed.
+The matching source archive is KingKStudio-Suite-V2.0.2-Source.zip. Distribute it alongside the installer at no extra charge and keep it accessible wherever the binaries are distributed.

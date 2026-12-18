@@ -33,6 +33,7 @@ if(args=="--crown-flow"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")==
     auto channel=u.beat.active();
     if(channel.hasProperty("instrument")){
       auto rackId=channel["instrument"].toString();
+#include "../tests/Acceptance.h"
       auto mixer=u.number(rackId);
       u.bank.addNote(channel,45,.25,.375,83);
       u.roll.groupEdit(50);u.roll.groupEdit(104);u.roll.groupEdit(122);
@@ -45,6 +46,7 @@ if(args=="--crown-flow"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")==
         u.instrumentWindow.hide();u.openView(2);u.tree();
         check(drag(factory(patch),dest(u.beat.selected))&&intact()&&u.instrumentWindow.isVisible()&&
           u.instrument.stringsMode==-kks::patches[patch].program,"replace with "+String(kks::patches[patch].name)+" retaining notes, lane and articulation");
+        if(u.instrument.stringsMode==4)checkNeck();
       }
       u.instrumentWindow.hide();
       for(auto name:{"CrownGuitar","CrownBass"}){

@@ -131,7 +131,7 @@ void activate(Lane &t) {
       message = "Disabled or failed plug-in, saved state retained / " + f->desc.name;
       continue;
     }
-    if (!trusted || !f->load(engine.sr, t.rack->split && f->desc.isInstrument))
+    if (!trusted || !f->load(engine.sr, t.rack->split && f->desc.isInstrument,t.keySource.isNotEmpty()))
       message = "Missing or unscanned plug-in / " + f->desc.name;
   }
 }
@@ -393,7 +393,7 @@ void installEffect(int j, PluginDescription desc) {
   }
   auto f = std::make_shared<Slot>();
   f->desc = desc;
-  if (!f->load(engine.sr)) {
+  if (!f->load(engine.sr,false,lane().keySource.isNotEmpty())) {
     message = f->error;
     return;
   }
@@ -573,7 +573,7 @@ bool reaches(int from, int target, std::set<int> &seen) {
   auto &l = song.lanes[from];
   for (int i = 0; i < int(song.lanes.size()); i++) {
     auto &t = song.lanes[i];
-    if ((l.bus == t.rack->id || l.send == t.rack->id || t.parent == l.rack->id) &&
+    if ((l.bus == t.rack->id || l.send == t.rack->id || t.parent == l.rack->id || t.keySource == l.rack->id) &&
         reaches(i, target, seen))
       return true;
   }
@@ -720,7 +720,8 @@ struct RenderOptions:Component {
   Label estimate;
   std::unique_ptr<FileChooser> picker;
   StringArray names{"Filename","Destination","From (s)","To (s)","Title","Artist","Album","Track","Genre","Year","Comment","Copyright"};
-  RenderOptions(Desk& owner):desk(owner){
+  Song source;
+  RenderOptions(Desk& owner,const Song* selection=nullptr):desk(owner),source(selection?*selection:owner.song){
     setSize(602,410);
     for(int i=0;i<12;++i){
       auto &e=fields[i];addAndMakeVisible(e);
@@ -729,7 +730,7 @@ struct RenderOptions:Component {
     }
     fields[0].setText("Studio Mix",false);
     fields[1].setText(sub("Exports").getFullPathName(),false);
-    fields[2].setText("0",false);fields[3].setTextToShowWhenEmpty("Song end",dim);
+    fields[2].setText(selection?String(source.inPoint,6):String("0"),false);if(selection)fields[3].setText(String(source.outPoint,6),false);fields[3].setTextToShowWhenEmpty("Song end",dim);
     for(int i:{2,3})fields[i].setInputRestrictions(12,"0123456789.");
     format.addItemList({"WAV","OGG Vorbis","MP3 unavailable"},1);format.setItemEnabled(3,false);
     rate.addItemList({"44100 Hz","48000 Hz","88200 Hz","96000 Hz"},1);
@@ -764,7 +765,7 @@ struct RenderOptions:Component {
     for(int i=0;i<12;i++)g.drawText(names[i],fields[i].getX()-92,fields[i].getY(),90,26,Justification::centredLeft);
   }
   String val(int i){return fields[i].getText().trim();}
-  double endTime(){return val(3).isEmpty()?desk.song.end():val(3).getDoubleValue();}
+  double endTime(){return val(3).isEmpty()?source.end():val(3).getDoubleValue();}
   void update(){
     bool vorbis=format.getSelectedId()==2;
     quality.setEnabled(vorbis);depth.setEnabled(!vorbis);
@@ -772,14 +773,14 @@ struct RenderOptions:Component {
     double bytes=(length+(tail.getToggleState()?3:0))*(mono.getToggleState()?1:2)*(vorbis?quality.getText().getIntValue()*125.:rate.getText().getIntValue()*depth.getText().getIntValue()/8.);
     bool invalid=vorbis&&val(11).isNotEmpty();
     estimate.setText(String(invalid?"Clear copyright for OGG. ":vorbis?"OGG excludes copyright. ":"WAV RIFF INFO. ")+"MP3 encoder unavailable.\nApprox. "+String(bytes/1000000.,2)+" MB per file / new subfolder per export",dontSendNotification);
-    go.setEnabled(!invalid&&length>0&&endTime()<=desk.song.end()+.00001&&val(0).isNotEmpty()&&File::createLegalFileName(val(0))==val(0)&&File::isAbsolutePath(val(1))&&val(2).getCharPointer().length()<=12&&!val(2).containsOnly(".")&&StringArray::fromTokens(val(2),".","").size()<=2&&StringArray::fromTokens(val(3),".","").size()<=2);
+    go.setEnabled(!invalid&&length>0&&endTime()<=source.end()+.00001&&val(0).isNotEmpty()&&File::createLegalFileName(val(0))==val(0)&&File::isAbsolutePath(val(1))&&val(2).getCharPointer().length()<=12&&!val(2).containsOnly(".")&&StringArray::fromTokens(val(2),".","").size()<=2&&StringArray::fromTokens(val(3),".","").size()<=2);
   }
   void submit(){
     update();if(!go.isEnabled()||desk.recording()||desk.job)return;
     auto dir=File(val(1));
     if(!dir.isDirectory()){estimate.setText("Choose an existing folder",dontSendNotification);return;}
     auto&d=desk;d.silenceNow();d.engine.play(false);d.engine.suspend();d.engine.monitor=false;d.closeEditors();
-    d.job=std::make_unique<Export>(d.song,dir.getNonexistentChildFile("KKS Mix",""),stems.getToggleState(),rate.getText().getIntValue(),depth.getText().getIntValue(),tail.getToggleState()?3.:0.);
+    d.job=std::make_unique<Export>(source,dir.getNonexistentChildFile("KKS Mix",""),stems.getToggleState(),rate.getText().getIntValue(),depth.getText().getIntValue(),tail.getToggleState()?3.:0.);
     auto& j=*d.job;j.ogg=format.getSelectedId()==2;j.mono=mono.getToggleState();j.normalize=normal.getToggleState();
     j.filename=val(0).upToLastOccurrenceOf(j.ogg?".ogg":".wav",false,true);
     if(j.filename.isEmpty()||!val(0).endsWithIgnoreCase(j.ogg?".ogg":".wav"))j.filename=val(0);
@@ -789,11 +790,11 @@ struct RenderOptions:Component {
     d.cancelJob.setVisible(true);exitDialog();j.startThread();
   }
 };
-void renderMenu(){
-  if(job||recording()||song.end()<=0){message="Add audio or patterns before export";return;}
+void renderMenu(const Song* selection=nullptr){
+  if(job||recording()||(selection?selection->end():song.end())<=0){message="Add audio or patterns before export";return;}
   releaseKeys();
   DialogWindow::LaunchOptions o;o.dialogTitle="Export Audio";o.dialogBackgroundColour=panel;o.resizable=false;
-  o.content.setOwned(new RenderOptions(*this));o.componentToCentreAround=this;o.launchAsync();
+  o.content.setOwned(new RenderOptions(*this,selection));o.componentToCentreAround=this;o.launchAsync();
 }
 uint32 autosaved = Time::getMillisecondCounter();
 void poll() {
@@ -852,6 +853,8 @@ void poll() {
   } else if (scan)
     message = "Scanning VST3   " + String(scan->current.load()) + " / " + String(scan->total.load());
   if (job && !job->isThreadRunning()) {
+    if(job->one>=0){printDone();return;}
+    if(auto* pass=dynamic_cast<MasterPass*>(job.get())){masterFinished(*pass);return;}
     message = job->result;
     auto dir=job->dir;
     AlertWindow::showAsync(MessageBoxOptions().withTitle("Export Audio").withMessage(message).withButton("OK").withButton("Open Folder"),[dir](int r){if(r==0&&dir.isDirectory())dir.startAsProcess();});
@@ -2003,7 +2006,7 @@ struct InstrumentView : Component {
     m.addSectionHeader(cfg.mapPath.isEmpty()?"Factory recordings":File(cfg.mapPath).getFileName());
     m.addItem(1,"Link WAV region map...");m.addItem(2,"Restore factory recordings",cfg.mapPath.isNotEmpty());
     m.addItem(3,"Velocity thresholds...");
-    m.addItem(4,"WAV mapping instructions");m.addItem(5,"Strings, tuning and strum...");m.addItem(6,"Performance and pickups...");
+    m.addItem(4,"WAV mapping instructions");m.addItem(5,"Strings, tuning and strum...");m.addItem(6,"Performance and pickups...");m.addItem(7,"Custom tuning and performance presets...");
     m.showMenuAsync(PopupMenu::Options(),[s=SafePointer<InstrumentView>(this),key=id,cfg](int choice){
       if(!s||!choice||s->id!=key)return;
       auto commit=[s,key](Sound x){
@@ -2012,11 +2015,15 @@ struct InstrumentView : Component {
         s->d.releaseKeys();s->d.remember();s->d.song.lanes[lane].sound=x;
         s->d.changed();s->pull();s->d.grabKeyboardFocus();
       };
+      if(choice==7){
+        cfg.performance.edit((s->stringsMode==4?4:6)+cfg.extra,[cfg,commit](Performance p){auto x=cfg;x.performance=p;commit(x);});
+        return;
+      }
       if(choice==6){
         bool bass=s->stringsMode==4;
         auto* w=new AlertWindow("Performance","Preferred string yields to playable notes and chords. Slap and pop require mapped samples for each pitch.",MessageBoxIconType::NoIcon);
         StringArray strings{"Auto"};
-        for(int i=1;i<=(bass?4+jmin(1,cfg.extra):6+cfg.extra);++i)strings.add("String "+String(i)+(i==1?" (highest)":""));
+        for(int i=1;i<=(bass?4+cfg.extra:6+cfg.extra);++i)strings.add("String "+String(i)+(i==1?" (highest)":""));
         w->addComboBox("string",strings,"Preferred string");
         w->getComboBoxComponent("string")->setSelectedItemIndex(cfg.preferred<strings.size()?cfg.preferred:0);
         bool styles[5]{},pickups[17]{};
@@ -2046,8 +2053,8 @@ struct InstrumentView : Component {
       if(choice==5){
         auto* w=new AlertWindow("Fretboard","Position favors the nearest playable fret. Strum spreads attacks from the lowest or highest string.",MessageBoxIconType::NoIcon);
         bool bass=s->stringsMode==4;
-        w->addComboBox("rows",bass?StringArray{"4","5"}:StringArray{"6","7","8"},"String count");
-        w->getComboBoxComponent("rows")->setSelectedItemIndex(jmin(cfg.extra,bass?1:2));
+        w->addComboBox("rows",bass?StringArray{"4","5","6"}:StringArray{"6","7","8"},"String count");
+        w->getComboBoxComponent("rows")->setSelectedItemIndex(cfg.extra);
         w->addTextEditor("drop",String(cfg.drop),"Lower bottom string by 0–5 semitones");
         w->addTextEditor("pos",String(cfg.position),"Preferred fret 0–17");
         w->addTextEditor("strum",String(cfg.strum),"Strum 0–35 ms per string");
@@ -2108,28 +2115,44 @@ struct InstrumentView : Component {
   }
   ComboBox tone,technique;
   TextButton rhythm{"Metal Rhythm"},direction{"Alternate"};
-  int nStrings=6,lower=0;
-  int neck()const{return stringsMode?jmin(148,getHeight()/3):0;}
-  void stopNote(){if(held>=0)d.releaseNote(held);held=-1;repaint();}
+  Performance tuning;int nStrings=6,lower=0;
+  CrownStage stage;
+  int neck()const{return stringsMode?34+stage.artHeight()+44:0;}
+  int controlHeight()const{return stringsMode?stage.space/2:getHeight()/2;}
+  void stopNote(){stage.stop();}
   void visibilityChanged()override{if(!isShowing())stopNote();}
-  void mouseDown(const MouseEvent& m)override{mouseDrag(m);}
-  void mouseUp(const MouseEvent&)override{stopNote();}
-  void mouseDrag(const MouseEvent& m)override{
-    if(!stringsMode||m.y<34||m.y>=neck()-4||m.x<22||m.x>=getWidth()-22){stopNote();return;}
-    auto c=d.beat.channels().getChildWithProperty("instrument",id);if(!c.isValid())return;
-    int row=(m.y-34)*nStrings/(neck()-38);
-    int pitch=Strings::openPitch(row,nStrings,lower)+(m.x-22)*25/(getWidth()-44);
-    if(pitch==held)return;stopNote();
-    d.beat.selected=d.beat.channels().indexOf(c);d.syncRoll();
-    {
-      const ScopedLock guard(d.engine.devices.getAudioCallbackLock());int j=d.engine.graph.index(id);
-      if(j>=0)if(auto& player=d.engine.graph.channels[j]->player)if(auto& neck=player->strings){
-        neck->hint=row;neck->hintNote=pitch;
-      }
-    }
-    d.pressNote(pitch);held=pitch;repaint();
+  bool aim(){
+    auto c=d.beat.channels().getChildWithProperty("instrument",id);if(!c.isValid())return false;
+    d.beat.selected=d.beat.channels().indexOf(c);d.syncRoll();return true;
   }
   InstrumentView(Desk &parent) : d(parent) {
+    addChildComponent(stage);
+    stage.timeline=[this](bool place){
+      if(!aim()||d.recording()||d.job)return;
+      if(place)d.place(d.beat.pattern);else d.openView(3);
+    };
+    stage.change=[this](int rows,Performance p){
+      int i=d.number(id)-1;if(i<0||d.job||d.recording())return;
+      d.releaseKeys();d.remember();auto& cfg=d.song.lanes[i].sound;
+      cfg.extra=rows-(stringsMode==4?4:6);cfg.drop=0;cfg.performance=p;
+      if(cfg.preferred>rows)cfg.preferred=0;
+      d.changed();pull();d.grabKeyboardFocus();
+    };
+    stage.trigger=[this](int key,int row,bool on){
+      if(!on){d.releaseNote(key);return;}
+      if(!aim())return;
+      {const ScopedLock guard(d.engine.devices.getAudioCallbackLock());int j=d.engine.graph.index(id);
+        if(j>=0)if(auto& player=d.engine.graph.channels[j]->player)if(auto& neck=player->strings){
+          neck->hint=row;neck->hintNote=key;
+        }
+      }
+      d.pressNote(key);
+    };
+    stage.read=[this](std::array<int,8>& active){
+      const ScopedLock guard(d.engine.devices.getAudioCallbackLock());int j=d.engine.graph.index(id);
+      if(j>=0)if(auto& player=d.engine.graph.channels[j]->player)if(auto& neck=player->strings)
+        for(auto& v:neck->voices)if(v.region&&!v.released&&v.age>=0&&isPositiveAndBelow(v.row,nStrings))active[v.row]=Luthier::light(*neck,v);
+    };
     addChildComponent(library);library.onClick=[this]{stringMenu();};
     library.setTooltip("Velocity zones and linked user WAV recordings");
     addChildComponent(amp);addChildComponent(pair);pair.onClick=[this]{pairDialog();};
@@ -2142,7 +2165,7 @@ struct InstrumentView : Component {
     };
     addChildComponent(tone);addChildComponent(technique);
     tone.addItemList({"Direct DI","Glass clean","Valve crunch","Heavy drive","Bass grit"},1);
-    technique.addItemList({"Auto velocity","Tight mute","Medium mute","Loose mute","Open","Aggressive","Dead note","Soft pick","Tremolo","Slide in","Hammer-on","Pull-off","Vibrato","Harmonic","Downstroke","Upstroke"},1);
+    technique.addItemList({"Auto velocity","Tight mute","Medium mute","Loose mute","Open","Aggressive","Dead note","Soft pick","Tremolo","Slide in","Hammer-on","Pull-off","Vibrato","Harmonic","Downstroke","Upstroke","Gallop","Chug","Scrape","Fret noise"},1);
     tone.setTooltip("Instrument tone. Choose Direct DI to feed a KingKGuitar insert.");
     technique.setTooltip("Default articulation. Individual Piano Roll techniques and keyswitches override it.");
     tone.onChange=technique.onChange=[this]{
@@ -2196,7 +2219,9 @@ struct InstrumentView : Component {
     auto &l = d.song.lanes[ix];
     int program=patches[l.sound.id].program;
     stringsMode=program<=-3?-program:0;
-    nStrings=stringsMode==4?4+jmin(1,l.sound.extra):6+l.sound.extra;lower=l.sound.drop;
+    nStrings=stringsMode==4?4+l.sound.extra:6+l.sound.extra;lower=l.sound.drop;tuning=l.sound.performance;
+    stage.setVisible(stringsMode!=0);
+    if(stringsMode){stage.accent=d.skin.accent;stage.sync(stringsMode==4,nStrings,lower,tuning);}
     library.setVisible(stringsMode!=0);
     library.setButtonText(l.sound.custom&&(l.sound.custom->missing||l.sound.custom->regions.empty())?"Relink":"Map");
     amp.setVisible(stringsMode!=0);pair.setVisible(stringsMode==5);
@@ -2217,9 +2242,13 @@ struct InstrumentView : Component {
     amp.setBounds(532,3,78,25);pair.setBounds(614,3,40,25);library.setBounds(658,3,50,25);
     tone.setBounds(242,3,133,25);technique.setBounds(381,3,145,25);
     rhythm.setBounds(8,3,118,25);direction.setBounds(134,3,102,25);
-    int h=(getHeight()-neck())/2;
+    stage.space=jlimit(146,196,getHeight()*28/100);
+    stage.setBounds(0,31,getWidth(),jmax(1,getHeight()-31));
+    int h=controlHeight();
     for(int i=0;i<16;i++){
-      knobs[i].setBounds(i%8*getWidth()/8+2,neck()+i/8*h+24,getWidth()/8-4,h-26);
+      int caption=stringsMode?18:24;
+      knobs[i].getProperties().set("crownStage",stringsMode!=0);
+      knobs[i].setBounds(i%8*getWidth()/8+2,neck()+i/8*h+caption,getWidth()/8-4,h-caption-2);
       knobs[i].setVisible(!stringsMode||i!=13);
     }
   }
@@ -2227,40 +2256,14 @@ struct InstrumentView : Component {
     g.fillAll(Colour(0xff191a20));
     g.setColour(d.skin.accent);
     if(stringsMode){
-      int n=nStrings;
-      g.setColour(Colour(0xffefbb64));
-      if(getWidth()>790)g.drawFittedText(String(n==4?"BASS":stringsMode==5?"DOUBLE":"GUITAR"),711,3,getWidth()-716,25,Justification::centredLeft,1);
-      g.setGradientFill(ColourGradient(Colour(0xff583729),0,32,Colour(0xff211916),0,float(neck()),false));
-      g.fillRoundedRectangle(19.f,32.f,float(getWidth()-38),float(neck()-34),4.f);
-      float step=(getWidth()-44)/25.f;
-      for(int f=0;f<=25;f++){
-        g.setColour(Colour(0xffbdac9e));g.fillRect(22+f*step,34.f,f==1?4.f:1.f,float(neck()-38));
-        if(f==3||f==5||f==7||f==9||f==12||f==15||f==17||f==19||f==21||f==24)g.fillEllipse(19+(f+.5f)*step,31+(neck()-38)*.5f,6.f,6.f);
-      }
-      bool active[8][25]={};
-      {
-        const ScopedLock guard(d.engine.devices.getAudioCallbackLock());
-        int j=d.engine.graph.index(id);
-        if(j>=0)if(auto& player=d.engine.graph.channels[j]->player)if(auto& neck=player->strings)
-          for(auto& v:neck->voices)if(v.region&&!v.released&&v.age>=0&&isPositiveAndBelow(v.row,n)){
-            int f=v.note-Strings::openPitch(v.row,n,lower);
-            if(isPositiveAndBelow(f,25))active[v.row][f]=true;
-          }
-      }
-      for(int i=0;i<n;i++){
-        float y=34+(i+.5f)*(neck()-38)/n;
-        g.setColour(Colour(0xffdfdcd5));g.drawLine(16,y,float(getWidth()-16),y,1+i*.22f);
-        for(int f=0;f<25;f++){
-          if(active[i][f]){g.setColour(Colour(0xffffbb47));g.fillEllipse(16+(f+.5f)*step,y-6,12,12);}
-        }
-      }
-      g.setColour(d.skin.accent);
+      if(getWidth()>790)g.drawText(stringsMode==4?"BASS":stringsMode==5?"DOUBLE":"GUITAR",712,3,getWidth()-716,25,Justification::centredLeft);
     }
-    int h=(getHeight()-neck())/2;
+    int h=controlHeight();
     g.drawHorizontalLine(neck()+h,5,float(getWidth()-5));
+    if(stringsMode)g.setFont(d.skin.font(14.f).withExtraKerningFactor(.03f));
     for(int i=0;i<16;i++)if(!stringsMode||i!=13)
       g.drawText(Sound::spec[i].name,i%8*getWidth()/8,neck()+i/8*h,getWidth()/8,
-                 25, Justification::centred);
+                 stringsMode?19:25, Justification::centred);
   }
 } instrument{*this};
 void showInstrument(int i) {
@@ -2275,7 +2278,7 @@ void showInstrument(int i) {
   }
   instrument.id = song.lanes[i].rack->id;
   instrument.pull();
-  if(instrument.stringsMode)w.normal.setHeight(jmax(w.normal.getHeight(),441));
+  if(instrument.stringsMode)w.normal.setSize(jmax(w.normal.getWidth(),934),jmax(w.normal.getHeight(),572));
   w.show();
 }
 void auditionPatch(int index) {

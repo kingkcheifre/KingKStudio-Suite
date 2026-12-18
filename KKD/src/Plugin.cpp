@@ -71,6 +71,11 @@ File root() {
   auto f = File::getCurrentWorkingDirectory().getChildFile("bank");
   if (f.getChildFile("manifest.json").existsAsFile())
     return f;
+  auto local = File::getSpecialLocation(File::currentApplicationFile).getParentDirectory();
+  for (int i = 0; i < 5; ++i, local = local.getParentDirectory()) {
+    auto bank = local.getChildFile("PrivateRC1Bank");
+    if (bank.getChildFile("manifest.json").existsAsFile()) return bank;
+  }
   return installed;
 }
 struct Library {
@@ -96,7 +101,7 @@ struct Zone {
   Sound sound;
   int low = 1, high = 127;
   bool layer = false;
-  int mic = 0;
+  int mic = 0, take=0, articulation=0;
 };
 struct Voice {
   Sample *sample = nullptr;
@@ -118,6 +123,7 @@ struct Clip {
   double from = 0, to = 0;
 };
 #include "Feel.h"
+#include "Composer.h"
 std::vector<Clip> patterns() {
   StringArray styles = {"Breakdown", "Double bass", "Blast",         "Two-step",
                         "Skank",     "Half-time",   "Djent",         "Progressive",
@@ -206,11 +212,14 @@ struct Engine : AudioProcessor {
 
   std::vector<Zone> zones[24];
   Voice voices[128];
+  unsigned cycles[30][2][128]{};
   int rr[24][3]{}, map[128], foot = -1, alternate = 0;
   std::atomic<int> learn{-1}, last{-1}, preview{-1};
   int kit = 0, mode = 0, pattern = 0;
-  float human = .04f, tempo = 165;
-  bool follow = false, play = false, arrange = false;
+  float human = .04f, tempo = 120;
+  bool follow = false, play = false, arrange = false, tempoLink=true;
+  bool hostRate()const{return sync()||(tempoLink&&wrapperType==wrapperType_VST3);}
+  double effectiveRate()const{double b=reportedBpm.load();return hostRate()&&b>0?b:double(tempo);}
   std::atomic<double> reportedBpm{0};
   std::atomic<bool> hostPlaying{false};
   bool sync() const { return follow && wrapperType != wrapperType_Standalone; }
@@ -236,6 +245,11 @@ struct Engine : AudioProcessor {
   Feel feel;
   bool autoPlay = false;
   int padStrength = 108;
+  // Opt-in performance profile. Zero crossfeed is the original direct mic path.
+  int pedalLow=35,pedalHigh=90,curve=100,position=0,snareCC=-1;
+  bool pedalSounds=false;
+  int leak[20][2]{};
+  int pedalAge=0;
   bool keyboard = false;
   int pads[29] = {0, 2,  5, 7, 9, 10, 12, 14, 15, 16, 17, 18, 19, 3, 4,
                   8, 13, 1, 0, 3, 12, 5,  2,  9,  14, 7,  16, 8,  18};
@@ -244,6 +258,7 @@ struct Engine : AudioProcessor {
   bool runBefore = false;
   void reseed() {
     random.setSeed(feel.seed);
+    std::memset(cycles,0,sizeof cycles);
     for (auto &a : rr)
       for (auto &b : a)
         b = 0;
@@ -380,7 +395,7 @@ struct Engine : AudioProcessor {
     for (auto &v : voices)
       v.sample = nullptr;
     alternate = 0;
-    foot = -1;
+    foot = -1;pedalAge=0;
     for (auto &a : mix) {
       a.bass[0] = a.bass[1] = a.smooth[0] = a.smooth[1] = a.env = a.fast = 0;
     }
@@ -395,7 +410,16 @@ struct Engine : AudioProcessor {
           (v.id == id || (id == 99 && v.id >= 14 && v.id <= 19) || (id == 5 && v.id >= 5 && v.id <= 8)))
         v.stop = true;
   }
+  int mappedHit(int note) const {
+    if(note>=84&&note<=89&&map[note]<0){
+      int art=note-83;
+      for(auto& z:zones[art==3?15:2])if(z.articulation==art)return 40+art;
+    }
+    return map[note];
+  }
   void hit(int id, int vel, bool autoFoot = true) {
+    int art=id>=41&&id<=46?id-40:0;
+    if(art)id=art==3?15:2;
     if (id == 40)
       id = 23;
     else if (id >= 20) {
@@ -413,9 +437,23 @@ struct Engine : AudioProcessor {
                        : 2,
         seq = feel.v[Feel::RR] ? rr[id][l]++ : 0, variant = l * 2 + (seq & 1);
     float amp = .44f * std::pow(vel / 127.f, 1.18f) * (1 - human * random.nextFloat());
-    flash[id] = 1;
+    flash[id] = .35f+.65f*vel/127.f;
     auto p = mix[id].p;
     double speed = std::exp2((p[Tune] + human * (random.nextFloat() - .5f)) / 12.);
+    int strike=position;
+    if(id==2&&(art==0||art>=4)){
+      if(art>=4)strike=art==4?0:art==5?64:127;
+      const int wanted=strike<43?4:strike<86?5:6;
+      int best=100;art=0;
+      for(const auto& z:zones[2]){
+        if(z.layer||vel<z.low||vel>z.high||!z.sound||z.sound->pcm.getNumSamples()<2)continue;
+        if(z.articulation!=0&&z.articulation<4)continue;
+        // Untagged snare takes are the neutral alternative to a missing position.
+        int cost=z.articulation==0?1:2*std::abs(z.articulation-wanted);
+        if(cost<best){best=cost;art=z.articulation;}
+      }
+      if(art==0&&strike>0){speed*=std::exp2(strike/1524.);amp*=1.f-strike*.002f;}
+    }
     auto add = [&](Sample *s, int mic, float weight) {
       if (!s || weight <= 0)
         return;
@@ -438,31 +476,34 @@ struct Engine : AudioProcessor {
             false};
     };
     bool custom = false, explicitMic[3]{};
-    for (bool layer : {false, true})
-      for (int mic = 0; mic < (id == 23 ? 1 : 3); mic++) {
-        int count = 0;
-        auto eligible = [&](auto &z) {
-          return z.mic == mic && z.layer == layer && vel >= z.low && vel <= z.high;
-        };
-        for (auto &z : zones[id])
-          if (eligible(z))
-            count++;
-        if (count) {
-          int pick = seq % count;
-          for (auto &z : zones[id])
-            if (eligible(z) && !pick--) {
-              if (z.sound->pcm.getNumSamples() > 1)
-                add(z.sound.get(), mic, layer ? p[Layer] : 1);
-              if (!layer) {
-                explicitMic[mic] = true;
-                if (!mic)
-                  custom = true;
-              }
-              break;
-            }
+    for(bool layer:{false,true}){
+      int group=art;
+      if(layer&&art>=4&&std::none_of(zones[id].begin(),zones[id].end(),[&](const Zone& z){
+        return z.layer&&z.articulation==art&&vel>=z.low&&vel<=z.high;
+      }))group=0;
+      auto eligible=[&](const Zone& z){return z.articulation==group&&z.layer==layer&&vel>=z.low&&vel<=z.high&&z.sound&&z.sound->pcm.getNumSamples()>1;};
+      // Direct takes lead. For ambient-only kits use the most complete microphone.
+      int counts[3]{}, lead=0;
+      for(auto& z:zones[id])if(eligible(z))++counts[z.mic];
+      if(!counts[0])lead=counts[1]>=counts[2]?1:2;
+      if(!counts[lead])continue;
+      Zone* primary=nullptr;
+      for(auto& z:zones[id])if(eligible(z)&&z.mic==lead){primary=&z;break;}
+      auto& counter=cycles[group?23+group:id][layer][primary->low];
+      int index=feel.v[Feel::RR]?int(counter++%counts[lead]):0;
+      int offset=index;
+      for(auto& z:zones[id])if(eligible(z)&&z.mic==lead&&offset--==0){primary=&z;break;}
+      for(int mic=0;mic<3;mic++){
+        int pos=index;
+        for(auto& z:zones[id])if(eligible(z)&&z.mic==mic){
+          if(mic==lead?&z!=primary:(primary->take>0?z.take!=primary->take:pos--!=0))continue;
+          if(z.sound->pcm.getNumSamples()>1)add(z.sound.get(),mic,layer?p[Layer]:1);
+          if(!layer){explicitMic[mic]=true;if(!mic||z.take>0)custom=true;}
+          break;
         }
       }
-    if (id != 23 && !custom)
+    }
+    if (id != 23 && !custom && !art)
       for (int m = 0; m < 3; m++) {
         if (explicitMic[m])
           continue;
@@ -477,10 +518,20 @@ struct Engine : AudioProcessor {
   }
   void message(const MidiMessage &m) {
     if (m.isController() && m.getControllerNumber() == 4) {
+      int previous=foot;
       foot = m.getControllerValue();
-      if (foot > 95)
+      if (foot>pedalHigh){
         choke(5);
+        if(previous>=0&&previous<=pedalHigh){
+          pedalAge=int(sr*.18);
+          if(pedalSounds)hit(8,jlimit(25,127,(foot-previous)*2));
+        }
+      }else if(foot<=pedalLow&&pedalAge>0){
+        if(pedalSounds)hit(7,55);
+        pedalAge=0;
+      }
     }
+    if(m.isController()&&m.getControllerNumber()==snareCC)position=m.getControllerValue();
     if (m.isAftertouch() && m.getAfterTouchValue() > 0) {
       int id = map[m.getNoteNumber()];
       if (id >= 14 && id <= 19)
@@ -498,12 +549,13 @@ struct Engine : AudioProcessor {
     last = n;
     if (target >= 0)
       map[n] = target;
-    int id = map[n];
+    int id = mappedHit(n);
     if (foot >= 0 && id >= 5 && id <= 7)
-      id = foot > 90 ? 5 : foot > 35 ? 6 : 7;
-    hit(id, m.getVelocity());
+      id = foot > pedalHigh ? 5 : foot > pedalLow ? 6 : 7;
+    hit(id,curve==100?int(m.getVelocity()):jlimit(1,127,roundToInt(127*std::pow(m.getVelocity()/127.,curve*.01))));
   }
   void render(int begin, int end) {
+    pedalAge=jmax(0,pedalAge-(end-begin));
     for (auto &v : voices)
       if (v.sample) {
         auto &s = *v.sample;
@@ -530,6 +582,8 @@ struct Engine : AudioProcessor {
           for (int c = 0; c < 2; c++) {
             auto x = b.getReadPointer(c) + a;
             float y = scale * (x[0] + frac * (x[1] - x[0]));
+            if(v.mic==0&&id<20)for(int j=0;j<2;j++)if(leak[id][j]&&id!=2*j)
+              scratch.addSample(j*4+c,k,y*(.01f*leak[id][j]));
             scratch.addSample(id == 23 ? 126 + c : v.mic * 40 + id * 2 + c, k, y);
           }
           v.pos += v.step;
@@ -657,7 +711,7 @@ struct Engine : AudioProcessor {
         hit(i == 23 ? 40 : i, vel, false);
     int tap = preview.exchange(-1);
     if (tap >= 0)
-      hit(tap, 115, false);
+      hit(tap & 255, tap>255 ? jlimit(1,127,tap>>8) : 115, false);
     double bpm = tempo;
     const bool synced = sync();
     bool run = !synced && play, transport = false;
@@ -667,10 +721,9 @@ struct Engine : AudioProcessor {
         transport = pos->getIsPlaying();
         if (auto t = pos->getBpm(); t && std::isfinite(*t) && *t > 0)
           hostTempo = *t;
+        if(hostRate()&&hostTempo>0)bpm=hostTempo;
         if (synced) {
           run = transport;
-          if (hostTempo > 0)
-            bpm = hostTempo;
           if (auto q = pos->getPpqPosition(); q && std::isfinite(*q))
             beat = *q;
         }
@@ -718,10 +771,11 @@ struct Engine : AudioProcessor {
         cursor = next;
         if (a <= b && j < count) {
           auto h = events[j++].second;
-          int id = h.key < 0 ? map[-h.key - 1] : -1;
+          int id = h.key < 0 ? mappedHit(-h.key - 1) : -1;
           for (int z = 0; z < 20; z++)
             if (gm[z] == h.key)
               id = z;
+          if(h.key>=84&&h.key<=86)id=mappedHit(h.key);
           hit(id, h.vel);
         } else {
           message((*it).getMessage());
@@ -847,7 +901,7 @@ struct Engine : AudioProcessor {
     for (auto row : StringArray::fromLines(text))
       if (row.contains(",")) {
         int n = row.getIntValue(), v = row.fromFirstOccurrenceOf(",", false, false).getIntValue();
-        if (isPositiveAndBelow(n, 128) && (v == -1 || v == 99 || isPositiveAndBelow(v, 41)))
+        if (isPositiveAndBelow(n, 128) && (v == -1 || v == 99 || isPositiveAndBelow(v, 47)))
           map[n] = v;
       }
   }
@@ -921,6 +975,8 @@ struct Engine : AudioProcessor {
     for (auto &r : rows) {
       if (r.id < 0)
         continue;
+      int art=r.id>=41&&r.id<=46?r.id-40:0;
+      if(art)r.id=art==3?15:2;
       if ((r.id >= 20 && r.id != 23) || r.low > r.high || r.low < 1 || r.high > 127 || r.mic < 0 ||
           r.mic > 2 || (r.id == 23 && r.mic))
         return 0;
@@ -930,7 +986,7 @@ struct Engine : AudioProcessor {
       frames += a->pcm.getNumSamples();
       if (frames > 100000000)
         return 0;
-      pending[r.id].push_back({a, r.low, r.high, layer, r.mic});
+      pending[r.id].push_back({a, r.low, r.high, layer, r.mic,r.rr,art});
       count++;
     }
     const ScopedLock guard(getCallbackLock());
@@ -940,7 +996,7 @@ struct Engine : AudioProcessor {
         auto &z = zones[i];
         std::erase_if(z, [&](auto &old) {
           return old.layer == layer && std::any_of(pending[i].begin(), pending[i].end(),
-                                                   [&](auto &t) { return t.mic == old.mic; });
+                                                   [&](auto &t) { return t.mic == old.mic && t.articulation==old.articulation; });
         });
         z.insert(z.end(), pending[i].begin(), pending[i].end());
         if (layer)
@@ -975,7 +1031,7 @@ struct Engine : AudioProcessor {
     x->setAttribute("map", mapText());
     x->setAttribute("human", human);
     x->setAttribute("tempo", tempo);
-    x->setAttribute("follow", follow);
+    x->setAttribute("follow", follow);x->setAttribute("tempoLink",tempoLink);
     x->setAttribute("pattern", pattern);
     x->setAttribute("arrange", arrange);
     x->setAttribute("routing04", separate);
@@ -1012,10 +1068,14 @@ struct Engine : AudioProcessor {
           q->setAttribute("high", z.high);
           q->setAttribute("layer", z.layer);
           q->setAttribute("mic", z.mic);
+          q->setAttribute("take",z.take);q->setAttribute("articulation",z.articulation);
         }
       }
     }
     x->setAttribute("velocity05", padStrength);
+    x->setAttribute("pedalLow",pedalLow);x->setAttribute("pedalHigh",pedalHigh);x->setAttribute("curve",curve);
+    x->setAttribute("positionCC",snareCC);x->setAttribute("pedalSounds",pedalSounds);x->setAttribute("position",position);
+    for(int i=0;i<20;i++)for(int j=0;j<2;j++)x->setAttribute("leak"+String(2*i+j),leak[i][j]);
     x->setAttribute("keyboard", keyboard);
     feel.save(*x);
     x->setAttribute("groove05", true);
@@ -1068,7 +1128,7 @@ struct Engine : AudioProcessor {
             lost.add(f.getFullPathName());
           }
           pending[i].push_back({s, q->getIntAttribute("low"), q->getIntAttribute("high"),
-                                q->getBoolAttribute("layer"), jlimit(0, 2, q->getIntAttribute("mic"))});
+                                q->getBoolAttribute("layer"), jlimit(0, 2, q->getIntAttribute("mic")),q->getIntAttribute("take"),jlimit(0,6,q->getIntAttribute("articulation"))});
         }
       }
     const ScopedLock lock(getCallbackLock());
@@ -1081,10 +1141,14 @@ struct Engine : AudioProcessor {
     readMap(x.getStringAttribute("map"));
     human = jlimit(0.f, .5f, float(x.getDoubleAttribute("human")));
     tempo = jlimit(40.f, 300.f, float(x.getDoubleAttribute("tempo", 165)));
-    follow = x.getBoolAttribute("follow");
+    follow = x.getBoolAttribute("follow");tempoLink=x.getBoolAttribute("tempoLink",false);
     arrange = x.getBoolAttribute("arrange");
     keyboard = x.getBoolAttribute("keyboard");
     padStrength = jlimit(1, 127, x.getIntAttribute("velocity05", 108));
+    pedalLow=jlimit(0,125,x.getIntAttribute("pedalLow",35));pedalHigh=jlimit(pedalLow+1,126,x.getIntAttribute("pedalHigh",90));
+    curve=jlimit(30,250,x.getIntAttribute("curve",100));pedalSounds=x.getBoolAttribute("pedalSounds");
+    snareCC=jlimit(-1,119,x.getIntAttribute("positionCC",-1));position=jlimit(0,127,x.getIntAttribute("position"));
+    for(int i=0;i<20;i++)for(int j=0;j<2;j++)leak[i][j]=jlimit(0,100,x.getIntAttribute("leak"+String(2*i+j)));
     feel.load(x);
     autoPlay = x.getBoolAttribute("autoPlay");
     for (int j = 0; j < 29; j++)

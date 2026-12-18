@@ -404,6 +404,9 @@ struct Internal : Component {
       for (auto label : {"Fit native view", "50%", "67%", "75%", "85%", "100%", "125%"})
         m.addItem(++i, label);
       if(presetAction){
+        if(effect->crownStrings()){
+          m.addSeparator();m.addItem(31,"Compose in Piano Roll");m.addItem(32,"Place pattern in Playlist");
+        }
         m.addSeparator();
         m.addItem(11,"Store A");m.addItem(12,"Store B");
         m.addItem(13,"Recall A",compare[0].data.getSize()>0,comparing==1);
@@ -674,6 +677,15 @@ void openEditor(Insert fx) {
     fx->measure=true;
     w.presetAction=[this,safe=Component::SafePointer<Internal>(&w),fx](int cmd){
       if(!safe||!fx->plugin||job||recording())return;
+      if((cmd==31||cmd==32)&&fx->crownStrings()){
+        for(auto& l:song.lanes)if(!l.rack->slots.empty()&&l.rack->slots.front()==fx){
+          targetInstrument(l.rack->id);
+          if(beat.active()["instrument"].toString()!=l.rack->id)break;
+          if(cmd==31)openView(3);else place(beat.pattern);
+          return;
+        }
+        message="Select a Beat Rack instrument for composition";return;
+      }
       if(cmd>=110000){fx->rigTriggers.erase(cmd-110000);dirty=true;return;}
       if(cmd>=101&&cmd<=105){learnRig=cmd-100;learnSlot=fx;message="Press a MIDI footswitch for rig "+String(learnRig);return;}
       if(cmd>=100000){fx->midiBindings.erase(cmd-100000);dirty=true;return;}

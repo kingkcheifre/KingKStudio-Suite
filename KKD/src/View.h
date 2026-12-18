@@ -1,4 +1,5 @@
 #include "Suite.h"
+#include "../../CrownPresets.h"
 const Colour snow = Suite::white, grey = Suite::muted, dark = Suite::base, panel(0xff1d1d25);
 struct Skin : Suite::Style {
   Font face(float h, bool big = false) { return font(h, big); }
@@ -20,6 +21,7 @@ struct Skin : Suite::Style {
     steel.addColour(.7, Colour(0xffdbdde0));
     g.setGradientFill(steel);
     g.fillRoundedRectangle(mid - 14, v - 16, 28, 32, 3);
+    g.setColour(Colour(0x88ffffff));g.drawRoundedRectangle(mid-14,v-16,28,32,3,.8f);
     g.setColour(dark);
     g.fillRect(mid - 14, v - 2, 28.f, 4.f);
     g.setColour(accent);
@@ -90,7 +92,7 @@ struct TempoBox final : Component {
     update(true);
   }
   void update(bool force = false) {
-    bool sync = p.sync();
+    bool sync = p.hostRate();
     double host = p.reportedBpm.load();
     down.setEnabled(!sync);
     up.setEnabled(!sync);
@@ -121,7 +123,7 @@ struct TempoBox final : Component {
       changed();
   }
   void adjust(int direction, bool shift) {
-    if (p.sync())
+    if (p.hostRate())
       return;
     commit();
     p.setTempo(p.tempo + direction * (shift ? 10 : 1));
@@ -138,9 +140,9 @@ struct TempoBox final : Component {
     field.setBounds(r.reduced(3, 0));
   }
   void paint(Graphics &g) override {
-    g.setColour(p.sync() ? palette.accent : grey);
+    g.setColour(p.hostRate() ? palette.accent : grey);
     g.setFont(13.f);
-    g.drawText(p.sync() ? "DAW" : "BPM", getLocalBounds().removeFromRight(40), Justification::centred);
+    g.drawText(p.hostRate() ? "DAW" : "BPM", getLocalBounds().removeFromRight(40), Justification::centred);
   }
 };
 #include "Groove.h"
@@ -159,8 +161,8 @@ struct View : Component, Timer, FileDragAndDropTarget {
   bool listening = false;
   ComboBox *kit = nullptr, *selector = nullptr;
   const StringArray tabs = {"KIT", "MIXER", "GROOVES", "BUILD", "MAPPING", "LIBRARY", "SETTINGS"};
-  const int pos[20][2] = {{278, 254}, {396, 254}, {176, 233}, {172, 276}, {124, 231},
-                          {64, 179},  {80, 185},  {58, 165},  {81, 277},  {228, 121},
+  const int pos[20][2] = {{278, 254}, {396, 254}, {176, 233}, {172, 275}, {124, 231},
+                          {64, 179},  {80, 185},  {58, 165},  {94, 350},  {228, 121},
                           {304, 111}, {396, 107}, {500, 236}, {634, 254}, {129, 66},
                           {481, 42},  {529, 149}, {549, 111}, {653, 87},  {323, 33}};
   TempoBox mainTempo, detailTempo;
@@ -229,7 +231,7 @@ struct View : Component, Timer, FileDragAndDropTarget {
       auto &c = lab.clip();
       double t = (p.play || p.hostPlaying)
                      ? p.beat
-                     : ((Time::getMillisecondCounterHiRes() - recordStart) * p.tempo / 60000.);
+                     : ((Time::getMillisecondCounterHiRes() - recordStart) * p.effectiveRate() / 60000.);
       if (c.to > c.from)
         t = c.from + std::fmod(t, c.to - c.from);
       else
@@ -286,7 +288,9 @@ struct View : Component, Timer, FileDragAndDropTarget {
       spaceDown = false;
     return false;
   }
+  Suite::PresetBank bankMenu;
   View(Engine &e) : p(e), mainTempo(e, skin), detailTempo(e, skin) {
+    bankMenu.attach(e,*this,"KingKDrums",{866,644,106,26},[this]{later();});
     setLookAndFeel(&skin);
     setWantsKeyboardFocus(true);
     setExplicitFocusOrder(1);
@@ -657,13 +661,15 @@ struct View : Component, Timer, FileDragAndDropTarget {
         targets.add(drums[i]);
       targets.add("Choke cymbals");
       targets.add("Percussion");
+      for(int k=44;k<=46;++k)targets.add(piece(k));
       combo(targets,
+            p.map[note]>=44&&p.map[note]<=46?p.map[note]-21:
             p.map[note] == 40   ? 22
             : p.map[note] >= 20 ? 21
                                 : p.map[note] + 1,
             {545, 214, 241, 37}, [this](int i) {
               const ScopedLock lock(p.getCallbackLock());
-              p.map[note] = i == 22 ? 40 : i == 21 ? 99 : i - 1;
+              p.map[note] = i>=23?i+21:i == 22 ? 40 : i == 21 ? 99 : i - 1;
             });
       button(
           p.learn >= 0 ? "Listening..." : "Learn selected", {804, 214, 240, 37},
@@ -673,6 +679,31 @@ struct View : Component, Timer, FileDragAndDropTarget {
             later();
           },
           p.learn >= 0);
+      button("E-kit response", {48,594,167,34},[this]{
+        auto* w=new AlertWindow("E-kit response","CC4 closes toward 127. Snare uses recorded zones where available. Untagged hits use modeled position.",MessageBoxIconType::NoIcon);
+        auto field=[w](String name,int v){w->addTextEditor(name,String(v),name);};
+        field("Open through",p.pedalLow);field("Closed above",p.pedalHigh);field("Velocity curve %",p.curve);
+        field("Position CC (-1 off)",p.snareCC);field("Center to edge 0-127",p.position);
+        w->addComboBox("pedal",{"Off","On"},"Pedal chick and splash");w->getComboBoxComponent("pedal")->setSelectedId(p.pedalSounds?2:1);
+        w->addButton("Save",1);w->addButton("Cancel",0);
+        w->enterModalState(true,ModalCallbackFunction::create([s=SafePointer<View>(this),w](int ok){
+          if(!ok||!s)return;auto val=[w](String name){return w->getTextEditorContents(name).getIntValue();};
+          auto& a=s->p;const ScopedLock lock(a.getCallbackLock());
+          a.pedalLow=jlimit(0,125,val("Open through"));a.pedalHigh=jlimit(a.pedalLow+1,126,val("Closed above"));
+          a.curve=jlimit(30,250,val("Velocity curve %"));a.snareCC=jlimit(-1,119,val("Position CC (-1 off)"));
+          a.position=jlimit(0,127,val("Center to edge 0-127"));a.pedalSounds=w->getComboBoxComponent("pedal")->getSelectedId()==2;
+        }),true);
+      });
+      button("Mic bleed", {225,594,165,34},[this]{
+        if(id>=20)return;
+        auto* w=new AlertWindow(drums[id]+" / simulated bleed","Direct crossfeed in %. Recorded room and overhead levels are on the Kit page.",MessageBoxIconType::NoIcon);
+        for(int j=0;j<2;j++)if(id!=2*j)w->addTextEditor(String(j),String(p.leak[id][j]),j?"Snare mic":"Kick mic");
+        w->addButton("Apply",1);w->addButton("Cancel",0);
+        w->enterModalState(true,ModalCallbackFunction::create([s=SafePointer<View>(this),w,src=id](int ok){
+          if(!s||!ok)return;const ScopedLock lock(s->p.getCallbackLock());
+          for(int j=0;j<2;j++)if(src!=2*j)s->p.leak[src][j]=jlimit(0,100,w->getTextEditorContents(String(j)).getIntValue());
+        }),true);
+      });
       button("Import CSV", {48, 542, 165, 40},
              [this] { choose("*.csv", false, [this](File f) { load(f); }); });
       button("Export CSV", {225, 542, 165, 40}, [this] {
@@ -701,6 +732,9 @@ struct View : Component, Timer, FileDragAndDropTarget {
           },
           p.sync())
           ->setEnabled(p.wrapperType != AudioProcessor::wrapperType_Standalone);
+      button("Host BPM",{561,270,108,36},[this]{
+        const ScopedLock lock(p.getCallbackLock());p.tempoLink=!p.tempoLink;later();
+      },p.hostRate())->setEnabled(!p.sync()&&p.wrapperType==AudioProcessor::wrapperType_VST3);
       param(22, Gain, {292, 396, 360, 35});
       combo(padNames, selectedPad, {710, 230, 148, 32}, [this](int i) {
         selectedPad = i;
@@ -779,22 +813,45 @@ struct View : Component, Timer, FileDragAndDropTarget {
       later();
     repaint();
   }
-  void mouseDown(const MouseEvent &e) override {
-    grabKeyboardFocus();
-    if (tab != 0)
-      return;
-    float x = (e.x - 18) * 720.f / 813, y = (e.y - 149) * 405.f / 457;
-    float best = 72;
-    int which = -1;
-    for (int j = 0; j < 20; j++) {
-      float d = std::hypot(x - pos[j][0], y - pos[j][1]);
-      if (d < best) {
-        best = d;
-        which = j;
-      }
+  int under=-1;
+  // Normalized to the original 720 x 405 reference plate, shared by drops and audition.
+  int locate(Point<float> at,float* pressure=nullptr)const{
+    float x=(at.x-18)*720/813,y=(at.y-149)*405/457;
+    struct Head{int id;float x,y,rx,ry;};
+    static constexpr Head heads[]={
+      {5,64,179,56,38},{8,94,350,23,54},{2,175,239,57,40},
+      {9,230,123,33,24},{10,304,111,39,30},{11,397,108,52,35},
+      {12,499,235,58,42},{13,635,252,71,49},{19,322,31,32,15},
+      {18,658,94,62,52},{14,129,65,91,63},{15,479,44,70,43},
+      {16,546,137,79,54},{0,273,254,57,54},{1,392,254,56,54},
+      {0,277,321,24,47},{1,392,321,24,47}};
+    for(auto h:heads){
+      float d=std::hypot((x-h.x)/h.rx,(y-h.y)/h.ry);
+      if(d>1.f)continue;
+      if(pressure)*pressure=1.f-d;
+      if(h.id==2&&d>.8f)return x<144?4:3;
+      if(h.id==5)return y<170?7:x>73?6:5;
+      if(h.id==16&&std::hypot(x-549,y-116)<17)return 17;
+      return h.id;
     }
-    if (which >= 0)
-      pick(which);
+    return -1;
+  }
+  int pieceAt(const MouseEvent& e)const{
+    if(tab!=0||!Rectangle<int>(18,149,813,457).contains(e.getPosition()))return -1;
+    return locate(e.position);
+  }
+  void mouseMove(const MouseEvent& e)override{
+    int target=pieceAt(e);
+    if(target!=under){under=target;setMouseCursor(target>=0?MouseCursor::PointingHandCursor:MouseCursor::NormalCursor);repaint();}
+  }
+  void mouseExit(const MouseEvent&)override{under=-1;setMouseCursor(MouseCursor::NormalCursor);repaint();}
+  void mouseDown(const MouseEvent &e) override {
+    grabKeyboardFocus();if(tab!=0)return;
+    float force=0;int which=locate(e.position,&force);if(which<0)return;
+    if(e.mods.isShiftDown())force=.16f;
+    if(e.mods.isCtrlDown())force=1;
+    pick(which,false);
+    p.preview=which|(jlimit(1,127,roundToInt(28+force*99))<<8);
   }
   void meter(Graphics &g, Rect r, int i) {
     box(g, r, dark);
@@ -813,23 +870,28 @@ struct View : Component, Timer, FileDragAndDropTarget {
 
     box(g, {18, 127, tab <= 1 || tab == 3 ? 813 : 1127, 502});
     if (tab == 0) {
+      g.setImageResamplingQuality(Graphics::highResamplingQuality);
       g.drawImage(photo, Rectangle<float>(18, 149, 813, 457), RectanglePlacement::stretchToFit);
       for (int j = 0; j < 20; j++) {
         float a = p.flash[j].load();
-        if (a < .025f && j != id)
+        if (a < .025f && j != id && j!=under)
           continue;
         float x = 18 + pos[j][0] * 813.f / 720, y = 149 + pos[j][1] * 457.f / 405;
         float d = 11 + 22 * a;
+        g.setGradientFill(ColourGradient(red.withAlpha(j==under?.56f:.36f*a),x,y,red.withAlpha(0.f),x+46,y,true));
+        g.fillEllipse(x-46,y-46,92,92);
         g.setColour(red.withAlpha(a * .23f));
         g.fillEllipse(x - d, y - d, 2 * d, 2 * d);
-        g.setColour(j == id ? red : snow.withAlpha(a));
+        g.setColour(j==under?snow:j == id ? red : snow.withAlpha(a));
         g.drawEllipse(x - d, y - d, 2 * d, 2 * d, 2);
         if (j == id) {
           g.setColour(snow);
           g.fillEllipse(x - 3, y - 3, 6, 6);
         }
       }
-      label(g, "  PERFORMANCE   /   Click a drum to audition", {28, 127, 600, 22}, 13, grey);
+      label(g, "  PERFORMANCE   /   Click a drum to audition", {28, 127, 493, 22}, 13, grey);
+      label(g,drums[under>=0?under:id].toUpperCase(),{536,127,282,22},14,under>=0?snow:red,true);
+      g.setColour(snow.withAlpha(.22f));g.drawRoundedRectangle(18.f,149.f,813.f,457.f,4.f,1.f);
       label(g, "  CC4    HI-HAT      /      AFTERTOUCH    CHOKE", {28, 606, 595, 22}, 13, grey);
     }
     if (tab == 0 || tab == 1 || tab == 3) {
@@ -885,7 +947,7 @@ struct View : Component, Timer, FileDragAndDropTarget {
             String(p.lib->count) +
                 " / 360 microphone files    •    3 velocity bands    •    2 takes per band",
             {50, 216, 1050, 36}, 19, red);
-      label(g, root().getFullPathName(), {50, 268, 1050, 34}, 16, grey);
+      label(g, "KingKDrums   /   User library", {50, 268, 1050, 34}, 16, grey);
       label(g, "MuldjordKit   /   DRSKit   /   Naked Drums   /   Big Rusty Drums   /   Frankensnare",
             {50, 322, 1050, 50}, 19);
       label(
@@ -912,7 +974,7 @@ struct View : Component, Timer, FileDragAndDropTarget {
           p.lib->count == 360 ? Colour(0xff79d1b4) : red);
     label(g, maps[p.mode] + "    /    " + String(p.sr / 1000, 1) + " kHz", {381, 639, 240, 36}, 14,
           grey);
-    label(g, status, {625, 639, 350, 36}, 14, snow);
+    label(g, status, {625, 639, 235, 36}, 14, snow);
     label(g, "MASTER", {987, 639, 75, 36}, 14, grey);
     g.setColour(panel);
     g.fillRect(1064, 653, 79, 8);
@@ -922,7 +984,7 @@ struct View : Component, Timer, FileDragAndDropTarget {
 };
 #include "Dock.h"
 #include "LibraryPanel.h"
-struct Editor : AudioProcessorEditor, KeyListener, private Timer {
+struct Editor : Component, KeyListener, private Timer {
   std::set<int> down;
   static int padFor(int code) {
     if (code == KeyPress::numberPadDecimalPoint || code == KeyPress::numberPadDelete)
@@ -974,7 +1036,7 @@ struct Editor : AudioProcessorEditor, KeyListener, private Timer {
   Wizard wizard;
   Shelf shelf;
   int side = 196, height = 202, grab = 0;
-  Editor(Engine &e) : AudioProcessorEditor(e), view(e), console(view), wizard(e), shelf(view, wizard) {
+  Editor(Engine &e) : view(e), console(view), wizard(e), shelf(view, wizard) {
     addKeyListener(this);
     startTimerHz(40);
     setLookAndFeel(&view.skin);
@@ -988,16 +1050,7 @@ struct Editor : AudioProcessorEditor, KeyListener, private Timer {
     view.drop = [this](File f, Point<int> at, bool layer) {
       if (view.tab != 0)
         return;
-      float best = 82;
-      int idx = -1;
-      for (int i = 0; i < 20; i++) {
-        float d = std::hypot((at.x - 18) * 720.f / 813 - view.pos[i][0],
-                             (at.y - 149) * 405.f / 457 - view.pos[i][1]);
-        if (d < best) {
-          idx = i;
-          best = d;
-        }
-      }
+      int idx=view.locate(at.toFloat());
       if (idx >= 0 && view.p.addFile(f, idx, layer, true)) {
         view.pick(idx);
         view.status = layer ? "Layer added" : "Piece replaced";
@@ -1005,9 +1058,8 @@ struct Editor : AudioProcessorEditor, KeyListener, private Timer {
     };
     shelf.addMouseListener(this, true);
     view.setSize(1160, 684);
-    setResizable(true, true);
-    setResizeLimits(870, 535, 2600, 1700);
-    setSize(1216, 795);
+    setOpaque(true);
+    setSize(1338, 875);
   }
   ~Editor() override {
     stopTimer();
@@ -1060,4 +1112,4 @@ struct Editor : AudioProcessorEditor, KeyListener, private Timer {
     shelf.drag = File();
   }
 };
-AudioProcessorEditor *Engine::createEditor() { return new Editor(*this); }
+AudioProcessorEditor *Engine::createEditor() { return new Suite::InstrumentFrame<Editor,1216,795>(*this,"KingKDrums"); }

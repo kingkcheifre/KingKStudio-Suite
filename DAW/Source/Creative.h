@@ -1,9 +1,9 @@
 // Non-destructive preview uses copies. Commit is one note undo transaction.
-struct Recipe { int dynamics=15,time=10,length=12,pitch=0,order=1,rate=3,octaves=1,gate=80; };
+struct Recipe { int intensity=100,velocity=0,dynamics=15,time=10,length=12,pitch=0,order=1,rate=3,octaves=1,gate=80; };
 Array<ValueTree> generate(const Array<ValueTree>& notes,bool arp,Recipe r,int64 seed){
   Array<ValueTree> result;if(notes.isEmpty())return result;
   juce::Random rng(seed);
-  auto unit=[&](){return 2*rng.nextDouble()-1.;};
+  auto unit=[&](){return (2*rng.nextDouble()-1.)*r.intensity*.01;};
   double start=1.e10,end=0;
   std::vector<ValueTree> chord;
   for(auto v:notes){
@@ -32,7 +32,7 @@ Array<ValueTree> generate(const Array<ValueTree>& notes,bool arp,Recipe r,int64 
     if(r.order==2)i=count-1-i;
     if(r.order==3&&count>1){i=k%(count*2-2);if(i>=count)i=count*2-2-i;}
     if(r.order==4)i=rng.nextInt(count);
-    auto v=chord[i].createCopy();v.setProperty("beat",start+k*step,nullptr);
+    auto v=chord[i].createCopy();if(r.velocity)v.setProperty("velocity",r.velocity,nullptr);v.setProperty("beat",start+k*step,nullptr);
     v.setProperty("length",step*r.gate*.01,nullptr);result.add(v);
   }
   return result;
@@ -45,9 +45,9 @@ void creative(bool arp,Recipe r,int64 seed){
   if(arp){
     w->addComboBox("order",{"Up","Down","Up / Down","Random"},"Direction");w->getComboBoxComponent("order")->setSelectedId(r.order);
     w->addComboBox("rate",{"1/4","1/8","1/16","1/32","1/64"},"Note rate");w->getComboBoxComponent("rate")->setSelectedId(r.rate);
-    number("o",r.octaves,"Octaves (1–5)");number("g",r.gate,"Gate (1–100%)");
+    number("v",r.velocity,"Velocity (0 = original, 1–127)");number("o",r.octaves,"Octaves (1–5)");number("g",r.gate,"Gate (1–100%)");
   }else{
-    number("v",r.dynamics,"Velocity range (0–126)");number("t",r.time,"Timing range (0–100 hundredths of a beat)");
+    number("i",r.intensity,"Intensity %");number("v",r.dynamics,"Velocity range (0–126)");number("t",r.time,"Timing range (0–100 hundredths of a beat)");
     number("d",r.length,"Duration range (0–99%)");number("p",r.pitch,"Pitch range (0–24 semitones, follows scale lock)");
   }
   w->addButton("Preview",2);w->addButton("Apply",1,KeyPress(KeyPress::returnKey));w->addButton("Cancel",0,KeyPress(KeyPress::escapeKey));
@@ -55,8 +55,8 @@ void creative(bool arp,Recipe r,int64 seed){
     if(!self||self->active()!=ch)return;
     self->previewNotes.clear();self->repaint();if(!action)return;
     auto input=[&](String id,int lo,int hi){return jlimit(lo,hi,w->getTextEditorContents(id).getIntValue());};
-    if(arp){r.order=w->getComboBoxComponent("order")->getSelectedId();r.rate=w->getComboBoxComponent("rate")->getSelectedId();r.octaves=input("o",1,5);r.gate=input("g",1,100);}
-    else {r.dynamics=input("v",0,126);r.time=input("t",0,100);r.length=input("d",0,99);r.pitch=input("p",0,24);}
+    if(arp){r.velocity=input("v",0,127);r.order=w->getComboBoxComponent("order")->getSelectedId();r.rate=w->getComboBoxComponent("rate")->getSelectedId();r.octaves=input("o",1,5);r.gate=input("g",1,100);}
+    else {r.intensity=input("i",0,100);r.dynamics=input("v",0,126);r.time=input("t",0,100);r.length=input("d",0,99);r.pitch=input("p",0,24);}
     auto notes=self->generate(self->group,arp,r,seed);
     if(notes.isEmpty())return;
     if(action==2){

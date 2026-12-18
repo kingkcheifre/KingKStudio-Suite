@@ -1,4 +1,5 @@
 #pragma once
+#include <BinaryData.h>
 namespace Suite {
 using namespace juce;
 inline StringArray themes(){return {"Signature Gold","Arctic Blue","Crimson","Amethyst","Emerald","Studio Silver"};}
@@ -145,10 +146,12 @@ struct Style:LookAndFeel_V4 {
  Font getPopupMenuFont()override{return font(16);}
  Label* createSliderTextBox(Slider& s)override{auto* l=LookAndFeel_V4::createSliderTextBox(s);l->setFont(font(15));return l;}
  void brand(Graphics& g,String product,String subtitle){
-  g.setFont(font(29,true));g.setColour(white);g.drawText("KINGK",20,7,99,34,Justification::centredLeft,false);
-  g.setColour(accent);g.drawText(product,119,7,118,34,Justification::centredLeft,false);
+  auto crown=ImageCache::getFromMemory(BinaryData::Crown_png,BinaryData::Crown_pngSize);
+  g.drawImageWithin(crown,16,12,37,37,RectanglePlacement::centred);
+  g.setFont(font(23,true));g.setColour(white);g.drawText("KINGK",57,7,79,32,Justification::centredLeft,false);
+  g.setColour(accent);g.drawText(product,136,7,101,32,Justification::centredLeft,false);
   g.setFont(font(12).withExtraKerningFactor(.11f));g.setColour(muted);
-  g.drawFittedText(subtitle.toUpperCase(),21,39,203,17,Justification::centredLeft,1);
+  g.drawFittedText(subtitle.toUpperCase(),58,37,170,17,Justification::centredLeft,1);
  }
  void footer(Graphics& g,String code,int y){
   g.setFont(font(13));g.setColour(muted);

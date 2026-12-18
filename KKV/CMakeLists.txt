@@ -12,7 +12,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(JUCE)
 
-juce_add_binary_data(VoxArt SOURCES assets/RussoOne.ttf assets/ChakraPetch.ttf assets/mic.png)
+juce_add_binary_data(VoxArt SOURCES ../branding/Crown.png assets/RussoOne.ttf assets/ChakraPetch.ttf assets/mic.png)
 juce_add_plugin(KingKVox
     ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/KKV.png"
     COMPANY_NAME "KingKVox"

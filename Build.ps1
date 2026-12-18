@@ -27,6 +27,11 @@ try {
    Copy-Item "$art/VST3/$project.vst3" "$stage/VST3" -Recurse
   }
  }
+ cmake -S Compressor -B ../build/Compressor -G Ninja -DCMAKE_BUILD_TYPE=Release
+ if($LASTEXITCODE){throw "Configure integrated compressor"}
+ cmake --build ../build/Compressor --target CrownCompressor_VST3 --parallel 2
+ if($LASTEXITCODE){throw "Build integrated compressor"}
+ Copy-Item "../build/Compressor/CrownCompressor_artefacts/Release/VST3/Crown Compressor.vst3" "$stage/VST3" -Recurse
  Push-Location mda
  try {
   & ./BuildMda.ps1

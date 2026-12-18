@@ -44,6 +44,7 @@ inline File standard(String name) {
       .getChildFile("Common Files/VST3/" + name + ".vst3");
 }
 struct Slot {
+  String token=Uuid().toString();
   bool crownStrings()const{
     return desc.isInstrument&&((desc.name=="CrownBass"&&desc.uniqueId==-1211434636)||
                                (desc.name=="CrownGuitar"&&desc.uniqueId==-1211434631));
@@ -88,7 +89,7 @@ struct Slot {
     for(int c=0;c<b.getNumChannels();++c)b.applyGainRamp(c,0,n,previousTrim,v);
     previousTrim=v;
   }
-  bool suiteEffect() const { return desc.name == "KingKVox" || desc.name == "KingKGuitar"; }
+  bool suiteEffect() const { return desc.name == "Crown Compressor" || desc.name == "KingKVox" || desc.name == "KingKGuitar"; }
   void parameters(bool restoring) {
     if (!suiteEffect() || !plugin)
       return;
@@ -120,7 +121,7 @@ struct Slot {
       plugin->setPlayHead(nullptr);
     }
   }
-  bool load(double sr, bool multi = false) {
+  bool load(double sr, bool multi = false,bool keyed=false) {
     AudioPluginFormatManager fm;
     fm.addFormat(new VST3PluginFormat());
     fm.addFormat(new VSTPluginFormat());
@@ -134,6 +135,7 @@ struct Slot {
       plugin->setStateInformation(state.getData(), int(state.getSize()));
       cachePads();
     }
+    if(keyed&&!desc.isInstrument&&plugin->getBusCount(true)>1)plugin->getBus(true,1)->enable(true);
     plugin->prepareToPlay(sr, 512);
     parameters(true);
     return true;
@@ -287,7 +289,7 @@ struct Rack {
     for (auto &s : slots) {
       s->save();
       auto *e = x.createNewChildElement("Insert");
-      e->setAttribute("bypass", int(s->bypass));
+      e->setAttribute("token",s->token);e->setAttribute("bypass", int(s->bypass));
       auto &ui=s->windowState;
       if(!ui.bounds.isEmpty()){
         e->setAttribute("editorBounds",ui.bounds.toString());
@@ -320,7 +322,7 @@ struct Rack {
       auto s = std::make_shared<Slot>();
       if (!e->getFirstChildElement() || !s->desc.loadFromXml(*e->getFirstChildElement()))
         continue;
-      s->bypass = e->getBoolAttribute("bypass");
+      s->token=e->getStringAttribute("token",s->token);s->bypass = e->getBoolAttribute("bypass");
       auto trim=e->getDoubleAttribute("compareTrimDb");
       s->trimDb=std::isfinite(trim)?float(jlimit(-12.,12.,trim)):0.f;
       s->previousTrim=Decibels::decibelsToGain(s->trimDb.load());

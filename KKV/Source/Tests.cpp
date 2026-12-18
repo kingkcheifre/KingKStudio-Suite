@@ -7,6 +7,7 @@
 #include "../../CrownPresets.h"
 #include "SuiteChecks.h"
 #include "../../EditorFitChecks.h"
+#include "../../ReviewViews.h"
 using namespace Vox;
 using Buf=AudioBuffer<float>;
 int failures=0;
@@ -38,6 +39,51 @@ void wave(File f,Buf& b,double rate){
 }
 int main(int argc,char** argv){
  ScopedJuceInitialiser_GUI gui;
+ if(argc>1&&String(argv[1])=="--acceptance"){
+   auto proc=std::make_unique<Processor>();proc->prepareToPlay(48000,256);
+   for(int i=0;i<int(recipes().size());i++)if(recipes()[i].name=="Lucid Melody")proc->factory(i);
+   std::unique_ptr<AudioProcessorEditor> ed(proc->createEditor());ed->setSize(1180,704);
+   std::function<TextButton*(Component&,String)> find=[&](Component& c,String name)->TextButton*{
+     if(auto* b=dynamic_cast<TextButton*>(&c))if(b->getButtonText()==name)return b;
+     for(auto* child:c.getChildren())if(auto* b=find(*child,name))return b;return nullptr;
+   };
+   auto* toggle=find(*ed,"Simple");
+   if(!toggle||!find(*ed,"Artist styles"))return 1;
+   int result=0;
+   ed->addToDesktop(0);ed->setVisible(true);
+   auto sound=tone(48000,2,218,.25f,1.);process(*proc,sound);
+   toggle->onClick();
+   int step=0;
+   std::function<void()> next;
+   next=[&]{
+     auto shot=[&](String name){if(!ReviewViews::save(*ed,name))result=4;};
+     auto click=[&](String name){if(auto* b=find(*ed,name))b->onClick();else result=3;};
+     switch(step++){
+       case 0:{
+         shot("Simple");
+         std::function<Slider*(Component&,String)> dial=[&](Component& c,String id)->Slider*{
+           if(auto* d=dynamic_cast<Slider*>(&c))if(d->getName()==id)return d;
+           for(auto* child:c.getChildren())if(auto* d=dial(*child,id))return d;return nullptr;
+         };
+         for(auto id:{"pitchStrength","drive","comp","gain3","sDepth","delay","verb","output"}){
+           auto* d=dial(*ed,id);if(!d){result=5;continue;}
+           double old=d->getValue();d->setValue(d->proportionOfLengthToValue(.42),sendNotificationSync);
+           if(std::abs(proc->val(id)-d->getValue())>.01)result=6;
+           proc->set(id,float(old));
+         }
+         click("Artist styles");if(!ReviewViews::menu(*ed,"Styles"))result=7;PopupMenu::dismissAllActiveMenus();break;
+       }
+       case 1:click("Advanced");break;
+       case 2:shot("Pitch");click("Waveform");break;
+       case 3:shot("Waveform");click("Spectrum");break;
+       case 4:shot("Spectrum");click("EQ");break;
+       case 5:shot("Advanced");ed->removeFromDesktop();MessageManager::getInstance()->stopDispatchLoop();return;
+     }
+     Timer::callAfterDelay(120,next);
+   };
+   Timer::callAfterDelay(140,next);
+   MessageManager::getInstance()->runDispatchLoop();return result;
+ }
  if(argc>1&&String(argv[1])=="--fit"){
    auto proc=std::make_unique<Processor>();return EditorFit::run(*proc,1180,704);
  }

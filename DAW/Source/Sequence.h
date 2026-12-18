@@ -16,23 +16,23 @@ void ensureStrips(int count) {
     song.lanes.push_back(t);
   }
 }
+Song patternCue(){
+  Song cue=song;
+  cue.clips.clear();
+  for(auto& l:cue.lanes){l.start=l.trim=0;l.file=File();l.data.reset();l.pattern.clear();}
+  cue.clips.push_back({beat.pattern["id"].toString(),0,0,0,false});
+  cue.inPoint=double(beat.pattern["fromBeat"])*60./song.bpm;
+  cue.outPoint=double(beat.pattern["toBeat"])*60./song.bpm;
+  cue.loop=!bool(beat.pattern["rangeOnce"]);
+  cue.rangeOnly=cue.outPoint>cue.inPoint;
+  return cue;
+}
 void publish() {
   if (!patternMode || recording() || !beat.pattern.isValid()) {
     engine.publish(song);
     return;
   }
-  Song cue = song;
-  cue.loop = true;
-  cue.outPoint = cue.inPoint = 0;
-  cue.clips.clear();
-  for (auto &l : cue.lanes) {
-    l.start = l.trim = 0;
-    l.file = File();
-    l.data.reset();
-    l.pattern.clear();
-  }
-  cue.clips.push_back({beat.pattern["id"].toString(), 0, 0, 0, false});
-  engine.publish(cue);
+  engine.publish(patternCue());
 }
 void activatePattern(ValueTree p) {
   if (!p.isValid())
@@ -105,7 +105,7 @@ void appMenu(int i) {
                           "Undo|Redo|Clip operations|Remove track",
                           "Track or plug-in|Audio file|Mixer strip",
                           "New pattern|Duplicate pattern|Rename active pattern|Pattern / Song",
-                          "Playlist|Beat Rack|Piano Roll|Mixer|Browser|Reset layout",
+                          "Playlist|Beat Rack|Piano Roll|Mixer|Browser|Reset layout|Crown Engineer...|Crown Master...|Crown Compressor (Master)...|Master automation...|Write master automation...",
                           "Audio setup|Snap windows|Typing keyboard|Refresh browser|Manage Plugins",
                           "Keyboard shortcuts|Recording guide|Check for updates|About KingKStudio|Expand Your Studio / Content status"};
   list.addTokens(groups[i], "|", "");
@@ -166,6 +166,10 @@ void appMenu(int i) {
         setMode(!patternMode);
     }
     if (i == 4) {
+      if(n==7){engineer();return;}
+      if(n==8){masterOptions({});return;}
+      if(n==9){openCompressor(-1);return;}
+      if(n==10||n==11){automationMenu(-1,n==11);return;}
       int ids[] = {0, 2, 3, 1};
       if (n <= 4)
         openView(ids[n - 1]);
@@ -442,8 +446,8 @@ void nameMixer(int i){
 void resetMixer(int i){
   remember();chosen=i;closeEditors();engine.suspend();forkRack();
   auto& l=lane();
-  l.gain=l.pan=l.wet=0;l.mute=l.solo=false;l.eq=ChannelEQ{};
-  l.bus.clear();l.send.clear();l.mixerColour=-1;
+  l.compression=l.gain=l.pan=l.wet=0;l.mute=l.solo=false;l.eq=ChannelEQ{};
+  l.comp={};l.alignSamples=0;l.keySource.clear();l.crown={};l.bus.clear();l.send.clear();l.mixerColour=-1;
   std::erase_if(l.rack->slots,[](auto& slot){return !slot->desc.isInstrument;});
   for(auto p:song.patterns)for(auto c:p.getChildWithName("Channels"))
     if(c["instrument"].toString()==l.rack->id)c.removeProperty("output",nullptr);
@@ -463,6 +467,16 @@ void mixerMenu(int i){
   m.addItem(2,"Move left",mixerPosition(i)>0);
   m.addItem(3,"Move right",mixerPosition(i)+1<consoleCount());
   m.addItem(4,"Route / bus / send...");
+  m.addItem(8,"Crown Compressor...",true,lane().comp.v[Comp::On]!=0);
+  m.addItem(9,"Sidechain input...");
+  auto label=[&](String dest,String fallback){int n=number(dest);return n?String(n)+" "+song.lanes[n-1].name:fallback;};
+  m.addSectionHeader("Out > "+label(lane().bus,"Master")+"   Send > "+label(lane().send,"Off")+"   Key < "+label(lane().keySource,"Internal"));
+  m.addItem(25,"Create automation clip...");m.addItem(26,"Write automation...");
+  m.addItem(20,lane().printed?"Unfreeze channel":"Freeze channel");
+  m.addItem(21,"Render channel to audio");
+  m.addItem(22,"Render selected region to audio",song.outPoint>song.inPoint);
+  m.addItem(23,"Mark transients",bool(lane().data));m.addItem(24,"Phase alignment...");
+  m.addItem(7,"Channel compression   "+String(100*lane().compression,0)+"%...");
   m.addSeparator();m.addItem(5,"Reset channel...");m.addItem(6,"Delete channel...");
   menu(m,[this,id](int n){
     int ix=number(id)-1;if(ix<0)return;
@@ -470,6 +484,21 @@ void mixerMenu(int i){
     if(n==1)nameMixer(ix);
     else if(n==2||n==3)moveMixer(ix,n==2?-1:1);
     else if(n==4)routeMenu();
+    else if(n==8)openCompressor(ix);
+    else if(n==9)chooseKey(ix);
+    else if(n>=20&&n<=22)trackPrint(ix,n==20,n==22);
+    else if(n==23)detectHits(ix);
+    else if(n==24)alignment(ix);
+    else if(n==25||n==26)automationMenu(ix,n==26);
+    else if(n==7){
+      auto* w=new AlertWindow("Channel compression",lane().name+"   /   Stereo linked, -18 dBFS threshold",MessageBoxIconType::NoIcon);
+      w->addTextEditor("amt",String(lane().compression*100,1),"Amount % (0 = off)");
+      w->addButton("Apply",1);w->addButton("Cancel",0);
+      w->enterModalState(true,ModalCallbackFunction::create([s=SafePointer<Desk>(this),id,w](int cmd){
+        if(!s||!cmd||!s->number(id))return;
+        s->remember();s->song.lanes[s->number(id)-1].compression=jlimit(0.f,1.f,w->getTextEditorContents("amt").getFloatValue()*.01f);s->changed();
+      }),true);
+    }
     else if(n==5)AlertWindow::showAsync(MessageBoxOptions().withTitle("Reset "+lane().name+"?")
       .withMessage("Remove effects and reset levels, EQ, colour, output and send? Keep the instrument, media and automation.")
       .withButton("Reset").withButton("Cancel").withAssociatedComponent(this),
@@ -507,6 +536,7 @@ void requestRemoval(int i, bool confirmed = false) {
     for (auto &l : w->song.lanes) {
       if (ids.contains(l.bus))
         l.bus.clear();
+      if(ids.contains(l.keySource))l.keySource.clear();
       if (ids.contains(l.send))
         l.send.clear();
     }
@@ -539,12 +569,12 @@ int owners(int i,ValueTree* only=nullptr)const{
   auto id=song.lanes[i].rack->id;int n=0;
   for(auto pat:song.patterns)for(auto c:pat.getChildWithName("Channels"))
     if(c["instrument"].toString()==id||c["dest"].toString()==id){++n;if(only)*only=c;}
-  for(auto& t:song.lanes)if(t.bus==id||t.send==id||t.parent==id)++n;
+  for(auto& t:song.lanes)if(t.bus==id||t.send==id||t.parent==id||t.keySource==id)++n;
   return n;
 }
 bool vacant(int i)const{
   auto& t=song.lanes[i];
-  if(!genericStrip(i)||t.data||t.sound.valid()||t.rack->split||!t.rack->slots.empty()||t.bus.isNotEmpty()||t.parent.isNotEmpty()||
+  if(t.keySource.isNotEmpty()||t.comp.v[Comp::On]||t.alignSamples||t.printed||!genericStrip(i)||t.data||t.sound.valid()||t.rack->split||!t.rack->slots.empty()||t.bus.isNotEmpty()||t.parent.isNotEmpty()||
     t.send.isNotEmpty()||t.pattern.isNotEmpty()||t.gain||t.pan||t.wet||t.mute||t.solo||t.colour||t.mixerColour>=0||t.eq.bypass||owners(i)||engine.armed==i)return false;
   ChannelEQ defaults;
   for(int j=0;j<3;j++){auto b=t.eq.bands[j];if(b.db||b.q!=1||b.bypass||b.hz!=defaults.bands[j].hz)return false;}

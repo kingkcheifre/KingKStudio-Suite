@@ -1,4 +1,5 @@
 #include <cstdio>
+#include "../../ReviewViews.h"
 #include "SuiteChecks.h"
 #include "../../EditorFitChecks.h"
 int runChecks()
@@ -7,6 +8,32 @@ int runChecks()
     juce::ScopedJuceInitialiser_GUI gui;
     auto home = juce::File::getCurrentWorkingDirectory();
     Processor::testLibrary = juce::File(juce::SystemStats::getEnvironmentVariable("KKG_TEST_LIBRARY",home.getParentDirectory().getChildFile("personal").getFullPathName()));
+    if(juce::SystemStats::getEnvironmentVariable("CROWN_VIEWS","")=="1"){
+        using namespace juce;
+        auto p=std::make_unique<Processor>();p->prepareToPlay(48000,256);
+        GuitarEditor editor(*p);editor.setSize(1200,760);editor.addToDesktop(0);editor.setVisible(true);
+        auto page=[&](int id,String name){editor.selected=id;editor.resized();editor.timerCallback();return ReviewViews::save(editor,name);};
+        bool ok=page(0,"Amplifier")&&page(1,"Cabinet")&&page(3,"Pedalboard");
+        editor.bankMenu.library=home.getChildFile("PresetQA");
+        editor.bankMenu.library.createDirectory();
+        editor.bankMenu.store(editor.bankMenu.library.getChildFile("Review.kkstate"));
+        editor.bankMenu.select(1);
+        Timer::callAfterDelay(150,[&]{
+          ok&=ReviewViews::menu(editor,"Presets");
+          if(auto* box=dynamic_cast<CallOutBox*>(Component::getCurrentlyModalComponent()))box->dismiss();
+          PopupMenu::dismissAllActiveMenus();
+          Timer::callAfterDelay(160,[&]{
+            editor.selected=1;editor.resized();editor.libraryMenu();
+            ok&=ReviewViews::menu(editor,"IR-Library");
+            Timer::callAfterDelay(150,[&]{
+              PopupMenu::dismissAllActiveMenus();
+              Timer::callAfterDelay(100,[]{MessageManager::getInstance()->stopDispatchLoop();});
+            });
+          });
+        });
+        MessageManager::getInstance()->runDispatchLoop();
+        editor.removeFromDesktop();return ok?0:21;
+    }
     if(juce::SystemStats::getEnvironmentVariable("CROWN_FIT","")=="1"){
       auto proc=std::make_unique<Processor>();return EditorFit::run(*proc,1200,760);
     }

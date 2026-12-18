@@ -184,6 +184,14 @@ class Patcher {
   if(args.Length==2&&args[0]=="--fixture"){Console.WriteLine(Stable.Upgrade(File.ReadAllText(args[1]),Version)??"Current "+Version);return 0;}
   if(args.Length==1&&args[0]=="--online"){Console.WriteLine(Stable.Upgrade(Stable.Query(),Version)??"Current "+Version);return 0;}
 #endif
+  string startupJson=null;
+  if(args.Length==1 && args[0]=="--startup"){
+   try{
+    startupJson=Stable.Query();
+    if(Stable.Upgrade(startupJson,Version)==null)return 0;
+   }catch{return 0;}
+   args=new string[0];
+  }
   using(var m=new System.Threading.Mutex(false,"Local\\KingKStudioCrownUpdate")){
    if(!m.WaitOne(0))return 2;
    Application.EnableVisualStyles();
@@ -193,20 +201,20 @@ class Patcher {
     if(args.Length==2){Publisher=File.ReadAllText(args[1]);Console.WriteLine(Run(args[0]));return 0;}
 #endif
     if(args.Length==0){
-      var check=new Form{Text="KingKStudio / Updates",ClientSize=new Size(510,190),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen,BackColor=Color.FromArgb(27,29,34),ForeColor=Color.Gainsboro,Font=new Font("Segoe UI",10)};
+      var check=new Form{Text="KingKStudio / Updates",ClientSize=new Size(510,204),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen,BackColor=Color.FromArgb(27,29,34),ForeColor=Color.Gainsboro,Font=new Font("Segoe UI",10)};
       var information=new Label{Text="Checking stable releases on GitHub...",Bounds=new Rectangle(20,52,475,30)};
-      var install=new Button{Text="Download full installer",Enabled=false,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(20,92,220,40)};
+      var install=new Button{Text="Update Now",Enabled=false,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(20,92,220,40)};
       var local=new Button{Text="Offline packages...",FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(260,92,220,40)};
       bool offline=false;
       local.Click+=delegate{offline=true;check.Close();};
-      check.Controls.AddRange(new Control[]{new Label{Text="KINGK STUDIO    /    CROWN v"+Version,ForeColor=Color.FromArgb(232,190,120),AutoSize=true,Location=new Point(20,15),Font=new Font("Segoe UI",13,FontStyle.Bold)},information,install,local,new Label{Text="Close the DAW before running the downloaded installer.",Bounds=new Rectangle(20,145,475,30)}});
+      check.Controls.AddRange(new Control[]{new Label{Text="KINGK STUDIO    /    CROWN v"+Version,ForeColor=Color.FromArgb(232,190,120),AutoSize=true,Location=new Point(20,15),Font=new Font("Segoe UI",13,FontStyle.Bold)},information,install,local});
       Stable.Bind(check,information,install,local,delegate{
         var installed=File.ReadAllText(Path.Combine(root,"Crown.channel")).Trim();
         Require(installed.StartsWith("KingKStudio.Crown|"),"Unknown channel");
         var v=Parse(installed.Split('|')[1]).ToString();
         Require(System.Diagnostics.FileVersionInfo.GetVersionInfo(Path.Combine(root,targets[2])).FileVersion==v,"Version mismatch");
         return v;
-      });
+      },startupJson);
       Application.Run(check);
       if(!offline)return 0;
     }
@@ -249,3 +257,4 @@ class Patcher {
   }
  }
 }
+

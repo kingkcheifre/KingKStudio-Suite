@@ -60,6 +60,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
  int startBin=-1,endBin=0,initialShift=0,basePitch=48;
  int partPage=0;
  int active=Pitch,theme=3,monitor=0,drag=-1,hover=-1,edit=-1,lastRevision=-1;
+ bool simple=false;
  bool alternate=false,dragging=false;
  float meters[5]{},peak[2]{};
  String status;
@@ -170,6 +171,29 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
    }
   });
  }
+ String styleGroup(int index)const{
+   if(!isPositiveAndBelow(index,int(recipes().size())))return {};
+   const String name=recipes()[index].name.upToFirstOccurrenceOf("  /",false,false);
+   static const char* titles[]={"Modern melodic rap","Atmospheric trap","Contemporary R&B","Clean pop vocals","Aggressive metal","Screaming vocals","Natural correction","Ambient & experimental"};
+   static const char* groups[]={"Glass Hearts|After Midnight|Lucid Melody|Neon Ascension|Raw Diary","Astral Trap|Dark Room|Neon Orbit","Velvet|Velvet Midnight","Spotlight|After Hours Glow","Hybrid Aggression|Modern Anthem|Skyline|Front Row","White Heat|Iron Lung|Abyss|Controlled Fury|Low Abyss","Close Mic|Cinematic Clean","Violet Sky|Choir|Hotline|Cassette"};
+   for(int i=0;i<8;i++)if(StringArray::fromTokens(groups[i],"|","").contains(name))return titles[i];
+   return {};
+ }
+ void browseStyles(){
+   PopupMenu m;
+   StringArray groups;
+   for(int i=0;i<int(recipes().size());i++){
+     auto group=styleGroup(i);if(group.isNotEmpty())groups.addIfNotAlreadyThere(group);
+   }
+   for(int j=0;j<groups.size();j++){
+     if(j==4)m.addColumnBreak();
+     m.addSectionHeader(groups[j]);
+     for(int i=0;i<int(recipes().size());i++)if(styleGroup(i)==groups[j])
+       m.addItem(i+1,recipes()[i].name.upToFirstOccurrenceOf("  /",false,false),true,p.current.load()==i);
+   }
+   m.setLookAndFeel(&skin);
+   m.showMenuAsync(PopupMenu::Options().withTargetComponent(this).withStandardItemHeight(25).withMaximumNumColumns(2),[s=SafePointer<Panel>(this)](int i){if(s&&i)s->switchPreset(i-1);});
+ }
  void refresh(){
   clear();lastRevision=p.revision;
   presets=put(new ComboBox,{291,18,282,34});int i=0;
@@ -188,7 +212,18 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
   themes->onChange=[this]{theme=themes->getSelectedItemIndex();skin.theme(theme);Suite::save("KingKVox",theme);sendLookAndFeelChange();later();};
   toggle("fxEnabled","FX ON",{1073,18,89,34});
   dial("input",{16,386,88,124});dial("output",{1070,137,94,373},true);
-  for(int j=0;j<4;j++)button(StringArray{"Pitch","EQ","Scope","Spectrum"}[j],{317+j*101,94,96,27},[this,j]{monitor=j;later();},monitor==j);
+  button("Artist styles",{136,244,155,30},[this]{browseStyles();});
+  button(simple?"Advanced":"Simple",{136,280,155,30},[this]{simple=!simple;later();},simple);
+  if(simple){
+    const char* keys[]={"pitchStrength","drive","comp","gain3","sDepth","delay","verb"};
+    const char* titles[]={"Correction","Character","Dynamics","Clarity","De-ess","Echo","Reverb"};
+    const char* detail[]={"Pitch strength","Saturation","Threshold","High EQ","Reduction","Delay mix","Room mix"};
+    int stages[]={Pitch,ColourStage,Comp,EQ,DeEss,Echo,Space};
+    for(int j=0;j<7;j++){int x=132+j*132;toggle(enable[stages[j]],titles[j],{x+6,347,120,30});dial(keys[j],{x+6,397,120,125});labels.add(detail[j]);caption.add({x+6,378,120,20});}
+    choice("pitchKey",{356,260,94,30});choice("pitchScale",{460,260,162,30});
+    choice("mode",{632,260,152,30});repaint();return;
+  }
+  for(int j=0;j<4;j++)button(StringArray{"Pitch","EQ","Waveform","Spectrum"}[j],{317+j*101,94,96,27},[this,j]{monitor=j;later();},monitor==j);
   button("Notes",{721,94,102,27},[this]{monitor=4;active=Pitch;later();},monitor==4);
   if(monitor==4){
    button(p.phrase.capture?"Stop capture":"Capture",{320,277,126,28},[this]{checkpoint();if(p.phrase.capture)p.phrase.capture=false;else p.phrase.start();later();},p.phrase.capture);
@@ -237,6 +272,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
    if(pt.y>=633||e.mods.isRightButtonDown()){checkpoint();p.set(enable[id],1-p.val(enable[id]));return;}
    drag=i;hover=i;dragging=false;return;
   }
+  if(simple)return;
   if(monitor==4&&plot().contains(pt)&&!p.phrase.capture){
     auto& f=p.phrase;int ix=(pt.x-plot().getX())*f.count/plot().getWidth(),note=f.note(ix);
     if(!note)return;
@@ -313,6 +349,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
    for(int i=drag;i!=hover;i+=step)std::swap(chain[i],chain[i+step]);
    p.order=pack(chain);
   }
+  if(!dragging)simple=false;
   if(active==EQ)monitor=1;else if(active==Pitch)monitor=0;
   drag=hover=-1;dragging=false;later();
  }
@@ -344,7 +381,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
     s->setEnabled(enabled);
    }
   }
-  if(monitor==3){
+  if(!simple&&monitor==3){
    auto pos=p.analysisPosition.load();spectrum.fill(0);
    for(int j=0;j<2048;j++)spectrum[j]=p.analysis[(pos+j)&2047]*(.5f-.5f*std::cos(j*.00306946f));
    fft.performFrequencyOnlyForwardTransform(spectrum.data());
@@ -417,6 +454,11 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
    float x=float(r.getX()+j),py=r.getCentreY()-y*r.getHeight();
    if(j==0)line.startNewSubPath(x,py);else line.lineTo(x,py);
   }
+  if(monitor==3){
+    auto fill=line;fill.lineTo(float(r.getRight()),float(r.getBottom()));fill.lineTo(float(r.getX()),float(r.getBottom()));fill.closeSubPath();
+    g.setGradientFill(ColourGradient(a.withAlpha(.51f),0,float(r.getY()),a.withAlpha(.03f),0,float(r.getBottom()),false));
+    g.fillPath(fill);
+  }
   g.setColour(a.withAlpha(.15f));g.strokePath(line,PathStrokeType(7));g.setColour(a);g.strokePath(line,PathStrokeType(2));
   if(monitor==1){
    for(int j=0;j<3;j++){auto q=eqPos(j);g.setColour(well);g.fillEllipse(q.x-8,q.y-8,16,16);g.setColour(a);g.fillEllipse(q.x-5,q.y-5,10,10);}
@@ -431,8 +473,21 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
   box(g,{119,82,942,240},well);
   g.drawImage(mic,Rectangle<float>(123,85,181,234),RectanglePlacement::fillDestination);
   g.setColour(a);g.fillRect(304,88,2,228);
-  graph(g);
-  if(monitor==4)label(g,"Drag ±6 st",{687,278,130,25},14,muted);
+  if(simple){
+    ColourGradient wash(a.withAlpha(.21f),568,164,Colours::transparentBlack,810,290,true);
+    g.setGradientFill(wash);g.fillRect(306,84,537,235);
+    auto ref=styleGroup(p.current.load());
+    int pos=p.scopePosition.load();
+    for(int i=0;i<128;i++){
+      float magnitude=jmin(24.f,75.f*std::abs(float(p.scope[(pos+2*i)&255])));
+      g.setColour(a.withAlpha(.22f+.005f*magnitude));
+      g.fillRoundedRectangle(320.f+i*4,237.f-magnitude*.5f,2.f,1+magnitude,1.f);
+    }
+    label(g,ref.isEmpty()?"VOCAL  /  QUICK MIX":ref.toUpperCase(),{314,104,516,26},17,a,true);
+    label(g,presets->getText().upToFirstOccurrenceOf("  /",false,false),{320,132,500,63},41,white,true);
+    label(g,ref.isEmpty()?"Choose a production style or a factory preset":"ARTIST STYLES    /    VOCAL CHAIN",{320,195,500,26},15,muted);
+  }else graph(g);
+  if(simple){}else if(monitor==4)label(g,"Drag ±6 st",{687,278,130,25},14,muted);
   else if(active==Pitch)label(g,"MASK",{307,277,30,28},11,muted);
 
   label(g,"GAIN REDUCTION",{852,97,193,28},16,white,true);
@@ -457,7 +512,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
   box(g,{119,333,942,203},steel);
   g.setTiledImageFill(grain,0,0,1);g.fillRoundedRectangle(Rect(121,335,938,199).toFloat(),6);
   bolt(g,134,351);bolt(g,134,519);bolt(g,1045,519);
-  label(g,String(names[active]).toUpperCase(),{148,342,144,30},20,a,true,Justification::left);
+  if(!simple)label(g,String(names[active]).toUpperCase(),{148,342,144,30},20,a,true,Justification::left);
   for(int j=0;j<labels.size();j++)label(g,labels[j],caption[j],15,white);
   label(g,"SIGNAL CHAIN",{20,547,184,25},16,white,true,Justification::left);
   label(g,"Drag to reorder     /     Click light to bypass     /     Limiter stays last",{195,547,580,25},15,muted,false,Justification::left);

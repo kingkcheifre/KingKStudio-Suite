@@ -9,7 +9,7 @@ VersionInfoVersion={#SuiteVersion}.0
 AppId=KingKStudio.Suite.Crown.2
 AppName=KingKStudio Suite 2
 AppVersion={#SuiteVersion}
-AppVerName=KingKStudio Suite v{#SuiteVersion} — The Crown Update
+AppVerName=KingKStudio Suite v{#SuiteVersion} — The Crown Suite
 AppPublisher=KingKStudio
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\KingKStudio\Suite2
@@ -23,7 +23,7 @@ UninstallDisplayIcon={app}\KingKStudio DAW\KingKStudio DAW.exe
 CreateUninstallRegKey=not IsProbe
 UsePreviousAppDir=no
 OutputDir=..\publish
-OutputBaseFilename=KingKStudio-Suite-V{#SuiteVersion}
+OutputBaseFilename=KingKStudio-v{#SuiteVersion}-Windows-Setup
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=no
@@ -57,6 +57,8 @@ Source: "{#bin}\Standalone\KingKDrums.exe"; DestDir: "{app}\KingKDrums"; Flags: 
 Source: "{#bin}\VST3\KingKDrums.vst3\*"; DestDir: "{app}\VST3\KingKDrums.vst3"; Flags: recursesubdirs ignoreversion
 Source: "{#bin}\VST3\CrownGuitar.vst3\*"; DestDir: "{app}\VST3\CrownGuitar.vst3"; Flags: recursesubdirs ignoreversion
 Source: "{#bin}\VST3\CrownBass.vst3\*"; DestDir: "{app}\VST3\CrownBass.vst3"; Flags: recursesubdirs ignoreversion
+Source: "{#bin}\VST3\Crown Compressor.vst3\*"; DestDir: "{app}\VST3\Crown Compressor.vst3"; Flags: recursesubdirs ignoreversion
+Source: "RELEASE.md"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{userdesktop}\KingKStudio Suite 2"; Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; WorkingDir: "{app}"; Tasks: desktop; Check: not IsProbe
 Name: "{group}\KingKStudio Suite 2"; Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; WorkingDir: "{app}"; Check: not IsProbe
@@ -69,5 +71,6 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if CompareText(ExtractFileName(ExpandConstant('{app}')),'Suite2')<>0 then Result:='Choose a separate Suite2 folder.';
-  if IsProbe and DirExists(ExpandConstant('{app}')) then Result:='Test destination must be new.';
+  if IsProbe and DirExists(ExpandConstant('{app}')) and not FileExists(ExpandConstant('{app}\KKS-isolated-upgrade.fixture')) then Result:='Test destination must be new.';
 end;
+

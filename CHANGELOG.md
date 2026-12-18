@@ -1,26 +1,22 @@
-# The Crown Update • 2.0.1
+# KingKStudio v2.0.2 — The Crown Suite
 
-- Right-click Mixer channels for naming, color, ordering, routing and confirmed reset or deletion. Double-click the name to rename.
-- Choose Beat Rack → + → Layer to play several sounds from one part with independent child controls and routing.
-- Expand Your Studio indexes supported downloads locally. Look in KKG, KKD and Beat Rack → + → SoundFonts.
-- The complete version appears beside KINGK STUDIO and follows the installed build.
-- Help checks for stable updates. The complete installer includes the updater.
+This Windows x64 update brings project-aware mixing, mastering and dynamics into KingKStudio. Open the View menu for Crown Engineer, Crown Master and master compression. Right-click a mixer channel for compression, automation, sidechain input and rendering.
 
-# The Crown Update • 2.0.0
+## Mixing and mastering
+- Analyze channels or the stereo mix, enter production instructions and load reference recordings. Local rules and measured audio features guide editable proposals. Artist descriptions are stylistic hints. There is no automatic access to an artist's recordings or guarantee of matching a production.
+- Preview with gain matching, revise a proposal, accept selected changes or reject it. Keep an original project copy before saving.
+- Crown Compressor offers peak and RMS detection, adjustable timing and knee, four circuit styles, multiband thresholds and splits, external key input, parallel mix, gain-reduction history, interactive transfer and presets.
 
-Changes since 1.1.0
+## Production
+- Expanded Piano Roll navigation, performance expression, timeline selection and Playlist editing.
+- Updated Crown Guitar and Bass instruments, configuration-specific visual feedback and tuning. Refined KingKGuitar, KingKVox and KingKDrums editors.
+- Record automation using the parameter write control. Edit clips in the Playlist. Hosted targets need stable automatable IDs.
+- Compensate parallel mixer paths, adjust polarity and sample delay, mark transients, freeze or restore channels and render selected regions to new muted lanes.
 
-- Play virtual guitar, bass and double-tracked guitar from the browser or Beat Rack. Edit articulation, stroke and string choices, and follow playback on the fretboard.
-- Use the Crown performance lane and supplied MIDI phrases. Replacing the instrument retains the note arrangement. The project remembers the selected rack.
-- Browse and save plug-in presets with favorites, recent items and comparison memories.
-- Audio Setup checks for working output and attempts recovery after a failed device change. Recheck Monitor when changing physical outputs.
-- Hide the Recording panel during a take and restore it from the toolbar. The modular workspace resizes and remembers the panel state.
+## Updates
 
-## Beat Rack and Playlist
+Startup checks for a newer stable release in the background. Help still offers manual checks. Download with progress, cancel or defer until next launch. Setup requires a verified SHA-256 digest, a closed DAW and confirmation when launched through the integrated downloader. Browser downloads require manual verification.
 
-- Click **+ Drop samples here** to choose a factory sample, browse a file, or play a native or installed instrument through an automatically assigned mixer destination.
-- Select remembers the last audio clip or pattern across tool switches. Paint fills skipped cells in either direction in a single undo step and retains the phase and duration of pattern slices.
+## Distribution
+Install the complete suite. No separate Crown download or subscription is required. See INSTALL.md, LIMITATIONS.md and Notices/Media.md. Source and notices accompany this version under AGPL-3.0-only and the applicable third-party terms. Preserve projects and original media before upgrading.
 
-- Select an audio clip or recorded take, choose Paint from the Playlist tools, then drag across empty space. Snapped copies start on sixteenth-note boundaries without overlapping. Free mode uses the exact clip length. Undo removes one gesture.
-- Choose Chop from an audio or pattern clip dropdown. Even, Syncopated, Stutter and Mixed create editable sections without changing the source. Adjacent pattern sections retain their musical position and sustained notes.
-- In Select mode, drag the small squares just below the clip title to fade audio in or out. Return a handle to its corner to reset it. The waveform and envelope follow the edit. Zoom in if the clip is too narrow.

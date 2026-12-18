@@ -1,9 +1,12 @@
 #if defined(KKD_TESTS)
 #include <cstdio>
+#include "../../ReviewViews.h"
+#include "../../EditorFitChecks.h"
 int checks() {
   ScopedJuceInitialiser_GUI gui;
   auto e = std::make_unique<Engine>();
   auto &p = *e;
+  if(SystemStats::getEnvironmentVariable("CROWN_FIT","")=="1")return EditorFit::run(p,1216,795);
   auto dir = File::getCurrentWorkingDirectory();
   int errors = 0;
   auto check = [&](bool val, String name) {
@@ -12,6 +15,56 @@ int checks() {
       errors++;
     fflush(stdout);
   };
+  auto local=SystemStats::getEnvironmentVariable("KKD_TEST_KIT","");
+  if(local.isNotEmpty()){
+    auto plan=scanFolder(File(local));
+    check(plan.size()==129&&p.applyPlan(plan)==129,"129 files");
+    p.feel.v[Feel::RR]=1;p.reseed();
+    auto play=[&](int id,int vel){
+      for(auto& v:p.voices)v={};
+      p.hit(id,vel,false);String out;
+      for(auto& v:p.voices)if(v.sample)out+=v.sample->file.getFileName()+";";
+      return out;
+    };
+    for(auto vel:{12,44,78,116}){
+      String tag=vel==12?"Super Soft":vel==44?"Soft":vel==78?"Medium":"Hard";
+      for(int j=1;j<=5;++j)check(play(2,vel)=="Snare "+tag+" "+String(1+(j-1)%4)+".wav;","band & take "+tag);
+    }
+    check(play(p.mappedHit(84),90).startsWith("Flam")&&play(p.mappedHit(85),90).startsWith("Roll"),"articulations");
+    check(play(14,100).startsWith("Crash 1 ")&&play(p.mappedHit(86),100).startsWith("Crash 3 "),"crashes");
+    for(int j=1;j<=5;++j){
+      String n(j);auto actual=play(18,90);
+      check(actual=="China OH "+n+".wav;"+(j==2?String():"China Room "+n+".wav;"),"mic sync "+actual);
+    }
+    return errors;
+  }
+  if(SystemStats::getEnvironmentVariable("CROWN_VIEWS","")=="1"){
+    check(p.effectiveRate()==120,"initial tempo");
+    p.prepareToPlay(48000,512);p.outputs(false);p.human=0;
+    Editor ui(p);ui.setSize(1350,882);auto& view=ui.view;view.tab=0;view.refresh();
+    for(int i=0;i<20;i++){
+      Point<float> xy{18+view.pos[i][0]*813.f/720,149+view.pos[i][1]*457.f/405};
+      check(view.locate(xy)==i,"strike target "+String(i));
+    }
+    check(view.locate({25,155})<0,"ignore empty floor");
+    auto click=[&](int modifiers){
+      p.silence();auto t=Time::getCurrentTime();Point<float> at{216,419};
+      view.mouseDown(MouseEvent(Desktop::getInstance().getMainMouseSource(),at,ModifierKeys(modifiers|ModifierKeys::leftButtonModifier),1,0,0,0,0,&view,&view,t,at,t,1,false));
+      Buf buf(2,512);MidiBuffer midi;float peak=0;
+      for(int j=0;j<4;j++){buf.clear();p.processBlock(buf,midi);peak=jmax(peak,buf.getMagnitude(0,512));}
+      return peak;
+    };
+    float soft=click(ModifierKeys::shiftModifier),hard=click(ModifierKeys::ctrlModifier);
+    check(soft>0&&hard>soft&&p.flash[2]>.01f,"unarmed mouse audition and velocity");
+    p.mix[2].mute=true;check(click(0)<.00001f,"muted audition");p.mix[2].mute=false;
+    auto render=[&](int page,String name){view.tab=page;view.refresh();ui.resized();check(ReviewViews::save(ui,name),name);};
+    render(0,"Kit");render(3,"Customize");render(1,"Mixer");render(2,"Grooves");
+    view.lab.composeDialog();
+    if(auto* w=dynamic_cast<AlertWindow*>(Component::getCurrentlyModalComponent())){
+      check(ReviewViews::save(*w,"Composer"),"composer dialog");w->exitModalState(0);
+    }else ++errors;
+    return errors;
+  }
   check(p.lib->count == 360, "Factory bank");
   check(p.clips.size() == 156, "grooves");
   Buf b(2, 512);
@@ -23,6 +76,7 @@ int checks() {
     p.processBlock(b, m);
     return b.getRMSLevel(0, 0, 512);
   };
+  bool crown=SystemStats::getEnvironmentVariable("KKD_CROWN_TEST","")=="1";
   for (int sr : {44100, 48000, 96000}) {
     p.prepareToPlay(sr, 512);
     p.human = 0;
@@ -65,6 +119,56 @@ int checks() {
     check(b.getMagnitude(0, 512) <= 1 && std::isfinite(b.getSample(0, 500)), "polyphony");
   }
   p.prepareToPlay(48000, 512);
+  if(crown){
+    Clip a,b;
+    Composer::generate(a,1,2,70,106,31,165,8);
+    Composer::generate(b,1,2,70,106,31,165,8);
+    bool stable=a.notes.size()==b.notes.size()&&!a.notes.empty();double last=-1;
+    for(size_t i=0;stable&&i<a.notes.size();i++){
+      auto h=a.notes[i],other=b.notes[i];stable=h.beat>=last&&h.beat<a.length&&h.beat==other.beat&&h.key==other.key&&h.vel==other.vel;
+      last=h.beat;
+    }
+    check(stable,"repeatable sorted metal transitions");
+    auto head=a.notes.front();
+    Composer::generate(a,0,3,55,90,19,120,4);
+    check(a.notes.front().key==head.key&&a.notes.front().beat==head.beat,"fill preserves opening");
+    Clip fast;Composer::generate(fast,4,0,100,112,42,240,4);
+    check(fast.notes.size()==64,"blast beat alternating hands and feet");
+    Clip reach;reach.notes={{0,42,110},{0,38,110},{0,51,110}};Composer::resolve(reach,120);
+    check(reach.notes.back().beat>.16&&reach.notes.back().vel<110,"reach and recovery constrain simultaneous hits");
+    check(p.tempoLink,"new host tempo link");
+    p.snareCC=16;p.message(MidiMessage::controllerEvent(10,16,114));
+    p.leak[2][0]=30;p.curve=135;p.pedalLow=28;p.pedalHigh=88;p.pedalSounds=true;
+    MemoryBlock state;p.getStateInformation(state);
+    p.leak[2][0]=0;p.curve=100;p.position=0;p.setStateInformation(state.getData(),int(state.getSize()));
+    check(p.leak[2][0]==30&&p.position==114&&p.curve==135&&p.pedalHigh==88,"profile and bleed recall");
+    p.silence();run(38,115);
+    check(p.scratch.getMagnitude(0,0,512)>.00001f,"snare to kick bleed");
+    p.silence();p.message(MidiMessage::controllerEvent(10,4,0));p.message(MidiMessage::controllerEvent(10,4,120));
+    check(p.voices[0].sample&&p.voices[0].id==8,"pedal chick");
+    p.message(MidiMessage::controllerEvent(10,4,0));
+    bool splash=false;for(auto& v:p.voices)if(v.sample&&v.id==7)splash=true;
+    check(splash,"pedal splash");
+    check(identify({},"Snare/Off-Centre/Hard.wav").id==45&&
+          identify({},"Snare/Center/Soft.wav").id==44&&identify({},"Snare/Edge/Take.wav").id==46&&
+          identify({},"Snare/Center/Flam.wav").id==41,"position and flam inference");
+    auto centre=p.lib->s[2][0][0],middle=p.lib->s[2][2][0],edge=p.lib->s[2][4][0];
+    if(centre&&middle&&edge){
+      p.zones[2]={{centre,1,127,false,0,1,4},{middle,1,127,false,0,1,5},{edge,1,127,false,0,1,6}};
+      p.human=0;
+      auto strike=[&](int n,int cc,Sound expected){
+        p.silence();p.message(MidiMessage::controllerEvent(10,16,cc));
+        p.message(MidiMessage::noteOn(10,n,uint8(103)));
+        return p.voices[0].sample==expected.get()&&std::abs(p.voices[0].step-expected->rate/48000.)<1.e-5;
+      };
+      check(strike(38,0,centre)&&strike(38,54,middle)&&strike(38,120,edge),"recorded snare zones without modeled pitch");
+      p.map[90]=46;
+      check(strike(90,0,edge),"fixed articulation overrides CC");
+      MemoryBlock mapped;p.getStateInformation(mapped);p.map[90]=-1;p.setStateInformation(mapped.getData(),int(mapped.getSize()));
+      check(p.map[90]==46&&p.zones[2].size()==3&&p.zones[2].back().articulation==6,"position mapping and zones recall");
+    }else check(false,"recorded snare fixtures");
+    return errors;
+  }
   for (int i = 0; i < 20; i++) {
     p.silence();
     check(run(gm[i], 126) > 1e-6f, drums[i]);

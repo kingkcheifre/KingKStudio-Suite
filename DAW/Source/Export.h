@@ -4,6 +4,7 @@ namespace kks {
 struct Export : Thread {
   Song song;
   File dir;
+  int one=-1;bool cache=false;File printFile;
   int sr, bits;
   bool stems;
   double tail;
@@ -30,6 +31,7 @@ struct Export : Thread {
   ~Export() override {
     signalThreadShouldExit();
     waitForThreadToExit(-1);
+    graph.releaseAutomation();
   }
   void run() override {
     if (graph.missing || song.end() <= 0) {
@@ -50,13 +52,14 @@ struct Export : Thread {
     Buffer sum(2, 512);
     int channels=mono?1:2;
     int64 first=int64(std::round(begin*sr));
-    int64 target=int64(std::ceil(((finish>0?finish:song.end())+tail)*sr));
+    int64 cutoff=int64(std::round((finish>0?finish:song.end())*sr));
+    int64 target=cutoff+int64(std::round(tail*sr));
     if(first<0||first>=target){result="Invalid range";return;}
     if (target * 2 * (bits / 8) > 4100000000LL) {
       result = "Mix exceeds standard WAV capacity.";
       return;
     }
-    for (int stem = -1; stem < count - 1; stem++) {
+    for (int stem = one; stem < (one>=0?one+1:count-1); stem++) {
       graph.reset = true;
       for (auto &c : graph.channels)
         for (auto &f : c->lane.rack->slots)
@@ -66,6 +69,7 @@ struct Export : Thread {
                                : String(stem + 1).paddedLeft('0', 2) + " " +
                                      File::createLegalFileName(song.lanes[stem].name);
       File dest = dir.getChildFile(baseName + (ogg?".ogg":".wav"));
+      if(one>=0)printFile=dest;
       if(dest.exists()){result="Output name conflict";return;}
       TemporaryFile tmp(dest);
       TemporaryFile stage(".wav");
@@ -91,17 +95,20 @@ struct Export : Thread {
       OutputGuard guardFX;
       if(stem<0&&(!normalize||pass))guardFX.setup(song.guard,sr);
       int totalDelay=(input?0:graph.pdc)+guardFX.delay;
-      for (int64 i = input?first:0; i < target + totalDelay; i += 512) {
+      int n=0;
+      for (int64 i = input?first:0; i < target + totalDelay; i += n) {
         if (threadShouldExit()) {
           result = "Cancelled. Completed files kept.";
           return;
         }
-        int n = int(jmin<int64>(512, target + totalDelay - i));
+        n = int(jmin<int64>(512, target + totalDelay - i));
+        if(!input&&i<cutoff)n=int(jmin<int64>(n,cutoff-i));
         if(input){
           sum.clear();int available=int(jlimit<int64>(0,n,target-i));if(available&&!input->read(&sum,0,available,i-first,true,true)){result="Read failed";return;}
           if(maximum>0)sum.applyGain(.98855f/maximum);
         }else{
-        graph.render(sum, double(i) / sr, sr, song.bpm, n, true, -1, nullptr, nullptr, false, stem);
+        graph.releaseAtEnd=i==cutoff;
+        graph.render(sum, double(i) / sr, sr, song.bpm, n, i<cutoff, -1, nullptr, nullptr, false, stem);
         sum.applyGain(Decibels::decibelsToGain(song.master, -60.f));
         if(mono){sum.addFrom(0,0,sum,1,0,n);sum.applyGain(.5f);}
         }
@@ -115,7 +122,7 @@ struct Export : Thread {
           result = "WAV write failed. Check disk space.";
           return;
         }
-        progress = float((stem + 1 + (normalize?(pass+double(i)/target)*.5:double(i)/target)) / count);
+        progress = float(((one>=0?0:stem + 1) + (normalize?(pass+double(i)/target)*.5:double(i)/target)) / count);
       }
       w.reset();
       }

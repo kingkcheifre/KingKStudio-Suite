@@ -1,22 +1,28 @@
-# KingKStudio v2.0.2 — The Crown Suite
+# KingKStudio v2.0.25 — The Crown Suite
 
-This Windows x64 update brings project-aware mixing, mastering and dynamics into KingKStudio. Open the View menu for Crown Engineer, Crown Master and master compression. Right-click a mixer channel for compression, automation, sidechain input and rendering.
+## What changed since v2.0.2
 
-## Mixing and mastering
-- Analyze channels or the stereo mix, enter production instructions and load reference recordings. Local rules and measured audio features guide editable proposals. Artist descriptions are stylistic hints. There is no automatic access to an artist's recordings or guarantee of matching a production.
-- Preview with gain matching, revise a proposal, accept selected changes or reject it. Keep an original project copy before saving.
-- Crown Compressor offers peak and RMS detection, adjustable timing and knee, four circuit styles, multiband thresholds and splits, external key input, parallel mix, gain-reduction history, interactive transfer and presets.
+### Write and arrange
+- Drag a selection past the top or bottom of the Playlist or Piano Roll to keep scrolling. Right-click blank grid space to clear the highlight. Right-clicking occupied content still uses the existing edit action.
+- The Piano Roll now has one toolbar, a deeper zoom range, smaller pitch rows at wide zoom, a resizable velocity lane and Export MIDI beside Snap. Use the mouse wheel over either timeline ruler to zoom.
+- Resize clips from either edge, drop multiple audio stems onto aligned lanes and assign mixer channels from clip menus. The Beat Rack shows all 16 steps in a 4/4 bar.
+- Space returns to the chosen playback start. Pause keeps your place. Press Stop again while stopped to return to the beginning. Highlight a range to play or loop it.
 
-## Production
-- Expanded Piano Roll navigation, performance expression, timeline selection and Playlist editing.
-- Updated Crown Guitar and Bass instruments, configuration-specific visual feedback and tuning. Refined KingKGuitar, KingKVox and KingKDrums editors.
-- Record automation using the parameter write control. Edit clips in the Playlist. Hosted targets need stable automatable IDs.
-- Compensate parallel mixer paths, adjust polarity and sample delay, mark transients, freeze or restore channels and render selected regions to new muted lanes.
+### Instruments and drums
+- Crown Guitar and Crown Bass open in the native string editor with tuning, articulation and composition tools. Existing hosted projects keep their original processors. Crown Bass opens KingKBass from KKB Cab.
+- KingKBass adds bass amp voicings, cabinet convolution, custom WAV impulse responses, clean DI blend and crossover controls.
+- KingKDrums includes eight editable mixer choices from Raw / Dry to Modern Metalcore and Pop / R&B. Split to Mixer places twelve returns in an available consecutive block, keeps the original drum channel as the parent bus and retains internal drum processing.
 
-## Updates
+### Mix and master
+- Crown Engineer and Crown Master have movable windows, synchronized transport, real-time A/B, reference-guided proposals and follow-up revisions. Engineer can adjust individual mixer channels. Master works on the stereo mix with editable dynamics, imaging, EQ, excitation, metering and preset auditioning.
+- Use the full master insert rack, individual insert bypass switches, Crown Delay and Crown Reverb. Save and reuse mixer rack presets. Double-click a volume fader to reset it or right-click for precise entry.
 
-Startup checks for a newer stable release in the background. Help still offers manual checks. Download with progress, cancel or defer until next launch. Setup requires a verified SHA-256 digest, a closed DAW and confirmation when launched through the integrated downloader. Browser downloads require manual verification.
+### Playback and delivery
+- Reduced repeated transport work, silent amplifier processing and graph disruption during editing. Piano Roll opening and Crown analysis also received performance improvements.
+- Export MP3 up to 320 kbps alongside WAV and OGG. Rendering has a compact progress window with cancellation. New default save folders use the date.
 
-## Distribution
-Install the complete suite. No separate Crown download or subscription is required. See INSTALL.md, LIMITATIONS.md and Notices/Media.md. Source and notices accompany this version under AGPL-3.0-only and the applicable third-party terms. Preserve projects and original media before upgrading.
+## Install or update
 
+Back up projects, close KingKStudio and other audio hosts, verify SHA-256 and run the complete Windows x64 setup as your regular user. The installer is unsigned. The Suite-V filename provides identical bytes for older updaters. Download only one. Keep the previous installer and copies of projects saved in older versions.
+
+Third-party drum kits can still have playback interruptions and inconsistent rimshot or velocity mappings. Results depend on installed plug-ins, sample libraries and audio hardware. The named source ZIP includes build instructions, dependency sources and factory material.

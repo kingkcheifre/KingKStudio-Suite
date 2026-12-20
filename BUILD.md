@@ -1,4 +1,4 @@
-# Build KingKStudio v2.0.25 on Windows x64
+# Build KingKStudio v2.0.30 on Windows x64
 
 Extract the entire source archive to a short, clean directory, for example C:\K2\source. Use a new parent directory without build, mb, pubbin or publish siblings. Use PowerShell 7 with the Visual Studio 2022 x64 developer environment, Windows SDK, .NET Framework 4.x compiler, CMake 3.31, Ninja and Inno Setup 6.7.3. Use UTF-8 compiler input (set $env:_CL_='/utf-8 /bigobj' if needed).
 
@@ -12,7 +12,7 @@ Original generator scripts are included where available. No regeneration of samp
 
 This is a source build recipe, not a claim of bit-identical compiler output. The release uses the Crown modules inside the application directory. No separate Crown plug-in package is part of this release.
 
-## v2.0.25 MP3 support
+## v2.0.30 MP3 support
 
 Place the following beside the DAW in LAME-3.100-x64 – lame.exe, the original archive named lame.tar.gz, COPYING, README, LICENSE and NOTICE.txt containing this acknowledgment.
 

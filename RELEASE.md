@@ -1,28 +1,33 @@
-# KingKStudio v2.0.25 — The Crown Suite
+# KingKStudio v2.0.30 — The Crown Suite
 
-## What changed since v2.0.2
+This Windows x64 release brings together the workspace, plugin browser and editing changes since v2.0.25.
 
-### Write and arrange
-- Drag a selection past the top or bottom of the Playlist or Piano Roll to keep scrolling. Right-click blank grid space to clear the highlight. Right-clicking occupied content still uses the existing edit action.
-- The Piano Roll now has one toolbar, a deeper zoom range, smaller pitch rows at wide zoom, a resizable velocity lane and Export MIDI beside Snap. Use the mouse wheel over either timeline ruler to zoom.
-- Resize clips from either edge, drop multiple audio stems onto aligned lanes and assign mixer channels from clip menus. The Beat Rack shows all 16 steps in a 4/4 bar.
-- Space returns to the chosen playback start. Pause keeps your place. Press Stop again while stopped to return to the beginning. Highlight a range to play or loop it.
+## v2.0.26 — Workspace and plugin browser
 
-### Instruments and drums
-- Crown Guitar and Crown Bass open in the native string editor with tuning, articulation and composition tools. Existing hosted projects keep their original processors. Crown Bass opens KingKBass from KKB Cab.
-- KingKBass adds bass amp voicings, cabinet convolution, custom WAV impulse responses, clean DI blend and crossover controls.
-- KingKDrums includes eight editable mixer choices from Raw / Dry to Modern Metalcore and Pop / R&B. Split to Mixer places twelve returns in an available consecutive block, keeps the original drum channel as the parent bus and retains internal drum processing.
+- Choose a four-drum project, an empty Beat Map or your saved workspace from File → New Project. Applying a layout keeps the current song intact.
+- Save your workspace, restore the factory layout and choose startup behavior in Settings → Startup & Layout.
+- Browse native plugins by category. Expand the arrow beside a name to see its preview. The 12 built-in previews work offline and scale with the browser. Turn off Show Plugin Thumbnails for a text-only list.
+- Double-click a name or preview to load it. Drag instruments to the Beat Rack and effects to a mixer strip or specific insert. Occupied slots ask before replacement. Escape cancels the drag. Crown Engineer and Crown Master retain their dedicated master rows.
+- Packs and third-party plugin management remain available from the browser header.
 
-### Mix and master
-- Crown Engineer and Crown Master have movable windows, synchronized transport, real-time A/B, reference-guided proposals and follow-up revisions. Engineer can adjust individual mixer channels. Master works on the stereo mix with editable dynamics, imaging, EQ, excitation, metering and preset auditioning.
-- Use the full master insert rack, individual insert bypass switches, Crown Delay and Crown Reverb. Save and reuse mixer rack presets. Double-click a volume fader to reset it or right-click for precise entry.
+## v2.0.27 — Moving notes and clips
 
-### Playback and delivery
-- Reduced repeated transport work, silent amplifier processing and graph disruption during editing. Piano Roll opening and Crown analysis also received performance improvements.
-- Export MP3 up to 320 kbps alongside WAV and OGG. Rendering has a compact progress window with cancellation. New default save folders use the date.
+Moving a Piano Roll note, Playlist pattern or audio clip accounts for where you grabbed it, the visible timeline and the snap grid when you drop it.
 
-## Install or update
+## v2.0.28 — Cursor tracking
 
-Back up projects, close KingKStudio and other audio hosts, verify SHA-256 and run the complete Windows x64 setup as your regular user. The installer is unsigned. The Suite-V filename provides identical bytes for older updaters. Download only one. Keep the previous installer and copies of projects saved in older versions.
+Held notes and clips follow the live pointer in editor coordinates. Playlist moves account for different track heights and suspend automatic playhead following during the drag.
 
-Third-party drum kits can still have playback interruptions and inconsistent rimshot or velocity mappings. Results depend on installed plug-ins, sample libraries and audio hardware. The named source ZIP includes build instructions, dependency sources and factory material.
+## v2.0.29 — Continuous edge scrolling
+
+Hold a note, pattern or audio clip at an editor edge to keep scrolling. Drag toward a corner to scroll horizontally and vertically together without releasing the mouse.
+
+## v2.0.30 — Beat Rack step toggle
+
+Click a step to turn it on or off. Notes at the channel’s default pitch keep the step grid available, even after timing or length edits. Changing pitch in the Piano Roll shows the miniature note preview. Returning all notes to their default pitch restores the grid.
+
+## Installation
+
+Back up projects and close audio hosts. Use the full Windows x64 installer for a new installation or an upgrade. Verify its SHA-256 before running it. The installer is unsigned. The two installer filenames contain identical bytes for updater compatibility. Download only one.
+
+For builds, use the named KingKStudio-Suite-V2.0.30-Source.zip asset. It includes dependency sources, build instructions, factory content and licensing notices. GitHub’s automatic repository archives do not contain the complete build inputs.

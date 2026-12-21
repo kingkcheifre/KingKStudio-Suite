@@ -1,4 +1,5 @@
 struct Goals {
+  double ambience=0;
   double tilt=0,punch=0,drive=0,space=0,bottom=0,loud=0;
   bool preserve=false,kick=false,vocal=false,guitar=false,bass=false,heavy=false;
   String tags;
@@ -29,6 +30,14 @@ struct Goals {
     if(has("less aggressive")){g.drive=-.22;g.punch=-.15;g.loud=-1;}
     if(has("less wide"))g.space=-.16;
     if(has("clean"))g.drive=-.2;
+    if(has("reverb")||has("room")||has("spacious")||has("ambient")){
+      g.ambience=has("lush")||has("ambient")?.22:.13;
+      g.tags+="room  ";
+    }
+    if(has("dry")||has("no reverb")||has("less reverb")||has("without reverb")){
+      g.ambience=has("less reverb")?-.06:-1;
+      g.tags+="drier  ";
+    }
     return g;
   }
 };
@@ -40,14 +49,15 @@ struct TonePlot {
   void add(const float* l,const float* r,int n,double sr){
     if(n<32)return;
     ++frames;
-    for(int i=0;i<count;i++){
-      double a=2*std::cos(6.283185*hz(i/double(count-1))/sr),sum=0;
-      for(auto data:{l,r}){
-        double u=0,v=0;
-        for(int j=0;j<n;j++){double z=data[j]*(1.-std::abs(2.*j/n-1))+a*u-v;v=u;u=z;}
-        sum+=u*u+v*v-a*u*v;
+    // Same tapered Goertzel bins, with independent recurrences across contiguous bins.
+    double a[count];for(int i=0;i<count;i++)a[i]=2*std::cos(6.283185*hz(i/double(count-1))/sr);
+    for(auto data:{l,r}){
+      double u[count]{},v[count]{};
+      for(int j=0;j<n;j++){
+        double sample=data[j]*(1.-std::abs(2.*j/n-1));
+        for(int i=0;i<count;i++){double z=sample+a[i]*u[i]-v[i];v[i]=u[i];u[i]=z;}
       }
-      power[i]+=jmax(0.,sum)*8./(n*n);
+      for(int i=0;i<count;i++)power[i]+=jmax(0.,u[i]*u[i]+v[i]*v[i]-a[i]*u[i]*v[i])*8./(n*n);
     }
   }
   double db(int i)const{return 10*std::log10(jmax(1.e-10,power[i]/jmax(1,frames)));}

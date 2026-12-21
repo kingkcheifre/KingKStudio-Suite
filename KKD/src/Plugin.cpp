@@ -1,5 +1,16 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <BinaryData.h>
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+ #define NOMINMAX
+ #endif
+ #define Rectangle WinGdiRectangle
+ #include <windows.h>
+ #undef Rectangle
+ #undef min
+ #undef max
+ #undef DrawText
+#endif
 #include <array>
 #include <regex>
 #include <mutex>
@@ -30,6 +41,23 @@ int destination04(int i) {
                            3, 5, 5, 8, 8, 9, 9, 7, 6, 0, 10, 11, 12};
   return i < 26 ? paths[i] : 0;
 }
+const StringArray mixReadyNames{"Raw / Dry","Modern Metalcore","Deathcore","Hardcore","Nu Metal",
+                                 "Progressive Metal","Rock","Pop / R&B"};
+#include "MixerPreset.h"
+// v2.0.13/14 saved the unprocessed knobs and a separate processing offset.
+// Convert these once on recall so subsequent edits address the audible values.
+struct MixVoice { float low,air,comp,attack,trim; };
+static constexpr MixVoice mixReadyTable[][4]={
+  // kick                        snare                       toms                       metalwork
+  {{0,0,0,0,0},                  {0,0,0,0,0},                {0,0,0,0,0},                {0,0,0,0,0}},
+  {{2,6,.49f,.59f,-2},         {1,4,.48f,.54f,-1},        {2,3,.40f,.36f,-1},       {-4,3,.18f,.13f,-1}},
+  {{3,7,.67f,.74f,-3},         {2,5,.59f,.66f,-2},        {3,4,.55f,.50f,-2},       {-5,2,.27f,.19f,-1}},
+  {{2,3,.45f,.50f,-1},         {3,3,.57f,.70f,-1},        {2,2,.43f,.41f,-1},       {-3,2,.22f,.21f,-1}},
+  {{5,2,.56f,.42f,-2},         {1,5,.44f,.43f,-1},        {4,1,.48f,.32f,-1},       {-4,1,.24f,.08f,0}},
+  {{1,4,.28f,.40f,-1},         {1,3,.27f,.38f,-1},        {1,3,.22f,.32f,-1},       {-3,4,.10f,.10f,-2}},
+  {{3,2,.34f,.33f,-1},         {2,2,.31f,.35f,0},         {2,1,.26f,.24f,0},        {-2,2,.14f,.06f,-1}},
+  {{4,1,.40f,.20f,-1},         {-1,3,.36f,.18f,0},        {1,1,.30f,.12f,-1},       {-6,3,.20f,-.07f,-1}}
+};
 struct Strip {
   float start = 0, end = 1;
   int group = -1;
@@ -37,7 +65,7 @@ struct Strip {
   float p[NP] = {0, 0, 0, 0, 0, 0, 0, 0, 4, 0, .7f, .35f, 0};
   bool mute = false, solo = false, flip = false;
   int bus = 0;
-  float bass[2]{}, smooth[2]{}, env = 0, fast = 0;
+  float bass[6]{}, smooth[6]{}, env = 0, fast = 0;
 };
 struct Sample {
   Buf pcm;
@@ -186,6 +214,43 @@ struct Engine : AudioProcessor {
   }
   SharedResourcePointer<Library> lib;
   Strip mix[32];
+  std::atomic<int> mixReady{-1}; // legacy kits retain their exact processing
+  void applyMixer(int index){
+    if(!isPositiveAndBelow(index,int(std::size(drumMixes))))return;
+    const auto& style=drumMixes[index];
+    for(int i=0;i<=23;i++){
+      auto p=mix[i].p;
+      if(i>=20&&i<=22){
+        p[Gain]=i==20?style.overhead:i==21?style.room:style.master;
+        p[Pan]=p[Low]=p[Air]=p[Comp]=p[Punch]=p[Drive]=0;
+        if(index&&i==20){p[Low]=-2;p[Air]=.5f*style.cymbal.air;p[Comp]=style.cymbal.comp;}
+        if(i==21){p[Air]=style.roomAir;p[Comp]=style.roomComp;p[Drive]=style.roomComp*.2f;}
+        continue;
+      }
+      bool hat=i>=5&&i<=8, tom=i>=9&&i<=13;
+      auto& v=i<2?style.kick:i<5||i==23?style.snare:tom?style.tom:style.cymbal;
+      auto dest=destination04(i);
+      float trim=hat?-3.5f:i==4?-3.f:i==3?-1.f:i==17?-1.5f:i==19?-2.f:0.f;
+      p[Gain]=v.db+trim;
+      Strip base;stripDefaults(i,kit,base.p);
+      p[Pan]=jlimit(-.9f,.9f,base.p[Pan]*style.width);
+      p[Low]=v.low+(index&&tom&&i>=12?.8f:0.f);
+      p[Air]=v.air-(index&&hat?1.5f:index&&dest==9?.7f:0.f);
+      p[Comp]=v.comp;p[Punch]=v.attack;p[Drive]=v.drive;
+      p[Decay]=v.decay;p[OH]=v.oh;p[Room]=v.room;
+      // Some imported pieces only have distant microphones.
+      if(!index&&!zones[i].empty()){
+        bool close=false,over=false;
+        for(auto& z:zones[i]){close|=z.mic==0;over|=z.mic==1;}
+        if(!close){p[OH]=over?1:0;p[Room]=over?0:1;}
+      }
+    }
+    mixReady=index;
+  }
+  void selectMix(int index){
+    {const ScopedLock lock(getCallbackLock());applyMixer(index);}
+    updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
+  }
   std::atomic<float> meters[32]{}, flash[24]{};
   int groups = 0;
   bool separate = true, stereoOnly = false;
@@ -349,6 +414,7 @@ struct Engine : AudioProcessor {
     }
     for (int i = 0; i < 24; i++)
       mix[i].bus = oldBus[i];
+    if(mixReady>=0)applyMixer(mixReady.load());
   }
   static void stripDefaults(int i, int k, float *p) {
     float pans[] = {0,     0,    0,    0,    0,     -.34f, -.34f, -.34f, -.34f, -.38f,
@@ -397,7 +463,7 @@ struct Engine : AudioProcessor {
     alternate = 0;
     foot = -1;pedalAge=0;
     for (auto &a : mix) {
-      a.bass[0] = a.bass[1] = a.smooth[0] = a.smooth[1] = a.env = a.fast = 0;
+      std::fill_n(a.bass,6,0.f);std::fill_n(a.smooth,6,0.f);a.env=a.fast=0;
     }
     for (auto &a : flash)
       a = 0;
@@ -592,6 +658,7 @@ struct Engine : AudioProcessor {
       }
   }
   void processMix(Buf &out, int offset, int n) {
+    const int profile=mixReady.load();
     bool solo = false, ms = false;
     solo = mix[23].solo;
     for (int i = 0; i < 20; i++)
@@ -605,11 +672,20 @@ struct Engine : AudioProcessor {
     for (int step = 0; step < 24 + groups; step++) {
       int i = step == 23 + groups ? 22 : step >= 22 ? step + 1 : step;
       auto &ch = mix[i];
-      auto p = ch.p;
+      auto p=ch.p;
       if ((i >= 24 && gs && !ch.solo) || (gs && i < 24 && i != 22 && ch.group < 24) ||
           (i == 23 && solo && !ch.solo) || ch.mute || (i < 20 && solo && !ch.solo) ||
           (i >= 20 && i < 22 && ms && !ch.solo))
         continue;
+      // Skip only provably empty strips. Microphone sends and filter memory
+      // must be drained before a strip can sleep, including split returns.
+      const int base = i < 20 ? i * 2 : 120 + (i - 20) * 2;
+      auto emptyPair=[&](int c){return scratch.getMagnitude(c,0,n)==0.f&&scratch.getMagnitude(c+1,0,n)==0.f;};
+      if(ch.env==0&&ch.fast==0&&ch.bass[0]==0&&ch.bass[1]==0&&ch.smooth[0]==0&&ch.smooth[1]==0&&
+         emptyPair(base)&&(i>=20||(emptyPair(base+40)&&emptyPair(base+80)))){
+        meters[i]=meters[i].load()*.94f;
+        continue;
+      }
       int bus = stereoOnly ? 0 : ch.bus;
       bool grouped = i != 22 && i < 24 && ch.group >= 24 && ch.group < 24 + groups;
       if (grouped)
@@ -620,10 +696,16 @@ struct Engine : AudioProcessor {
       float g = Decibels::decibelsToGain(p[Gain], -59.9f) * (ch.flip ? -1 : 1), peak = 0;
       float bass = Decibels::decibelsToGain(p[Low]) - 1, bright = Decibels::decibelsToGain(p[Air]) - 1;
       float rel = std::exp(-1.f / float(.09 * sr)), fast = std::exp(-1.f / float(.006 * sr));
+      auto tone=[&](float x,int c){
+        ch.bass[c]+=lp*(x-ch.bass[c]);ch.smooth[c]+=hp*(x-ch.smooth[c]);
+        return x+bass*ch.bass[c]+bright*(x-ch.smooth[c]);
+      };
       for (int k = 0; k < n; k++) {
-        int base = i < 20 ? i * 2 : 120 + (i - 20) * 2;
+
         float level =
             jmax(std::abs(scratch.getSample(base, k)), std::abs(scratch.getSample(base + 1, k)));
+        if(profile>=0&&i<20)for(int mic:{40,80})
+          level=jmax(level,std::abs(scratch.getSample(base+mic,k)),std::abs(scratch.getSample(base+mic+1,k)));
         ch.env = jmax(ch.env * rel, level);
         ch.fast = jmax(ch.fast * fast, level);
         float f = g * (1 + p[Punch] * ch.fast / (.03f + ch.env)) /
@@ -631,15 +713,14 @@ struct Engine : AudioProcessor {
         for (int c = 0; c < 2; c++) {
           int ix = base + c;
           float x = scratch.getSample(ix, k);
-          ch.bass[c] += lp * (x - ch.bass[c]);
-          ch.smooth[c] += hp * (x - ch.smooth[c]);
           float vol = f * jmin(1.f, 1 + (c ? 1 : -1) * p[Pan]);
-          float y = (x + bass * ch.bass[c] + bright * (x - ch.smooth[c])) * vol;
+          float y = tone(x,c) * vol;
           if (p[Drive] > 0)
             y = y * (1 + p[Drive]) / (1 + p[Drive] * std::abs(y) * 2);
           if (i < 20) {
             for (int mic = 1; mic <= 2; mic++) {
-              float send = scratch.getSample(ix + mic * 40, k) * vol;
+              float raw = scratch.getSample(ix + mic * 40, k);
+              float send = (profile>=0?tone(raw,2*mic+c):raw)*vol;
               peak = jmax(peak, std::abs(send));
               if (bus && (!separate || (!mix[19 + mic].bus && mix[19 + mic].group < 24)))
                 y += send;
@@ -706,12 +787,19 @@ struct Engine : AudioProcessor {
     out.clear();
     if (panic05.exchange(false))
       silence();
-    for (int i = 0; i < 24; i++)
-      if (auto vel = padVel[i].exchange(0))
-        hit(i == 23 ? 40 : i, vel, false);
-    int tap = preview.exchange(-1);
-    if (tap >= 0)
-      hit(tap & 255, tap>255 ? jlimit(1,127,tap>>8) : 115, false);
+    // Consume editor auditions after host resets at sample zero, before
+    // the first nonempty render span. Later MIDI resets still silence voices.
+    auto renderSpan = [&](int from, int to) {
+      if (from == 0 && to > 0) {
+        for (int i = 0; i < 24; i++)
+          if (auto vel = padVel[i].exchange(0))
+            hit(i == 23 ? 40 : i, vel, false);
+        int tap = preview.exchange(-1);
+        if (tap >= 0)
+          hit(tap & 255, tap>255 ? jlimit(1,127,tap>>8) : 115, false);
+      }
+      render(from, to);
+    };
     double bpm = tempo;
     const bool synced = sync();
     bool run = !synced && play, transport = false;
@@ -767,7 +855,7 @@ struct Engine : AudioProcessor {
         int a = j < count ? events[j].first : n,
             b = it == midi.end() ? n : jmax(0, (*it).samplePosition - start);
         int next = jmin(a, b);
-        render(cursor, next);
+        if (start == 0) renderSpan(cursor, next); else render(cursor, next);
         cursor = next;
         if (a <= b && j < count) {
           auto h = events[j++].second;
@@ -782,7 +870,7 @@ struct Engine : AudioProcessor {
           ++it;
         }
       }
-      render(cursor, n);
+      if (start == 0) renderSpan(cursor, n); else render(cursor, n);
       processMix(out, start, n);
       if (audition)
         for (int k = 0; k < n && listenPos < audition->pcm.getNumSamples();
@@ -1027,6 +1115,7 @@ struct Engine : AudioProcessor {
   std::unique_ptr<XmlElement> state(File folder = {}) {
     auto x = std::make_unique<XmlElement>("KingKDrums");
     x->setAttribute("kit", kit);
+    if(mixReady>=0){x->setAttribute("mixReady",mixReady.load());x->setAttribute("mixerSnapshot",true);}
     x->setAttribute("mode", mode);
     x->setAttribute("map", mapText());
     x->setAttribute("human", human);
@@ -1132,7 +1221,9 @@ struct Engine : AudioProcessor {
         }
       }
     const ScopedLock lock(getCallbackLock());
+    mixReady=-1;
     factory(jlimit(0, 3, x.getIntAttribute("kit")));
+    mixReady=jlimit(-1,7,x.getIntAttribute("mixReady",-1));
     missing = lost;
     separate = x.getBoolAttribute("routing04");
     stereoOnly = x.getBoolAttribute("stereoOnly");
@@ -1199,6 +1290,16 @@ struct Engine : AudioProcessor {
       clips = patterns();
     else if (!x.getBoolAttribute("groove05"))
       modern(clips);
+    if(mixReady>=0&&!x.getBoolAttribute("mixerSnapshot")){
+      for(int i=0;i<24;i++)if(i<20||i==23){
+        auto p=mix[i].p;
+        auto v=mixReadyTable[mixReady.load()][i<2?0:i<5||i==23?1:i>=9&&i<=13?2:3];
+        float base[NP]{};stripDefaults(i,kit,base);
+        auto adjust=[&](int k,float target){p[k]=jlimit(lo[k],hi[k],target+p[k]-base[k]);};
+        adjust(Low,v.low);adjust(Air,v.air);adjust(Comp,v.comp);adjust(Punch,v.attack);
+        adjust(Drive,0);if(p[Gain]>-59.9f)p[Gain]+=v.trim;
+      }
+    }
     pattern = jlimit(0, int(clips.size()) - 1, x.getIntAttribute("pattern"));
     return true;
   }

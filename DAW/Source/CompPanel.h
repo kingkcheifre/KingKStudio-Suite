@@ -28,7 +28,7 @@ void openCompressor(int i){
       auto& ch=*engine.graph.channels[i];fn(ch.lane.comp,ch.compressor);
     }
   };
-  panel.transport=[this]{engine.play(!engine.playing.load());};
+  panel.transport=[this]{if(!recording())run();};
   panel.meter=[access]{CompStats result;access([&](auto&,auto& dsp){result=dsp.stats;});return result;};
   panel.apply=[access](const Comp& c){access([&](auto& live,auto&){live=c;});};
   panel.compare=[access](bool v){access([&](auto&,auto& dsp){dsp.audition=v;});};

@@ -1,31 +1,11 @@
-# The Crown Update gallery
+# Feature Showcase
 
-Captured in KingKStudio Suite v2.0.1 on Windows. Select any image for the full-size file.
+![Workspace](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Workspace.png)
 
-[![Workspace](gallery/Workspace.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Workspace.png)
+[Theme variations](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Theme-1.png) · [Blue](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Theme-2.png) · [Violet](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Theme-3.png)
 
+![Royal Suite](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Royal-Suite.png)
 
-[![Beat Rack](gallery/Beat-Rack.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Beat-Rack.png)
+![All conventional effects](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Royal-and-Crown-FX.png)
 
-[![Hosted CrownBass](gallery/Hosted-CrownBass.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Hosted-CrownBass.png)
-
-[![Hosted CrownGuitar](gallery/Hosted-CrownGuitar.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Hosted-CrownGuitar.png)
-
-[![Hosted KingKDrums](gallery/Hosted-KingKDrums.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Hosted-KingKDrums.png)
-
-[![Hosted KingKGuitar](gallery/Hosted-KingKGuitar.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Hosted-KingKGuitar.png)
-
-[![Hosted KingKVox](gallery/Hosted-KingKVox.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Hosted-KingKVox.png)
-
-[![Library](gallery/Library.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Library.png)
-
-[![Mixer](gallery/Mixer.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Mixer.png)
-
-[![Piano Roll](gallery/Piano-Roll.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Piano-Roll.png)
-
-[![Playlist Automation](gallery/Playlist-Automation.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Playlist-Automation.png)
-
-
-[![Recording](gallery/Recording.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Recording.png)
-
-[![Splash](gallery/Splash.png)](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.1/Splash.png)
+The release includes individual processor views, Crown review and mastering, plugin hosting, sample editing, navigation and Learning Center images. All showcase images are captured from the application.

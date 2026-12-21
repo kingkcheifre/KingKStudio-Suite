@@ -19,7 +19,7 @@ const Colour white(0xfff3f2fa),muted(0xffb8b7c6),base(0xff101015),well(0xff0b0c1
 // JUCE scales the complete control tree, keeping pointer hit tests in design coordinates.
 inline void initialSize(AudioProcessorEditor& e,int w,int h,String product) {
   auto* display=Desktop::getInstance().getDisplays().getPrimaryDisplay();
-  double fit=display?jmin(.87,display->userArea.getWidth()*.76/w,(display->userArea.getHeight()-50)*.76/h):.82;
+  double fit=display?jmin(1.,display->userArea.getWidth()*.91/w,(display->userArea.getHeight()-50)*.90/h):.82;
   auto scale=jlimit(.24,1.,fit);
   if(juce::JUCEApplicationBase::isStandaloneApp()){
     double remembered=pref(product).getSiblingFile("editor-scale-rc1.txt").loadFileAsString().getDoubleValue();
@@ -45,7 +45,10 @@ template<class Surface,int W,int H> struct InstrumentFrame final:AudioProcessorE
   void paint(Graphics& g) override {g.fillAll(base);}
   void resized() override {
     float k=jmin(getWidth()/float(W),getHeight()/float(H));
-    if(k>0)surface.setTransform(AffineTransform::scale(k).translated((getWidth()-k*W)*.5f,(getHeight()-k*H)*.5f));
+    if(k>0){
+      surface.setSize(roundToInt(getWidth()/k),roundToInt(getHeight()/k));
+      surface.setTransform(AffineTransform::scale(k));
+    }
   }
   ~InstrumentFrame() override {storeSize(*this,W,name);}
 };

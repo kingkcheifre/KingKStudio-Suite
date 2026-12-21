@@ -10,6 +10,7 @@ inline Image crownLogo(){
   static auto img=ImageFileFormat::loadFrom(File::getSpecialLocation(File::currentExecutableFile).getSiblingFile("Crown.png"));
   return img;
 }
+#include "StudioGuide.h"
 #include "Mastering.h"
 #include "CompView.h"
 struct Desk : Component, Timer, FileDragAndDropTarget {
@@ -46,12 +47,12 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       int w = b.getWidth(), h = b.getHeight();
       if (b.getComponentID() == "strip") {
         g.setColour(b.getToggleState() ? Colours::white : ink);
-        g.setFont(font(s.length() == 1 ? 14 : 13, true));
+        g.setFont(font(s.length() == 1 ? 16 : 14, true));
         g.drawFittedText(s, b.getLocalBounds().reduced(1, 0), Justification::centred, 1, .72f);
         return;
       }
       if (b.getComponentID() == "transport") {
-        auto c = s == "Play" ? mint : ink;
+        auto c = s == "Play" ? mint : s == "Pause" ? Colour(0xffffc46b) : s == "Record" ? red : ink;
         g.setColour(c);
         float y = h * .5f;
         if (s == "Play") {
@@ -161,6 +162,8 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   } skin;
   Engine engine;
   Library lib;
+  uint64 projectRevision=0;
+  Array<File> engineeringReferences;
   Song song;
   File session;
   std::vector<Song> past, future;
@@ -195,7 +198,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   } tempo;
   TextButton tap{"Tap"}, signature{"4/4"};
   double lastTap = 0;
-  Slider gain, pan, master;
+  ValueControl gain, pan, master;
   Label trackName;
   String message = "Drop an audio file on the timeline or choose Demo.";
   String deviceName, details;
@@ -215,6 +218,24 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     sendLookAndFeelChange();
     repaint();
   }
+  struct CaptionButton : TextButton {
+    int kind;
+    CaptionButton(int i):kind(i){
+      setName(i==0?"Minimize":i==1?"Maximize or restore":"Close");
+      setTooltip(getName());setWantsKeyboardFocus(false);
+    }
+    void paintButton(Graphics& g,bool over,bool down)override{
+      if(over||down){
+        g.setColour(kind==2?Colours::firebrick:Colours::white.withAlpha(down?.22f:.12f));
+        g.fillRoundedRectangle(getLocalBounds().toFloat(),4.f);
+      }
+      g.setColour(Colours::white.withAlpha(over?1.f:.85f));
+      if(kind==0)g.drawLine(9,18,21,18,1.5f);
+      else if(kind==2){g.drawLine(10,9,20,19,1.6f);g.drawLine(10,19,20,9,1.6f);}
+      else if(getToggleState()){g.drawRect(12,8,10,10);g.setColour(Suite::base);g.fillRect(9,11,10,10);g.setColour(Colours::white);g.drawRect(9,11,10,10);}
+      else g.drawRect(10,9,11,11);
+    }
+  } caption[3]{{0},{1},{2}};
   void btn(TextButton &b, R r, String tip, std::function<void()> fn, bool toggle = false) {
     addAndMakeVisible(b);
     b.setBounds(r);
@@ -227,7 +248,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     };
   }
   void toggle(Button &b, bool on) { b.setToggleState(on, dontSendNotification); }
-  void knob(Slider &s, int x, int y, double lo, double hi, String units, double reset,
+  void knob(ValueControl &s, int x, int y, double lo, double hi, String units, double reset,
             std::function<void(float)> fn) {
     addAndMakeVisible(s);
     s.setBounds(x, y, 79, 90);
@@ -237,7 +258,8 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     s.setTextValueSuffix(units);
     s.setDoubleClickReturnValue(true, reset);
     s.setVelocityModeParameters(.7, 1, 0, true, ModifierKeys::shiftModifier);
-    s.setTooltip("Type a value, Shift-drag for fine control or double-click to reset");
+    s.parameter(&s==&pan?"Pan":&s==&master?"Master volume":"Gain",units);
+    s.setTooltip("Double-click to enter a value, middle-click to reset, Shift-drag for fine control");
     s.onDragStart = [this] { remember(); };
     s.onValueChange = [this, &s, fn] {
       if (!s.isMouseButtonDown())
@@ -246,17 +268,32 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       changed();
     };
   }
+  std::unique_ptr<Song> mixerPreview;
+std::unique_ptr<StudioGuide> studioGuide, learningGuide;
+void showStudioGuide(bool learning=false){
+  auto& guide=learning?learningGuide:studioGuide;
+  if(!guide)guide=std::make_unique<StudioGuide>(learning);
+  if(!guide->isVisible())guide->centreWithSize(guide->getWidth(),guide->getHeight());
+  guide->setVisible(true);
+  guide->toFront(true);
+}
 #include "Panels.h"
 #include "TrackTools.h"
 #include "WritePanel.h"
 #include "CompPanel.h"
 #include "AssistPanel.h"
   Desk(bool useHardware) : hardware(useHardware) {
+    roll.learnTool=[this](String title){
+      showStudioGuide(true);
+      if(learningGuide)learningGuide->openLesson(title);
+    };
     roll.rangeAction=[this](int cmd){
       if(recording()||job)return;
       if(cmd==4){roll.saveHighlight(0,0);return;}
       auto cue=patternCue();
       if(cmd==3){renderMenu(&cue);return;}
+      if(cmd==5){if(!patternMode)setMode(true);paused=false;publish();return;}
+      song.loop=cmd==2;toggle(loop,song.loop);
       beat.pattern.setProperty("rangeOnce",cmd==1,nullptr);
       setMode(true);engine.seek(cue.inPoint);returnPoint=cue.inPoint;started=true;engine.play(true);
     };
@@ -266,7 +303,10 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     initPages();
     dock();
     initWindows();
-    seed();
+    readPreferences();
+    if(!startupType)seed();else{bind();ensureStrips(10);syncRoll();}
+    if(startupType==2||preferWorkspace)applyWorkspace(true);
+    else if(preferencesFile().existsAsFile())resetLayout();
     for (auto b : {&play, &stop, &record})
       b->setComponentID("transport");
     int theme = Suite::read("KingKStudio DAW", 0);
@@ -291,7 +331,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     btn(folder, {769, 16, 65, 34}, "Show recorded WAV files", [] { sub("Recordings").revealToUser(); });
     btn(prefs, {1135, 16, 125, 34}, "Choose driver, channels and latency", [this] { setup(!settings); });
     btn(play, {20, 82, 77, 42}, "Play or resume", [this] { playNow(); });
-    btn(stop, {103, 82, 70, 42}, "Finish a take or return to the beginning", [this] { halt(); });
+    btn(stop, {103, 82, 70, 42}, "Return to playback start. Stop again for the beginning.", [this] { stopButton(); });
     btn(record, {179, 82, 87, 42}, "Record dry audio using the right panel", [this] { capture(); });
     record.setColour(TextButton::buttonColourId, Colour(0xff92364b));
     btn(minus, {516, 86, 28, 34}, "Reduce tempo by one", [this] { setTempo(song.bpm - 1); });
@@ -353,7 +393,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       for(int n:{0,10,20,30,40,50,60,70,80,90,100,125,150,175,200})m.addItem(n+1,String(n)+"%",true,n==roundToInt(engine.clickLevel.load()*100));
       menu(m,[this,prefsClick](int n){if(n){clickVolume(n-1);prefsClick.replaceWithText(String(n-1));}});};
     btn(
-        loop, {774, 86, 66, 34}, "Repeat the full song on playback",
+        loop, {774, 86, 66, 34}, "Repeat the highlighted range or the full song",
         [this] {
           song.rangeOnly=false;song.loop = loop.getToggleState();
           changed();
@@ -438,20 +478,29 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     if (hardware) {
       auto xml = parseXML(root().getChildFile("devices.xml"));
       auto err = engine.devices.initialise(2, 2, xml.get(), true);
-      if(!xml&&err.isEmpty())if(auto* dev=engine.devices.getCurrentAudioDevice()){
-        auto prior=engine.devices.getAudioDeviceSetup(),wanted=prior;
-        if(dev->getAvailableSampleRates().contains(44100.0))wanted.sampleRate=44100.;
-        wanted.bufferSize=nearestBuffer(dev->getAvailableBufferSizes(),prior.bufferSize);
-        if(engine.devices.setAudioDeviceSetup(wanted,false).isNotEmpty()){
-          wanted.bufferSize=0;if(engine.devices.setAudioDeviceSetup(wanted,false).isNotEmpty())engine.devices.setAudioDeviceSetup(prior,false);
-        }
+      // JUCE may fall back to a default device when restoring fails. Do not
+      // overwrite the saved selection with that fallback on shutdown.
+      if (xml) {
+        const auto actual = engine.devices.getAudioDeviceSetup();
+        const auto rate = xml->getDoubleAttribute("audioDeviceRate");
+        const auto size = xml->getIntAttribute("audioDeviceBufferSize");
+        const auto output = xml->getStringAttribute("audioOutputDeviceName");
+        const auto driver = xml->getStringAttribute("deviceType");
+        deviceRestorePending = err.isNotEmpty() || !engine.devices.getCurrentAudioDevice()
+          || (driver.isNotEmpty() && driver != engine.devices.getCurrentAudioDeviceType())
+          || (output.isNotEmpty() && output != actual.outputDeviceName)
+          || (rate > 0 && std::abs(rate - actual.sampleRate) > .01)
+          || (size > 0 && size != actual.bufferSize);
       }
       engine.devices.addAudioCallback(&engine);
       if (err.isNotEmpty())
         message = err;
       refreshDevice();
       if (!outCount && err.isEmpty()) finishSwitch();
-      if (!outCount || err.isNotEmpty())
+      if (deviceRestorePending) {
+        message = "Saved audio settings could not be restored. Select a supported configuration in Audio setup.";
+        setup(true);
+      } else if (!outCount || err.isNotEmpty())
         setup(true);
       else if (!xml)
         message = "Ready    /    Choose Audio setup to change the device or input channels.";
@@ -462,6 +511,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     startTimerHz(25);
   }
   ~Desk() override {
+    closeAssistants();
     stopTimer();
     releaseKeys();
     closeEditors();
@@ -477,6 +527,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   }
   using DeviceSetup = AudioDeviceManager::AudioDeviceSetup;
   DeviceSetup workingSetup, entrySetup;
+  bool deviceRestorePending = false;
   String workingDriver, entryDriver;
   bool restoreMonitor = false;
   int entrySource = 0;
@@ -538,7 +589,8 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     }
   }
   void saveDevice() {
-    if (!outputReady() || !engine.outputReceived) return;
+    if (deviceRestorePending || !outputReady() || !engine.outputReceived) return;
+    root().createDirectory();
     if (auto xml = engine.devices.createStateXml())
       xml->writeTo(root().getChildFile("devices.xml"));
   }
@@ -567,11 +619,13 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     } else {
       ports.setViewedComponent(nullptr, false);
       selector.reset();
+      // Leaving Audio setup explicitly accepts the displayed configuration.
+      if (leaving && outputReady()) deviceRestorePending = false;
       if (leaving) finishSwitch();
       else refreshDevice();
     }
     for (auto *child : getChildren())
-      if(child!=writer.get()&&child!=compPanel.get()&&child!=studio.get())child->setVisible(!show);
+      if(child!=writer.get()&&child!=compPanel.get()&&child!=studio.get()&&child!=&caption[0]&&child!=&caption[1]&&child!=&caption[2])child->setVisible(!show);
     ports.setVisible(show);
     done.setVisible(show);
     prefs.setVisible(true);
@@ -637,16 +691,21 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     }
     tempo.setText(String(song.bpm, song.bpm == int(song.bpm) ? 0 : 2), false);
   }
-  void changed() {
+  void changed(int splitSource=-1) {
+    song.suite.engineerApproved=false;
+    ++projectRevision;
     refreshNames();
     beat.barSteps = roll.barSteps = song.numerator * 16 / song.denominator;
     song.active = beat.pattern["id"].toString();
     syncRoll();
     dirty = true;
-    publish();
+    if(splitSource>=0&&engine.appendSlice(song,splitSource)){
+      updateExtent();publishedSource=transportSource();
+    }else publish();
     repaint();
   }
   void remember() {
+    ++projectRevision;
     if (past.size() >= 24)
       past.erase(past.begin());
     past.push_back(song);
@@ -658,6 +717,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     auto &dst = redoAction ? past : future;
     if (src.empty() || recording())
       return;
+    ++projectRevision;
     releaseKeys();
     closeEditors();
     engine.armed = -1;
@@ -674,7 +734,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     sync();
     changed();
   }
-  void sync() {
+  void sync(bool publishNow=true) {
     beat.barSteps = roll.barSteps = song.numerator * 16 / song.denominator;
     song.assignMedia();
     refreshPage();
@@ -695,7 +755,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     toggle(count, song.preRoll);
     toggle(metro, song.click);
     toggle(loop, song.loop);
-    publish();
+    if(publishNow)publish();
     repaint();
   }
   void selectLast() {
@@ -723,6 +783,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       message = "Recording dry WAV / Stop finishes this take.";
   }
   void halt() {
+    releaseKeys();
     bool taking = recording();
     engine.play(false);
     auto tracks = engine.finish(lib);
@@ -749,12 +810,13 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
                              : "Take saved / click the ruler to start a new pass.";
     }
     if (!taking) {
-      engine.seek(started ? returnPoint : 0);
-      origin = jmax(0., engine.cursor.load() - span() * .1);
+      blankAnchor=-1;stopArmed=true;
+      engine.seek(returnPoint,patternMode?0:songExtent);
+      syncPosition();
     }
     paused = started = false;
   }
-  void replace(bool demoMode, File file = {}) {
+  void replace(bool demoMode, File file = {},int kind=0) {
     if (recording())
       return;
     if (dirty) {
@@ -765,27 +827,71 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
                       .withButton("Discard edits")
                       .withButton("Cancel")
                       .withAssociatedComponent(this);
-      AlertWindow::showAsync(opts, [w = SafePointer<Desk>(this), demoMode, file](int r) {
+      AlertWindow::showAsync(opts, [w = SafePointer<Desk>(this), demoMode, file,kind](int r) {
         if (!w)
           return;
         if (r == 1)
           w->store();
         else if (r == 2)
-          w->install(demoMode, file);
+          w->install(demoMode, file,kind);
       });
       return;
     }
-    install(demoMode, file);
+    install(demoMode, file,kind);
   }
-  void install(bool demoMode, File file) {
+  struct Loading final : Component {
+    Desk& d;
+    String status;
+    float amount=0;
+    double previous=-100;
+    explicit Loading(Desk& owner):d(owner){}
+    void update(String text,float fraction,bool force=false){
+      auto now=Time::getMillisecondCounterHiRes();
+      if(!force&&now-previous<60)return;
+      previous=now;status=text;amount=fraction;
+      repaint();
+      if(auto* peer=getPeer())peer->performAnyPendingRepaintsNow();
+    }
+    void paint(Graphics& g)override{
+      g.fillAll(Colours::black.withAlpha(.32f));
+      auto box=getLocalBounds().toFloat().withSizeKeepingCentre(366,106);
+      g.setColour(d.panel);g.fillRoundedRectangle(box,8);
+      g.setColour(d.skin.accent);g.drawRoundedRectangle(box,8,1);
+      auto content=box.reduced(18,13);
+      g.setFont(d.skin.font(16,true));g.drawText("Loading project",content.removeFromTop(27),Justification::centredLeft);
+      g.setColour(d.ink);g.setFont(d.skin.font(14));g.drawText(status,content.removeFromTop(30),Justification::centredLeft);
+      auto bar=content.removeFromBottom(6);
+      g.setColour(d.ink.withAlpha(.16f));g.fillRoundedRectangle(bar,3);
+      g.setColour(d.skin.accent);g.fillRoundedRectangle(bar.withWidth(bar.getWidth()*amount),3);
+      if(suiteProbe&&isShowing()&&getPeer()&&getScreenBounds().contains(d.getScreenBounds().getCentre()))++d.loadPaints;
+    }
+  };
+  int loadPaints=0;
+  void install(bool demoMode, File file,int kind=0) {
+    Loading loading(*this);
+    loadPaints=0;
+    if(file!=File()){
+      // Direct2D defers paint until this message returns. Give just this
+      // temporary chrome-free layer a synchronous software surface.
+      loading.setBounds(getScreenBounds());
+      loading.addToDesktop(ComponentPeer::windowIsTemporary|ComponentPeer::windowIgnoresKeyPresses);
+      if(auto* peer=loading.getPeer()){
+        int sw=peer->getAvailableRenderingEngines().indexOf("Software Renderer");
+        if(sw>=0)peer->setCurrentRenderingEngine(sw);
+      }
+      loading.setVisible(true);loading.toFront(false);
+      loading.update("Reading session",.02f,true);
+    }
     releaseKeys();
     halt();
     engine.seek(0);
-    songCursor = 0;
+    songCursor=patternCursor=returnPoint=0;stopArmed=false;auditionSteps=0;blankAnchor=-1;
     engine.monitor = false;
     engine.hear(Lane{});
     Song next;
-    if (file != File() && !lib.load(file, next)) {
+    if (file != File() && !lib.load(file, next,[&](int i,int total){
+      loading.update("Reading audio   "+String(i+1)+" / "+String(total),.04f+.48f*i/jmax(1,total));
+    })) {
       message = "Could not read this session. Current project kept.";
       return;
     }
@@ -799,6 +905,9 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     engine.armed = -1;
     audioSource.clear();placement={};
     picks.clear();cpPatterns.clear();cpCurves.clear();cpAudio.clear();song = std::move(next);
+    closeAssistants();++projectRevision;autosaved=Time::getMillisecondCounter();
+    engineeringReferences.clear();
+    unsavedId=Uuid().toString();
     session = file;recentProject(file);
     soundWindow.hide();
     instrumentWindow.hide();
@@ -814,14 +923,25 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       if (t.file != File() && !t.data)
         message = "Missing audio / select its lane and choose Relink.";
     if (!demoMode && file == File()) {
-      seed();
+      if(kind==0)seed();else{bind();ensureStrips(10);}
       const bool showRecording = guide;
       resetLayout();
       guide = showRecording;
+      if(kind==2)applyWorkspace(true);
     } else
       openView(0);
-    for (auto &t : song.lanes)
+    int loadedTracks=0;
+    for (auto &t : song.lanes){
+      if(file!=File()){
+        ++loadedTracks;int total=int(song.lanes.size());
+        loading.update("Restoring mixer   "+String(loadedTracks)+" / "+String(total),.53f+.41f*loadedTracks/jmax(1,total),loadedTracks==1);
+      }
       activate(t);
+    }
+    if(file!=File())loading.update("Preparing playback",.96f,true);
+    if(!song.masterSpace->slots.empty()){
+      Lane bus;bus.rack=song.masterSpace;activate(bus);bus.rack->rate=engine.sr;
+    }
     bind();
     if (auto p = song.patterns.getChildWithProperty("id", song.active); p.isValid())
       beat.choose(p);
@@ -865,6 +985,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       return;
     }
     session = file;
+    autosaved=Time::getMillisecondCounter();
     recentProject(file);
     dirty = false;
     message = "Saved   /   " + file.getFileName();
@@ -925,14 +1046,41 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     message = "Linked " + file.getFileName() + " / keep the source file available.";
   }
   bool isInterestedInFileDrag(const StringArray &) override { return !job && !settings && !recording(); }
+  void importAligned(const StringArray& files,int rowIndex,double start){
+    if(job||settings||recording()||rowIndex<0)return;
+    std::vector<Lane> batch;
+    for(auto& path:files){
+      Lane l;l.file=File(path);
+      if(!lib.read(l))continue;
+      if(rowIndex>=trackCount()||song.lanes.size()+batch.size()>=512){
+        message="Not enough lanes for this drop";return;
+      }
+      l.start=start;l.playlistRow=rowIndex++;l.name=l.file.getFileNameWithoutExtension();
+      l.colour=int((song.lanes.size()+batch.size())%6);
+      batch.push_back(std::move(l));
+    }
+    if(batch.empty()){message="No supported audio to import";return;}
+    remember();
+    for(auto& l:batch)song.lanes.push_back(std::move(l));
+    engine.seek(start);selectLast();changed();openView(0);
+    message=String(int(batch.size()))+" aligned tracks / "+String(files.size()-int(batch.size()))+" skipped";
+  }
   void filesDropped(const StringArray &files, int x, int y) override {
+    if(files.size()>1&&audioTarget({x,y})==0){
+      StringArray audio;
+      for(auto& path:files)if(File(path).hasFileExtension("wav;aif;aiff;mp3;flac;ogg"))audio.add(path);
+      if(audio.size()==files.size()){
+        auto pt=windows[0].body.getLocalPoint(this,Point<int>{x,y});
+        importAligned(audio,laneAt(pt.y),snapTime(secondsAt(pt.x)));return;
+      }
+    }
     for (auto &path : files) {
       picked = File(path);
       dropAt({x, y});
     }
   }
   bool keyPressed(const KeyPress &key) override {
-    if(dragging && key==KeyPress::escapeKey){ dragging=false;draggingFactory=draggingPlugin=-1;repaint();return true; }
+    if(dragging && key==KeyPress::escapeKey){ dragging=false;draggingNative=draggingFactory=draggingPlugin=-1;repaint();return true; }
     if (job)
       return true;
     auto *c = Component::getCurrentlyFocusedComponent();
@@ -993,6 +1141,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       return true;
     }
     if (key == KeyPress::spaceKey) {
+      if(c&&(dynamic_cast<ComboBox*>(c)||c->findParentComponentOfClass<ComboBox>()))return false;
       run();
       return true;
     }
@@ -1011,6 +1160,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   }
   // Placement is a reference to a live clip, never a cached copy of its audio or plug-ins.
   String audioSource;
+  int automationSource=-1;
   int sourceLane() const {
     if (audioSource.isNotEmpty())
       for (int j=0;j<int(song.lanes.size());++j) {
@@ -1021,7 +1171,8 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   }
   static constexpr int rail=16;
   int scrolling=0, thumbOffset=0;
-  bool trimming=false;
+  bool trimming=false,trimLeft=false;
+  double savedPhase=0,savedHead=0,savedTail=0;
   double originalLength=0, dragSpan=0;
   int arrFloor() const { return windows[0].body.getHeight()-rail; }
   int lastFirst() {
@@ -1035,8 +1186,18 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   R railRect(int axis) const {
     return axis==1 ? R(x0,arrFloor(),x1-x0,rail) : R(x1,top,rail,jmax(1,arrFloor()-top));
   }
+  R railTrack(int axis)const{
+    auto r=railRect(axis);
+    if((axis==1?r.getWidth():r.getHeight())<rail*2+24)return r;
+    return axis==1?r.reduced(rail,0):r.reduced(0,rail);
+  }
+  void stepRail(int axis,int delta){
+    if(axis==1)origin=jlimit(0.,pageLimit(),origin+delta*span()*.125);
+    else first=jlimit(0,lastFirst(),first+delta);
+    refreshCursor();windows[0].body.repaint();
+  }
   R handle(int axis) {
-    R r=railRect(axis);
+    R r=railTrack(axis);
     bool h=axis==1;
     int len=h?r.getWidth():r.getHeight();
     double ratio=h?span()/(span()+pageLimit()):double(trackCount()-lastFirst())/trackCount();
@@ -1046,7 +1207,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   }
   void scrollPlaylist(const MouseEvent& e) {
     bool h=scrolling==1;
-    R r=railRect(scrolling), t=handle(scrolling);
+    R r=railTrack(scrolling), t=handle(scrolling);
     int distance=h?r.getWidth()-t.getWidth():r.getHeight()-t.getHeight();
     double p=jlimit(0.,1.,double((h?e.x-r.getX():e.y-r.getY())-thumbOffset)/jmax(1,distance));
     if(h) origin=p*pageLimit(); else first=roundToInt(p*lastFirst());
@@ -1059,6 +1220,10 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     origin=jmax(0.,anchor-fraction*span());
     windows[0].body.repaint();
   }
+  bool headAt(int x,double begin,double duration) const {
+    double dx=x-x0-(begin-origin)*(x1-x0)/span();
+    return begin>=origin&&dx>=-0.01&&dx<=jmin(8.,duration*(x1-x0)/span()*.48);
+  }
   bool tailAt(int x,double end) const {
     double gap=(end-origin)*(x1-x0)/span()-(x-x0);
     return x>x0+5 && gap>=-2 && gap<=8;
@@ -1070,13 +1235,13 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     if(i<0)return 0;
     int b=top;
     for(int k=first;k<=i;++k)b+=heightOf(k);
-    if(b-y<=5 && (x<x0 || findClip(i,secondsAt(x))<0))return 10;
+    if(b-y<=5 && x<x0-5)return 10;
     if(x<x0)return 0;
     if(tool==0){
       auto at=secondsAt(x);
       int c=findClip(i,at), m=mediaAt(i,at);
-      if(c>=0){auto& inst=song.clips[c];if(tailAt(x,inst.start+song.length(inst)))return 9;}
-      else if(m>=0){auto& l=song.lanes[m];if(fadeHit(l,x,y-b+heightOf(i)))return 9;if(l.data && tailAt(x,l.start+l.length()))return 9;}
+      if(c>=0){auto& inst=song.clips[c];if(headAt(x,inst.start,song.length(inst))||tailAt(x,inst.start+song.length(inst)))return 9;}
+      else if(m>=0){auto& l=song.lanes[m];if(fadeHit(l,x,y-b+heightOf(i)))return 9;if(l.data && (headAt(x,l.start,l.length())||tailAt(x,l.start+l.length())))return 9;}
     }
     return tool;
   }
@@ -1114,7 +1279,66 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   }
   void setTool(int n){ tool=n;refreshCursor();windows[0].body.repaint(); }
   double span() const { return dragSpan>0 ? dragSpan : jmax(16 * 240 / song.bpm / 4, song.end() * 1.025) / zoom; }
-  double grabAt = 0;
+  double grabAt = 0, clipGrabSeconds = 0;
+  double clipGrabFraction=0;
+  double dragTime(float x)const{return origin+(double(x)-x0)*span()/(x1-x0);}
+  void grabClipAt(double start,const MouseEvent& e,int track){
+    grabAt=start;clipGrabSeconds=dragTime(e.position.x)-start;
+    int y=top;
+    for(int k=first;k<track;++k)y+=heightOf(k);
+    clipGrabFraction=jlimit(0.,1.,(double(e.position.y)-y)/heightOf(track));
+  }
+  double clipEdgeTime=0,clipRowCarry=0;
+  void scrollHeldClip(Point<float> point){
+    double now=Time::getMillisecondCounterHiRes();
+    if(clipEdgeTime==0){
+      Component::beginDragAutoRepeat(16);
+      clipEdgeTime=now;
+      clipRowCarry=0;
+    }
+    double dt=jlimit(0.,.08,(now-clipEdgeTime)*.001);
+    clipEdgeTime=now;
+    auto edge=[](double p,int start,int end){
+      double zone=jlimit(1.,40.,(end-start)*.25);
+      if(end-start<2)return 0.;
+      return jlimit(-1.,1.,(p-jlimit(start+zone,end-zone,p))/zone);
+    };
+    double dx=edge(point.x,x0,x1),dy=edge(point.y,top,arrFloor());
+    origin=jmax(0.,origin+dt*dx*span()*.65);
+    if(!dy||dy*clipRowCarry<0)clipRowCarry=0;
+    clipRowCarry+=dt*dy*12.;
+    int shift=int(clipRowCarry);
+    if(shift){
+      first=jlimit(0,lastFirst(),first+shift);
+      clipRowCarry-=shift;
+    }
+  }
+  void moveClipAt(const MouseEvent& e,bool release=false){
+    auto point=release?e.position:PatternEditor::liveDragPoint(windows[0].body,e);
+    if(!release)scrollHeldClip(point);
+    double next=jmax(0.,dragTime(jlimit(float(x0),float(x1),point.x))-clipGrabSeconds);
+    if(std::abs(next-grabAt)<1.e-9)next=grabAt;
+    else if(!e.mods.isShiftDown())next=snapTime(next);
+    // Snap to the nearest corresponding grab point, including variable-height lanes.
+    int target=-1;
+    double best=1.e30;
+    for(int k=first,y=top;k<trackCount()&&y<arrFloor();++k){
+      int h=heightOf(k);
+      double distance=std::abs(y+h*clipGrabFraction-point.y);
+      if(distance>=best)break;
+      target=k;best=distance;y+=h;
+    }
+    if(multiDrag){
+      movePicks(next-grabAt,target<0?0:target-placeRow);
+    }else if(isPositiveAndBelow(dragClip,int(song.clips.size()))){
+      auto& clip=song.clips[dragClip];clip.start=next;
+      if(target>=0)clip.track=target;
+    }else if(dragLane==chosen&&projectLoaded()){
+      lane().start=next;
+      if(target>=0)lane().playlistRow=target;
+    }
+    windows[0].body.repaint();
+  }
   int dragLane = -1;
   bool moved = false;
   int sizing = -1, oldHeight = 0;
@@ -1139,21 +1363,25 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     if (!projectLoaded())
       return;
     auto &t = lane();
+    at=snapTime(at);
     double cut = at - t.start;
     if (!t.data || t.reverse || cut <= 0 || cut >= t.length()) {
       message = "Choose a point inside a forward audio clip.";
       return;
     }
+    const bool reuse=!patternMode&&!recording()&&!mixerPreview&&transportReady();
     remember();
     Lane b = t;
     b.offset += cut * t.ratio();
     b.trim = t.length() - cut;
     b.start = at;
+    b.cutHead+=cut;b.fadeLead+=cut;
+    t.cutTail+=b.trim;t.fadeTrail+=b.trim;
     t.trim = cut;
-    cloneRack(b);
-    song.lanes.push_back(b);
-    sync();
-    changed();
+    copyAudioRack(b);
+    song.lanes.push_back(std::move(b));
+    sync(false);
+    changed(reuse?chosen:-1);
   }
   void toolsAt(double at) {
     PopupMenu m;
@@ -1183,7 +1411,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
         remember();
         Lane b = lane();
         b.start += b.length();
-        cloneRack(b);
+        copyAudioRack(b);
         song.lanes.push_back(b);
         selectLast();
         changed();
@@ -1216,6 +1444,24 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   int doubleAudio = -1;
 #include "ArrangeEdit.h"
 #include "PlaylistTools.h"
+  void playlistEngineeringMenu(){
+    PopupMenu m;
+    m.addItem(1,"Analyze with Crown Engineer");
+    m.addItem(2,"Analyze with Crown Master",song.suite.engineerApproved);
+    m.addSeparator();
+    Path book;book.startNewSubPath(2,3);book.lineTo(7,4);book.lineTo(10,6);
+    book.lineTo(13,4);book.lineTo(18,3);book.lineTo(18,15);
+    book.lineTo(13,16);book.lineTo(10,18);book.lineTo(7,16);book.lineTo(2,15);book.closeSubPath();
+    book.startNewSubPath(10,6);book.lineTo(10,18);
+    auto icon=std::make_unique<DrawablePath>();icon->setPath(book);
+    icon->setStrokeFill(Colour(0xffe5bb70));icon->setStrokeThickness(1.6f);
+    m.addItem(PopupMenu::Item("Learn more").setID(3).setImage(std::move(icon)));
+    m.showMenuAsync(PopupMenu::Options(),[s=SafePointer<Desk>(this)](int n){
+      if(!s||!n)return;
+      if(n==1||n==2)s->openStudio(n==2);
+      if(n==3){s->showStudioGuide(true);if(s->learningGuide)s->learningGuide->openLesson("Crown Engineer");}
+    });
+  }
 #include "Automation.h"
   Path clipArrow(int x,int y){
     Path p;p.addTriangle(x+5.f,y+8.f,x+14.f,y+8.f,x+9.5f,y+13.f);return p;
@@ -1230,14 +1476,20 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     m.addItem(4,"Normalize",true,lane().edit.normal);
     m.addItem(5,"Mute",true,lane().mute);
     m.addItem(6,"Duplicate");
-    chopMenu(m);
+    m.addItem(32,"Make Unique");
+    m.addItem(33,"Make Unique as Sample");
+    clipAutomationMenu(m,true,index);
+    chopMenu(m);addClipRouting(m,true,index);
     m.addItem(7,"Trim / Gain");
     m.addItem(8,"Delete");editActions(m,1,index);
-    for(int j=0;j<6;++j)m.addColouredItem(10+j,"Colour "+String(j+1),tintFor(j));
+    for(int j=0;j<6;++j)m.addColouredItem(10+j,"Color "+String(j+1),tintFor(j));
     menu(m,[this,id](int n){
+      if(n>=20000){assignClip(true,number(id)-1,n);return;}
       if(n>=700){arrangeCommand(n);return;}
       if(!n||!projectLoaded()||lane().rack->id!=id)return;
       if(n>=600&&n<604){chop(true,chosen,n-600);return;}
+      if(n==31){createClipAutomation(true,chosen);return;}
+      if(n==32||n==33){requestUnique(true,chosen,n==33);return;}
       if(n<=2){showAudio(chosen);return;}
       if(n==7){clipMenu();return;}
       if(n==8){erase.triggerClick();return;}
@@ -1245,7 +1497,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       if(n==3)lane().reverse=!lane().reverse;
       if(n==4)lane().edit.normal=!lane().edit.normal;
       if(n==5)lane().mute=!lane().mute;
-      if(n==6){Lane copy=lane();copy.start+=copy.length();cloneRack(copy);song.lanes.push_back(copy);selectLast();}
+      if(n==6){Lane copy=lane();copy.start+=copy.length();copyAudioRack(copy);song.lanes.push_back(copy);selectLast();}
       if(n>=10)lane().colour=n-10;
       changed();
     });
@@ -1254,6 +1506,18 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   bool erasePending=false,eraseActive=false,erased=false;
   Point<int> lastErase;
   std::unique_ptr<MouseEvent> eraseDown;
+  void removeAudioMedia(int index){
+    auto& l=song.lanes[index];
+    // Never recycle a referenced, automated or armed strip. Like Delete
+    // selection, release an unshared audio-only amp rack on explicit erase.
+    if(l.kind=="audio"&&!l.printed&&!l.sound.valid()&&!owners(index)&&engine.armed!=index&&
+       l.pattern.isEmpty()&&l.bus.isEmpty()&&l.send.isEmpty()&&l.keySource.isEmpty()&&
+       std::none_of(song.envelopes.begin(),song.envelopes.end(),[&](auto& a){return a.rack==l.rack->id;})&&
+       std::any_of(l.rack->slots.begin(),l.rack->slots.end(),[](auto& f){return f->desc.name=="KingKGuitar";})){
+      closeEditors();l=Lane{};l.kind="strip";l.name=emptyLabel(index);return;
+    }
+    l.file=File{};l.data.reset();l.peaks.clear();l.trim=0;l.playlistRow=-1;l.pattern.clear();
+  }
   void eraseAt(Point<int> pt){
     if(pt.x<x0||pt.x>=x1||pt.y<top||pt.y>=arrFloor())return;
     int line=laneAt(pt.y);if(line<0)return;double t=secondsAt(pt.x);
@@ -1261,7 +1525,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     for(int i=int(song.envelopes.size());--i>=0;){auto& a=song.envelopes[i];if(a.row==line&&a.start<=t&&t<a.start+a.duration){saveGesture();song.envelopes.erase(song.envelopes.begin()+i);return;}}
     if(int j=findClip(line,t);j>=0){saveGesture();song.clips.erase(song.clips.begin()+j);return;}
     if(int j=mediaAt(line,t);j>=0){auto& l=song.lanes[j];if(l.data&&l.start<=t&&t<l.start+l.length()){
-      saveGesture();l.file=File{};l.data.reset();l.peaks.clear();l.trim=0;l.playlistRow=-1;
+      saveGesture();removeAudioMedia(j);
     }}
   }
   void eraseLine(Point<int> p){
@@ -1294,11 +1558,11 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       eraseDown=std::make_unique<MouseEvent>(e);erasePending=true;eraseActive=erased=false;lastErase=e.getPosition();return;
     }
     if(!click&&e.mods.isMiddleButtonDown()){middleEvent=std::make_unique<MouseEvent>(e);panMoved=false;panList=true;panTime=origin;panRow=first;return;}
-    boxing=multiDrag=false;
+    boxing=multiDrag=multiTrim=false;
     brushSource=fadeDrag=-1;
     doubleAudio = -1;
     scrolling=0;
-    trimming=false;
+    trimming=trimLeft=false;
     dragSpan=0;
     dragClip=-1;
     dragLane = -1;
@@ -1308,6 +1572,8 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       return;
     grabKeyboardFocus();
     for(int axis:{1,2}) if(railRect(axis).contains(e.getPosition())){
+      auto track=railTrack(axis);
+      if(!track.contains(e.getPosition())){stepRail(axis,(axis==1?e.x<track.getX():e.y<track.getY())?-1:1);return;}
       auto thumb=handle(axis);
       scrolling=axis;
       thumbOffset=thumb.contains(e.getPosition()) ? (axis==1?e.x-thumb.getX():e.y-thumb.getY()) :
@@ -1319,6 +1585,33 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     auto at = secondsAt(e.x);
     int i = laneAt(e.y);
     int media = mediaAt(i, at);
+    if(automationSource>=0&&isPositiveAndBelow(automationSource,int(song.envelopes.size()))&&
+       i>=0&&e.x>=x0&&media<0&&findClip(i,at)<0&&e.mods.isLeftButtonDown()){
+      auto copy=song.envelopes[automationSource];copy.start=snapTime(at);copy.row=i;
+      remember();song.envelopes.push_back(std::move(copy));changed();return;
+    }
+    if(i>=0&&e.mods.isLeftButtonDown()){
+      if(e.x<x0-5){
+        int bottom=top;for(int j=first;j<=i;++j)bottom+=heightOf(j);
+        if(bottom-e.y<=5){sizing=i;oldHeight=heightOf(i);remember();return;}
+        int dy=e.y-bottom+heightOf(i);
+        if(e.x>=x0-54&&dy>=4&&dy<28){
+          remember();auto& r=song.playlist[i];
+          if(e.x<x0-30)r.mute=!r.mute;else r.solo=!r.solo;
+          changed();return;
+        }
+      }else if(e.x>=x0&&e.getNumberOfClicks()==2&&tool!=3&&tool!=5){
+        int clip=findClip(i,at);
+        if(clip>=0){
+          auto p=song.patterns.getChildWithProperty("id",song.clips[clip].pattern);
+          if(!p.isValid())return;
+          activatePattern(p,true);selectedClip=clip;placement=song.clips[clip];
+          beat.selected=beat.row0=0;syncRoll();
+          openView(beat.channels().getNumChildren()==1?3:2);return;
+        }
+        // Audio clips defer opening until mouse-up so a double-click drag can move them.
+      }
+    }
     if(tool==0&&i>=0&&media>=0&&e.x>=x0&&e.mods.isLeftButtonDown()&&findClip(i,at)<0){
       int y=top;for(int k=first;k<i;++k)y+=heightOf(k);
       auto& l=song.lanes[media];
@@ -1332,13 +1625,22 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       placeRow=i;placeTime=snapTime(at);
       auto all=items();int kind=-1,idx=-1;
       for(auto p:all)if(p.row==i&&at>=p.start&&at<p.end){kind=p.type;idx=p.index;}
-      int bottom=top;for(int k=first;k<=i;k++)bottom+=heightOf(k);
-      if(kind<0&&media<0&&findClip(i,secondsAt(e.x-2))<0&&e.y<bottom-5&&!click){
-        boxing=true;boxStart=boxEnd=e.getPosition();picks.clear();return;
+      if(kind<0&&media<0&&findClip(i,secondsAt(e.x-2))<0&&!click){
+        boxing=true;boxStart=boxEnd=e.getPosition();boxOffset=e.y-top;for(int k=first;k<i;++k)boxOffset-=heightOf(k);boxTime=at;boxMoved=false;picks.clear();return;
       }
       if(kind>=0){
         if(picks.size()>1&&pickedItem(kind,idx)&&!click){
-          std::erase_if(all,[&](auto p){return !pickedItem(p.type,p.index);});picks=all;multiDrag=true;return;
+          std::erase_if(all,[&](auto p){return !pickedItem(p.type,p.index);});picks=all;multiDrag=true;
+          for(auto p:picks)if(p.type==kind&&p.index==idx){
+            grabClipAt(p.start,e,i);
+            bool leftEdge=headAt(e.x,p.start,p.end-p.start),rightEdge=tailAt(e.x,p.end);
+            if(kind!=2&&(leftEdge||rightEdge)){
+              prepareMultiTrim(leftEdge,p.start,p.end-p.start);
+              Component::beginDragAutoRepeat(16);
+            }
+            break;
+          }
+          return;
         }
         picks.clear();selectItem(kind,idx);
       }
@@ -1365,7 +1667,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       doubleAudio = chosen = dragLane = media;
       audioSource=lane().rack->id;selectedClip=-1;
       dragClip = -1;
-      grabAt = lane().start;
+      grabClipAt(lane().start,e,i);
       oldOffset = lane().offset;
       sync();
       return;
@@ -1392,24 +1694,27 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       return;
     }
     if (e.mods.isRightButtonDown()) {
+      if(hitIndex<0&&media<0&&e.x>=x0){
+        picks.clear();selectedClip=-1;
+        if(song.outPoint>song.inPoint||song.rangeOnly){
+          remember();song.inPoint=song.outPoint=0;song.rangeOnly=false;changed();
+        }
+        repaint();return;
+      }
       if (hitIndex >= 0)
         removeClip(hitIndex);
       else if (e.x >= x0 && media >= 0) {
         auto &l = song.lanes[media];
         if (at >= l.start && at < l.start + l.length()) {
           remember();
-          l.file = File{};
-          l.data.reset();
-          l.peaks.clear();
-          l.trim = 0;
-          l.pattern.clear();
+          removeAudioMedia(media);
           changed();
         }
       }
       return;
     }
     if (tool==7 && i>=0 && e.x>=x0){ zoomAt(e.x,e.mods.isShiftDown()?.625:1.6);return; }
-    if(i>=0 && std::abs(e.x-x0)<5){sizing=-2;return;}
+    if(i>=0 && std::abs(e.x-x0)<5 && (e.x<x0||tool!=0||(media<0&&hitIndex<0))){sizing=-2;return;}
     if (hitIndex >= 0) {
       if (tool == 3) {
         removeClip(hitIndex);
@@ -1423,50 +1728,40 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
         return;
       }
       selectedClip = dragClip = hitIndex;
-      grabAt = c.start;
+      grabClipAt(c.start,e,i);
       originalLength=song.length(c);resizeOrigin=origin;
-      trimming=tool==0&&(tailAt(e.x,c.start+originalLength)||(e.x>=x1-9&&c.start+originalLength>=origin+span()));
+      savedPhase=c.phaseBeats;trimLeft=headAt(e.x,c.start,originalLength);
+      trimming=tool==0&&(trimLeft||tailAt(e.x,c.start+originalLength)||(e.x>=x1-9&&c.start+originalLength>=origin+span()));
       if(trimming)Component::beginDragAutoRepeat(55);
-      activatePattern(song.patterns.getChildWithProperty("id", c.pattern));
+      activatePattern(song.patterns.getChildWithProperty("id", c.pattern),true);
       placement=c;
       if(tool==4)dragClip=-1;
       else setTool(0);
       return;
     }
 
-    if (std::abs(e.x - x0) < 5) {
+    if (std::abs(e.x - x0) < 5 && (media<0||tool!=0||e.x<x0)) {
       sizing = -2;
       return;
     }
     if (e.x >= x0 && e.y >= 158 && e.y < top) {
       if (patternMode)
         setMode(false);
-      placeTime=snapTime(at);engine.seek(at);
-      if (!engine.playing)
-        started = paused = false;
+      blankAnchor=-1;seekPosition(at);
       return;
     }
     if (e.y < top)
       return;
     if (i < 0)
       return;
-    int bottom = top;
-    for (int j = first; j <= i; j++)
-      bottom += heightOf(j);
-    if (bottom - e.y <= 5) {
-      sizing = i;
-      oldHeight = heightOf(i);
-      remember();
-      return;
-    }
+
     if (e.x < x0) {
       repaint();
       return;
     }
     bool hasAudio = media >= 0;
     if (e.x >= x0 && !hasAudio && (tool == 0 || tool == 1 || tool == 4)) {
-      double grid = 15. / song.bpm;
-      double start=beat.snap?std::floor(at/grid)*grid:at;
+      double start=placementTime(at);
       if(tool==4 || tool==0){
         beginPaint(sourceLane(),i,start);
         return;
@@ -1510,21 +1805,40 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
         audioSource=l.rack->id;
         selectedClip=-1;
         originalLength=l.length();
-        trimming=tailAt(e.x,l.start+originalLength);
+        trimLeft=headAt(e.x,l.start,originalLength);
+        savedHead=l.cutHead;savedTail=l.cutTail;resizeOrigin=origin;
+        trimming=trimLeft||tailAt(e.x,l.start+originalLength);
+        if(trimming)Component::beginDragAutoRepeat(55);
       }
       dragLane = media;
-      grabAt = l.start;
+      grabClipAt(l.start,e,i);
       oldOffset = l.offset;
     }
     sync();
+  }
+  int boxOffset=0;
+  double boxTime=0;
+  bool boxMoved=false;
+  void refreshBox(){
+    int y=top+boxOffset;
+    for(int k=jmin(first,placeRow);k<jmax(first,placeRow);++k)y+=(placeRow<first?-1:1)*heightOf(k);
+    boxStart={roundToInt(curveX(boxTime)),y};
+    int last=laneAt(jlimit(top,arrFloor()-1,boxEnd.y));
+    double end=secondsAt(jlimit(x0,x1,boxEnd.x));
+    selectRange(jmin(placeRow,last),jmax(placeRow,last),jmin(boxTime,end),jmax(boxTime,end));
+    windows[0].body.repaint();
+  }
+  void scrollBox(){
+    int dir=boxEnd.y<top+28?-1:boxEnd.y>=arrFloor()-28?1:0;
+    if(dir&&jlimit(0,lastFirst(),first+dir)!=first){stepRail(2,dir);refreshBox();}
   }
   void arrDrag(const MouseEvent &e) {
     if(arrangeRange.editing){arrangeRange.move(snappedRuler(e.x));repaint();return;}
     if(erasePending){if(eraseActive||e.getDistanceFromDragStart()>=4){eraseActive=true;eraseLine(e.getPosition());}return;}
     if(panList){if(e.getDistanceFromDragStart()<4)return;panMoved=true;origin=jlimit(0.,pageLimit(),panTime-e.getDistanceFromDragStartX()*span()/(x1-x0));first=jlimit(0,lastFirst(),panRow-e.getDistanceFromDragStartY()/jmax(1,row));repaint();return;}
-    if(boxing){boxEnd=e.getPosition();int y=laneAt(e.y);if(y>=0)selectRange(jmin(placeRow,y),jmax(placeRow,y),secondsAt(jmin(boxStart.x,e.x)),secondsAt(jmax(boxStart.x,e.x)));repaint();return;}
-    if(multiDrag){if(e.getDistanceFromDragStart()<4)return;if(!moved){remember();moved=true;dragSpan=span();}
-      movePicks(snapTime(secondsAt(e.x))-placeTime,jmax(0,laneAt(e.y))-placeRow);repaint();return;}
+    if(boxing){boxEnd=e.getPosition();boxMoved|=e.getDistanceFromDragStart()>=4;refreshBox();return;}
+    if(multiDrag){if(!moved&&e.getDistanceFromDragStart()<4)return;if(!moved){remember();moved=true;dragSpan=span();}
+      if(multiTrim)resizeMulti(e);else moveClipAt(e);return;}
     if(automationDrag>=0){moveCurve(e);return;}
     if (job || settings || recording())
       return;
@@ -1536,8 +1850,13 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       double value=fadeOrigin+(fadeRight?-1.:1.)*e.getDistanceFromDragStartX()*span()/(x1-x0);
       value=jlimit(0.,l.length(),value);
       if(value*(x1-x0)/span()<.51)value=0;
-      if(fadeRight){l.fadeOut=value;l.fadeTrail=0;}
-      else {l.fadeIn=value;l.fadeLead=0;}
+      auto setFade=[&](Lane& target){
+        double v=jmin(value,target.length());
+        if(fadeRight){target.fadeOut=v;target.fadeTrail=0;}
+        else {target.fadeIn=v;target.fadeLead=0;}
+      };
+      setFade(l);
+      if(pickedItem(1,fadeDrag))for(auto p:picks)if(p.type==1&&p.index!=fadeDrag)setFade(song.lanes[p.index]);
       {
         const ScopedLock guard(engine.devices.getAudioCallbackLock());
         int idx=engine.graph.index(l.rack->id);
@@ -1569,14 +1888,10 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       }
       auto &c = song.clips[dragClip];
       if(trimming){
-        resizeInstance(c,e.getDistanceFromDragStartX(),e.x);placement=c;
+        resizeInstance(c,e.getDistanceFromDragStartX(),e.x,e.mods.isShiftDown());placement=c;
         repaint();return;
       }
-      c.start = snapTime(grabAt + e.getDistanceFromDragStartX() * span() / (x1 - x0));
-      int t = laneAt(e.y);
-      if (t >= 0)
-        c.track = t;
-      repaint();
+      moveClipAt(e);
       return;
     }
     if (dragLane < 0 && moved && e.x <= x1 && secondsAt(e.x) >= paintUntil) {
@@ -1598,9 +1913,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     }
     double delta = e.getDistanceFromDragStartX() * span() / (x1 - x0);
     if(trimming){
-      auto& t=lane();
-      double end=grabAt+originalLength+delta;
-      t.trim=jlimit(.00001,jmax(.00001,(t.duration()-t.offset)/t.ratio()),(e.mods.isShiftDown()?end:snapTime(end))-grabAt);
+      resizeAudio(lane(),delta,e.x,e.mods.isShiftDown());
       repaint();return;
     }
     if (tool == 6) {
@@ -1612,23 +1925,22 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       }
       return;
     }
-    double v = jmax(0., grabAt + delta), step = 15 / song.bpm;
-    if (int target = laneAt(e.y); target >= 0)
-      lane().playlistRow = target;
-    lane().start = (!beat.snap || e.mods.isShiftDown()) ? v : std::round(v / step) * step;
-    repaint();
+    moveClipAt(e);
   }
   void arrUp(const MouseEvent &e) {
+    if(clipEdgeTime!=0){Component::beginDragAutoRepeat(0);clipEdgeTime=0;}
     if(arrangeRange.editing){
       arrangeRange.editing=false;
       if(!recording()&&!job){
         if(patternMode)setMode(false);
-        if(e.getDistanceFromDragStart()>=3&&arrangeRange.to>arrangeRange.from){
+        if(e.getDistanceFromDragStart()>=3&&arrangeRange.to<=arrangeRange.from+1.e-9&&song.outPoint>song.inPoint){
+          remember();song.inPoint=song.outPoint=0;song.rangeOnly=false;
+          paused=false;blankAnchor=-1;changed();
+        }else if(e.getDistanceFromDragStart()>=3&&arrangeRange.to>arrangeRange.from){
           remember();song.inPoint=arrangeRange.from;song.outPoint=arrangeRange.to;
-          song.rangeOnly=false;changed();message=String(song.inPoint,4)+" - "+String(song.outPoint,4)+" s";
+          paused=false;song.rangeOnly=true;changed();message=String(song.inPoint,4)+" - "+String(song.outPoint,4)+" s";
         }else{
-          song.rangeOnly=false;publish();placeTime=snapTime(secondsAt(e.x));engine.seek(secondsAt(e.x));
-          if(!engine.playing)started=paused=false;
+          song.rangeOnly=false;blankAnchor=-1;publish();seekPosition(secondsAt(e.x));
         }
       }
       repaint();return;
@@ -1638,15 +1950,32 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       if(moved){changed();audioView.pull();}
       moved=false;refreshCursor();return;
     }
-    if(erasePending){erasePending=false;if(!eraseActive){arrDown(*eraseDown,true);automationDrag=-1;}else if(erased)changed();eraseDown.reset();return;}
-    if(trimming)Component::beginDragAutoRepeat(0);
+    if(erasePending){
+      erasePending=false;
+      if(!eraseActive){
+        eraseAt(eraseDown->getPosition());
+        if(erased)changed();
+        else {arrDown(*eraseDown,true);automationDrag=-1;}
+      }else if(erased)changed();
+      eraseDown.reset();return;
+    }
+    if(trimming||multiTrim)Component::beginDragAutoRepeat(0);
     if(panList){panList=false;if(!panMoved)arrDown(*middleEvent,true);middleEvent.reset();return;}
-    if(boxing){boxing=false;if(e.getDistanceFromDragStart()<4){picks.clear();arrDown(e.withNewPosition(boxStart.toFloat()),true);}repaint();}
+    if(boxing){boxing=false;if(!boxMoved&&e.getDistanceFromDragStart()<4){picks.clear();arrDown(e.withNewPosition(boxStart.toFloat()),true);}repaint();}
+    if(moved&&!trimming&&!multiTrim&&dragSpan>0&&(multiDrag||dragClip>=0||(dragLane>=0&&tool!=6))){
+      moveClipAt(e,true);
+      // Moving the last clip changes song.end(). Keep the drag scale on release.
+      double held=dragSpan;dragSpan=0;
+      if(std::abs(span()-held)>1.e-9){
+        zoom=jlimit(1.,128.,zoom*span()/held);
+        origin=jmax(0.,origin+(held-span())*(e.x-x0)/jmax(1,x1-x0));
+      }
+    }
     multiDrag=false;
     brushSource=-1;
     if(automationDrag>=0){automationDrag=-1;changed();return;}
     scrolling=0;
-    trimming=false;
+    trimming=trimLeft=false;
     dragSpan=0;
     refreshCursor();
     if (doubleAudio >= 0 && !moved && !e.mouseWasDraggedSinceMouseDown())
@@ -1659,9 +1988,18 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   }
   void arrWheel(const MouseEvent &e, const MouseWheelDetails &w) {
     if(scrolling||dragClip>=0||dragLane>=0||sizing!=-1)return;
-    if(e.mods.isShiftDown()||std::abs(w.deltaX)>std::abs(w.deltaY))
+    int delta=w.deltaY>0?-1:1;
+    if(boxing&&w.deltaY){boxMoved=true;stepRail(2,delta);refreshBox();return;}
+    if(w.deltaY&&e.x>=x0&&e.x<x1&&e.y>=158&&e.y<top)zoomAt(e.x,delta<0?1.25:.8);
+    else if(w.deltaY&&e.mods.isCtrlDown()){
+      if(railRect(2).contains(e.getPosition())){
+        row=jlimit(36,130,row-8*delta);
+        for(auto& item:song.playlist)if(item.second.height)item.second.height=jlimit(36,220,item.second.height-8*delta);
+        refreshPage();
+      }else zoomAt(e.x,delta<0?1.25:.8);
+    }else if(e.mods.isShiftDown()||std::abs(w.deltaX)>std::abs(w.deltaY))
       origin=jlimit(0.,pageLimit(),origin-(e.mods.isShiftDown()?w.deltaY:w.deltaX)*span());
-    else if(w.deltaY!=0)zoomAt(e.x,w.deltaY>0?1.25:.8);
+    else if(w.deltaY)stepRail(railRect(1).contains(e.getPosition())?1:2,delta);
     refreshCursor();
     repaint();
   }
@@ -1670,7 +2008,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     bool edge = browser && e.y > 124 && e.y < getHeight() - 47 && std::abs(e.x - bw) <= 5;
     setMouseCursor(edge ? MouseCursor::LeftRightResizeCursor : MouseCursor::NormalCursor);
     if (browser && e.x < bw && e.y >= 190) {
-      int i = scroll + (e.y - 190) / 23;
+      int i = browserIndex(e.y);
       if (isPositiveAndBelow(i, int(entries.size())))
         message = entries[i].f.getFileName();
     }
@@ -1678,7 +2016,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   void mouseDown(const MouseEvent &e) override {
     if(browser&&e.x<bw&&e.mods.isMiddleButtonDown()){panBrowser=true;panScroll=scroll;return;}
     draggingAudio=false;
-    draggingFactory = draggingPlugin = -1;
+    draggingNative = draggingFactory = draggingPlugin = -1;
     dragging = false;
     splitter = 0;
     if (job || settings || recording())
@@ -1702,9 +2040,22 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     int ix=rackRow(pt);if(ix<0)return false;
     beat.selected=ix;syncRoll();return true;
   }
+  bool bindMidiInstrument(ValueTree c,const PluginDescription& d){
+    if(!c.isValid()||isLayer(c)||c["path"].toString().isNotEmpty()||number(c["instrument"].toString())||!d.isInstrument||blocked(d))return false;
+    auto fx=std::make_shared<Slot>();fx->desc=d;
+    if(!fx->load(engine.sr)){message=fx->error;return false;}
+    remember();ensureStrips(64);int i=int(song.lanes.size());if(i>=512){message="Mixer full";return false;}
+    releaseKeys();song.lanes.emplace_back();auto& t=song.lanes[i];t.kind="instrument";t.hiddenInstrument=true;t.autoLabel=t.name=d.name;
+    t.bus=c["dest"].toString();t.rack->slots.insert(t.rack->slots.begin(),fx);
+    c.removeProperty("dest",nullptr);c.setProperty("instrument",t.rack->id,nullptr);
+  c.setProperty("output",t.bus,nullptr);
+    c.setProperty("name",d.name,nullptr);beat.selected=c.getParent().indexOf(c);
+    chosen=bound=i;masterSelected=true;bankStart=0;sync();changed();return true;
+  }
   bool swapGenerator(const PluginDescription& d){
     auto c=beat.active();int i=number(c["instrument"].toString())-1;
-    if(i<0||!d.isInstrument||blocked(d))return false;
+    if(i<0)return bindMidiInstrument(c,d);
+    if(!d.isInstrument||blocked(d))return false;
     auto f=std::make_shared<Slot>();f->desc=d;
     if(!f->load(engine.sr)||(song.lanes[i].rack->split&&!f->split())){message="Incompatible replacement. Original kept.";return true;}
     releaseKeys();remember();closeEditors();chosen=bound=i;forkRack();
@@ -1747,10 +2098,36 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   void paintOverChildren(Graphics &g) override {
     if(!dragging || !draggingAudio)return;
     int dest=audioTarget(badge);
+    if(dest==0){
+      auto& body=windows[0].body;
+      auto pt=body.getLocalPoint(this,badge);
+      int line=laneAt(pt.y);
+      if(line>=0){
+        int y=top;for(int i=first;i<line;++i)y+=heightOf(i);
+        auto a=getLocalPoint(&body,Point<int>(x0,y));
+        auto b=getLocalPoint(&body,Point<int>(x1,y+heightOf(line)));
+        g.setColour(skin.accent.withAlpha(.12f));g.fillRect(Rectangle<int>(a,b));
+        g.setColour(skin.accent.withAlpha(.8f));g.drawRect(Rectangle<int>(a,b),1);
+        int x=roundToInt(curveX(snapTime(secondsAt(pt.x))));
+        auto mark=getLocalPoint(&body,Point<int>(x,y));
+        g.fillRect(mark.x,mark.y,2,heightOf(line));
+      }
+    }else if(dest==2){
+      int rowIndex=rackRow(badge);
+      if(rowIndex>=0){
+        auto a=getLocalPoint(&beat,Point<int>(0,60+(rowIndex-beat.row0)*33));
+        g.setColour(skin.accent.withAlpha(.55f));g.drawRect(a.x,a.y,beat.getWidth(),33,2);
+      }
+    }
     R b(jlimit(0,jmax(0,getWidth()-226),badge.x+12),jlimit(0,jmax(0,getHeight()-32),badge.y+10),224,30);
     bool plugin=isPositiveAndBelow(draggingPlugin,int(catalog.size())),native=draggingFactory>=0;
     String hint;
-    if(plugin||native){
+    if(draggingNative>=0){
+      auto t=nativeAt(draggingNative,badge);dest=t.valid()?1:-1;
+      hint=!t.valid()?String("X  Incompatible destination"):
+        (t.occupied.isEmpty()?String("+  "):String("Replace?  "))+nativeList[draggingNative].name+"  /  "+
+        (t.channel<0?String("Master"):String(t.channel+1));
+    }else if(plugin||native){
       if(native||catalog[draggingPlugin].isInstrument){
         dest=dest==2?2:-1;
         auto row=rackRow(badge);
@@ -1773,8 +2150,8 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     g.drawText(String(dest<0?"X   ":dest==2?(sampleRow(badge)>=0?"Replace   ":"+ Rack   "):"+ Playlist   ")+picked.getFileName(),b.reduced(6,0),Justification::centredLeft);
   }
   void mouseDrag(const MouseEvent &e) override {
-    if(panBrowser){scroll=jlimit(0,jmax(0,int(entries.size())-packRows()),panScroll-e.getDistanceFromDragStartY()/23);repaint();return;}
-    if(dragging && (draggingFactory>=0||draggingPlugin>=0||picked.hasFileExtension("wav;aif;aiff;mp3;flac;ogg")) && e.mouseWasDraggedSinceMouseDown()){
+    if(panBrowser){scroll=jlimit(0,browserEnd(),panScroll-e.getDistanceFromDragStartY()/23);repaint();return;}
+    if(dragging && (draggingNative>=0||draggingFactory>=0||draggingPlugin>=0||picked.hasFileExtension("wav;aif;aiff;mp3;flac;ogg")) && e.mouseWasDraggedSinceMouseDown()){
       draggingAudio=true;badge=e.getPosition();repaint();
     }
     if (splitter) {
@@ -1868,6 +2245,8 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
           }
         }
       }
+      if(importedNotes)ch.setProperty("pianoNotes",true,undoMidi);
+      audioSource.clear();placement={};
       pat.setProperty("steps",stepsMidi,undoMidi);bank.undo.beginNewTransaction();
       message=String(importedNotes)+" notes merged from "+String(file.getNumTracks())+" MIDI tracks";
       bound = chosen;
@@ -1892,7 +2271,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
         if (w.id == 2) {
           Lane test;test.file=picked;
           if(!lib.read(test)){message="Sample unavailable";return;}
-          if(int rowIndex=sampleRow(pt);rowIndex>=0&&ModifierKeys::currentModifiers.isShiftDown()&&!beat.channels().getChild(rowIndex).hasProperty("instrument")){
+          if(int rowIndex=sampleRow(pt);rowIndex>=0&&!beat.channels().getChild(rowIndex).hasProperty("instrument")){
             auto c=beat.channels().getChild(rowIndex);
             bank.undo.beginNewTransaction("Replace sample");
             c.setProperty("path",picked.getFullPathName(),&bank.undo);
@@ -1918,17 +2297,30 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       drawPage();
     }
     splitter = 0;
-    if (dragging && !job && !recording() && e.mouseWasDraggedSinceMouseDown())
-      dropAt(e.getPosition());
+    if (dragging && !job && !recording() && e.mouseWasDraggedSinceMouseDown()){
+      if(draggingNative>=0)dropNative(draggingNative,nativeAt(draggingNative,e.getPosition()));
+      else dropAt(e.getPosition());
+    }
+    draggingNative=-1;
     dragging = draggingAudio = false;repaint();
   }
   void mouseWheelMove(const MouseEvent &e, const MouseWheelDetails &w) override {
     if (browser && e.x <= bw) {
-      scroll = jlimit(0, jmax(0, int(entries.size()) - packRows()), scroll + (w.deltaY < 0 ? 3 : -3));
+      scroll = jlimit(0, browserEnd(), scroll + (w.deltaY < 0 ? 3 : -3));
       repaint();
     }
   }
+  int idleTick=0;
+  static int callbackOverruns(int aggregate,int driver){return jmax(0,aggregate-jmax(0,driver));}
+  static float binPeak(const Lane& clip,int first,int last){
+    float value=0;
+    for(int b=jmin(first,last);b<=jmax(first,last);++b)value=jmax(value,clip.peaks[b]);
+    return value;
+  }
   void timerCallback() override {
+    if(boxing&&boxMoved)scrollBox();
+
+    engine.auditionEditor=std::any_of(editors.begin(),editors.end(),[](auto& w){return w->isShowing()&&w->effect&&w->effect->desc.isInstrument;});
     drainKeyboard();
     pollBindings();
     if(instrument.isShowing()&&instrument.stringsMode)instrument.stage.repaint();
@@ -1942,7 +2334,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     }
     poll();
     if (job) {
-      repaint();
+      if(rendering)rendering->tick();
       return;
     }
     if(!recording()&&!engine.playing&&!Component::getCurrentlyModalComponent()&&engine.graph.latencyChanged())publish();
@@ -1980,25 +2372,16 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     play.setButtonText(rec ? "Finish" : "Play");
     toggle(play, engine.playing);
     toggle(pauseBtn, paused);
-    double nowRoll=engine.cursor.load(),localRoll=-1;
-    if(patternMode&&!recording())localRoll=nowRoll;
-    else if(roll.pattern.isValid()){
-      auto id=roll.pattern["id"].toString();
-      for(auto& c:song.clips)if(!c.muted&&c.pattern==id&&nowRoll>=c.start&&nowRoll<c.start+song.length(c))
-        localRoll=nowRoll-c.start+c.phaseBeats*60./song.bpm;
-      if(localRoll<0)for(auto& l:song.lanes)if(l.trim>0&&l.pattern==id&&nowRoll>=l.start&&nowRoll<l.start+l.trim)
-        localRoll=nowRoll-l.start;
-    }
-    roll.follow(localRoll<0?-1.:std::fmod(localRoll*song.bpm/15.,double(roll.steps())));
+    positionBar.flush();
+    syncPosition();
     beat.playStep = roll.playStep =
         engine.playing ? int(engine.cursor * song.bpm / 15) % beat.steps() : -1;
     if (engine.playing) {
       beat.repaint();
-      roll.repaint();
     }
     if (started && !paused && !engine.playing && !recording()) {
       started = false;
-      engine.seek(returnPoint);
+      engine.seek(returnPoint,patternMode?0:songExtent);syncPosition();
     }
     record.setButtonText(rec ? "Finish" : "Record");
     start.setButtonText(rec ? "Finish take" : "Record " + kind.getText().toLowerCase());
@@ -2008,19 +2391,13 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       hold[i] = values[i] >= .9999f ? 32.f : jmax(0.f, hold[i] - 1);
     }
     double t = engine.cursor;
-    if (!trimming&&!panList&&!scrolling && engine.playing && (t < origin || t > origin + span()))
+    if (!patternMode&&!trimming&&!panList&&!scrolling&&!multiDrag&&dragClip<0&&dragLane<0 && engine.playing && (t < origin || t > origin + span()))
       origin = jmax(0., t - span() * .12);
-    repaint();
+    if(engine.playing||rec||engine.monitor||values[1]>1.e-6f||values[2]>1.e-6f||settings||++idleTick>=6){
+      idleTick=0;repaint();
+    }else repaint(0,getHeight()-50,getWidth(),50);
   }
   void paint(Graphics &g) override {
-    if (job) {
-      g.fillAll(bg);
-      g.setColour(ink);
-      g.setFont(skin.font(26));
-      g.drawText("Rendering audio   " + String(int(job->progress * 100)) + "%", 0, 270, 1280, 60,
-                 Justification::centred);
-      return;
-    }
     auto a = skin.accent;
     auto text = [&](String str, R r, float size = 16, Colour colour = ink, bool bold = false,
                     bool centre = false) {
@@ -2062,7 +2439,9 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     g.fillRect(0, 41, getWidth(), 2);
     if (settings) {
       text("AUDIO SETUP", {46, 85, 425, 38}, 27, a, true);
-      text("Select your driver first, then the physical inputs and outputs.", {46, 124, 820, 28}, 18);
+      text(deviceRestorePending ? "Saved audio settings are unavailable. Select a supported device, rate and buffer."
+                                : "Select your driver first, then the physical inputs and outputs.",
+           {46, 124, 1050, 28}, 18, deviceRestorePending ? a : ink);
       Suite::Style::finish(g,{36,167,750,538},panel,7);
       Suite::Style::finish(g,{805,167,441,538},panel,7);
       text("GET CONNECTED", {833, 194, 380, 32}, 20, a, true);
@@ -2094,9 +2473,9 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     box({224, 48, 200, 34}, Suite::well, 3);
     text(String(int(time / 60)).paddedLeft('0', 2) + ":" + String(int(time) % 60).paddedLeft('0', 2) +
              "." + String(int(time * 100) % 100).paddedLeft('0', 2),
-         {235, 48, 121, 34}, 21, a, true);
+         {232, 48, 112, 21}, 17, a, true);
     text(String(1 + beats / song.numerator) + " . " + String(beats % song.numerator + 1),
-         {356, 48, 63, 34}, 16, ink, true);
+         {344, 48, 78, 21}, 15, ink, true);
     meter({789, 52, getWidth() - 1186, 10}, 1);
     meter({789, 66, getWidth() - 1186, 10}, 2);
     text(hold[1] || hold[2] ? "CLIP" : "MASTER", {getWidth() - 386, 49, 75, 33}, 14,
@@ -2109,7 +2488,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
          : engine.playing ? mint
                           : a,
          true, true);
-    text(String(octave), {getWidth() - 390, 9, 23, 28}, 14, a, true, true);
+    text(String(octave), {getWidth() - 486, 9, 23, 28}, 14, a, true, true);
 
     g.setColour(Suite::steel);
     for (int sx : {206, 542, 736, 832, 982})
@@ -2118,10 +2497,28 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       Suite::Style::finish(g,R(6,125,bw-6,getHeight()-174).toFloat(),panel,5);
       text(bw < 185 ? "Packs" : "PACKS  /  Refresh", {12, 127, bw - 70, 26}, 13, a, true);
       text("Plugins", {bw - 63, 127, 62, 26}, 13, mint, true);
-      for (int i = 0; i < packRows() && scroll + i < int(entries.size()); i++) {
+      {
+      Graphics::ScopedSaveState clip(g);
+      g.reduceClipRegion(0,190,bw,getHeight()-269);
+      for (int i=0,next=190;next<getHeight()-79&&scroll+i<int(entries.size())&&(pluginsPage||i<packRows());i++){
         auto &ent = entries[scroll + i];
         auto f = ent.f;
-        int y = 190 + 23 * i, u = 14 + jmin(bw / 4, ent.depth * 10);
+        int y=next;next+=rowPixels(scroll+i);int  u = 14 + jmin(bw / 4, ent.depth * 10);
+        if(ent.native>=0){
+          if(showThumbnails){
+            text(previews.contains(ent.native)?"v":">",{u,y,18,22},14,mint);u+=18;
+            if(next-y>23)g.drawImageWithin(previewImage(ent.native),15,y+23,bw-30,next-y-29,RectanglePlacement::centred);
+          }
+          text(String(stars.contains(nativeIdentity(ent,true))?"* ":"")+nativeList[ent.native].name,{u,y,bw-u-4,22},14,mint);
+          continue;
+        }
+        if(pluginsPage){
+          bool category=false;
+          for(auto name:families)if(ent.group==name)category=true;
+          if(category||ent.group=="Expand Your Studio"||ent.group=="Manage Plugins..."){
+            text((category?String(foldedNative.contains(ent.group)?"+  ":"-  "):String())+ent.group,{u,y,bw-u-4,22},14,a);continue;
+          }
+        }
         if (ent.factory >= 0) {
           if(ent.group=="Native"){
             if(patches[ent.factory].program<=-3)g.drawImageWithin(crownLogo(),u,y+2,18,18,RectanglePlacement::centred);
@@ -2144,7 +2541,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
           String label = ent.plugin < 0
                              ? (expanded.contains(ent.group) ? "-  " : "+  ") + ent.group
                              : (stars.contains(f.getFullPathName()) ? "* " : "") +
-                                   String(ent.group=="Instrument"?(f.hasFileExtension("dll")?"VST2  ":"VST3  "):"")+catalog.at(ent.plugin).name + "  v" + catalog.at(ent.plugin).version;
+                                   String(ent.group=="Instrument"?(f.hasFileExtension("dll")?"VST2  ":"VST3  "):"")+displayInstrument(catalog.at(ent.plugin).name) + "  v" + catalog.at(ent.plugin).version;
           text(label, {u, y, bw - u - 4, 22}, 14, ent.plugin < 0 ? a : mint);
           continue;
         }
@@ -2170,6 +2567,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
         }
         text((stars.contains(f.getFullPathName()) ? "* " : "") + f.getFileName(),
              {u + 20, y, bw - u - 24, 22}, 14, dir ? ink : dim);
+      }
       }
       box({bw, 125, 5, getHeight() - 174}, splitter ? a : Suite::steel, 1);
       g.setColour(a);
@@ -2197,8 +2595,12 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     text(deviceName, {15, footer + 2, 290, 18}, 13, mint, true);
     text(beat.active()["name"].toString() + "    /    " + details, {313, footer + 2, 655, 18}, 13, dim);
     text(message, {15, footer + 19, 985, 18}, 14, ink);
-    text("CPU  " + String(engine.devices.getCpuUsage() * 100, 1) + "%    XRUN  " +
-             String(jmax(0, engine.devices.getXRunCount())),
+    // JUCE's aggregate adds driver notifications to callback deadline misses.
+    // Report separately because the same dropout can appear in both.
+    auto* dev=engine.devices.getCurrentAudioDevice();
+    int driver=dev?dev->getXRunCount():-1;
+    int late=callbackOverruns(engine.devices.getXRunCount(),driver);
+    text("DSP "+String(engine.devices.getCpuUsage()*100,1)+"%  Late "+String(late)+"  XRUN "+(driver<0?String("-"):String(driver)),
          {getWidth() - 250, footer + 3, 230, 30}, 14, dim, true, true);
   }
   void paintWindow(Graphics &g, int page) {
@@ -2216,7 +2618,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       g.fillRoundedRectangle(r.toFloat(), radius);
     };
 
-    double time = engine.cursor;
+    double time = patternMode?songCursor:engine.cursor.load();
     if (page == 1) {
       int extra = jmax(0, floorY - 671);
       text("MIXER     " + String(bankStart + 1) + " - " + String(bankStart + visible) + "   /   " +
@@ -2224,15 +2626,11 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
            {L() + 84, 126, 225, 27}, 15, a, true);
       Suite::Style::finish(g,R(x1-282,155,281,516+extra).toFloat(),panel,5);
       if (masterSelected || !projectLoaded()) {
-        int y=202;
-        for(auto label:{"Input","Threshold","Ceiling","Attack","Release"}){
-          text(label,{x1-273,y,78,31},14,ink,true);y+=37;
-        }
         float gr=engine.reduction.load();
-        text("GR   "+String(gr,1)+" dB",{x1-273,394,114,23},14,a,true);
-        box({x1-157,401,146,8},panel,2);
-        if(gr>.01f)box({x1-157,401,jlimit(1,146,int(gr*6)),8},a,2);
-        text("MASTER   /   4x   /   "+String(song.guard.enabled?jlimit(33,510,32+roundToInt(engine.sr*song.guard.attack*.001)):0)+" samples",{x1-273,423,266,27},13,dim,true,true);
+        text("GR   "+String(gr,1)+" dB",{x1-273,410,114,23},14,a,true);
+        box({x1-157,417,146,8},panel,2);
+        if(gr>.01f)box({x1-157,417,jlimit(1,146,int(gr*6)),8},a,2);
+        text("MASTER   /   4x   /   "+String(song.guard.enabled?jlimit(33,510,32+roundToInt(engine.sr*song.guard.attack*.001)):0)+" samples",{x1-273,434,266,27},13,dim,true,true);
       } else {
         float db = Decibels::gainToDecibels(meters[0], -72.f);
         box({x1 - 275, 450, int(64 * (db + 72) / 72), 7}, db >= -.3f ? red : mint, 1);
@@ -2249,9 +2647,11 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
         int i=j==0?-1:pos<int(layout.size())?layout[pos]:pos;
         auto t = i < 0 || i >= int(song.lanes.size()) ? nullptr : &song.lanes[i];
         int x = L() + j * strip;
-        auto c = i >= 0 ? tintFor(t&&t->mixerColour>=0?t->mixerColour:i) : a;
+        uint32_t custom=i<0?song.masterMixerTint:t?t->mixerTint:0;
+        auto c = custom?Colour(custom):i >= 0 ? tintFor(t&&t->mixerColour>=0?t->mixerColour:i) : a;
         bool sel = masterSelected ? i < 0 : i == chosen;
         auto tone=sel?c.darker(1.65f):i<0?a.darker(3.f):j%2?panel.brighter(.07f):panel;
+        if(custom&&!sel)tone=tone.interpolatedWith(c,.24f);
         ColourGradient layer(tone.brighter(.18f),0,159,tone.darker(.36f),0,float(floorY),false);
         layer.addColour(.2,tone);layer.addColour(.68,tone.darker(.22f));
         g.setGradientFill(layer);g.setOpacity(1.f);
@@ -2263,9 +2663,9 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
           g.drawRect(x + 1, 158, strip - 2, 512 + extra, 2);
         }
         for (int mark : {0, -12, -24, -48})
-          text(String(mark), {x + 2, 311 + int((226 + extra) * (-mark / 60.f)), 22, 14}, 11, dim);
+          text(String(mark), {x + 2, 311 + int((226 + extra) * (-mark / 60.f)), 25, 16}, 13, dim);
         box({x, 159, strip - 2, 27}, c.darker(.85f), 2);
-        text(i >= 0 ? String(i + 1).paddedLeft('0', 2) : "SUM", {x, 159, strip - 2, 27}, 15, ink, true,
+        text(i >= 0 ? String(i + 1).paddedLeft('0', 2) : "SUM", {x, 159, strip - 2, 27}, 17, ink, true,
              true);
         float peak = 0;
         for (int b = 0; b < 2; b++) {
@@ -2301,7 +2701,6 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     g.reduceClipRegion(0,0,x1+rail,floorY+rail);
     box({L(), 158, x0, floorY - 158}, panel, 1);
     box({x0, 158, x1 - x0, floorY - 158}, Colour(0xff151720).withAlpha(windows[0].glassAvailable?.36f:1.f), 0);
-    text("PLAYLIST   /   TRACKS", {L() + 10, 158, 142, 26}, 13, dim, true);
     double scale = (x1 - x0) / span(), bar = 240. * song.numerator / song.denominator / song.bpm;
     auto pixel = [&](double t) { return x0 + (t - origin) * scale; };
     double grid = bar;
@@ -2346,7 +2745,13 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       box({L(), y + 1, header - 2, row - 2}, i == selectedRow ? colour.darker(1.95f) : panel, 1);
       box({L(), y + 1, 3, row - 2}, colour, 0);
       text(meta.name.isEmpty() ? "Track " + String(i + 1) : meta.name,
-           {L() + 10, y + 3, header - 17, 24}, 15, meta.colour < 0 ? ink : colour, true);
+           {L() + 8, y + 3, header - 64, 24}, 15, meta.colour < 0 ? ink : colour, true);
+      for(int b=0;b<2;++b){
+        bool on=b?meta.solo:meta.mute;
+        Rectangle<int> r{x0-54+b*24,y+4,22,24};
+        box(r,on?(b?a:red):panel.brighter(.14f),3);
+        text(b?"S":"M",r,15,on?panel:ink,true,true);
+      }
       for (auto &l : song.lanes) {
         if (l.playlistRow != i)
           continue;
@@ -2384,9 +2789,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
                 int((l.offset + (l.reverse && !l.edit.bypass ? l.length() - s : s) * l.ratio()) * n *
                     l.rate / l.data->getNumSamples()));
           };
-          float value = 0;
-          for (int b = jmin(idx(xx), idx(xx + 1)); b <= jmax(idx(xx), idx(xx + 1)); b++)
-            value = jmax(value, l.peaks[b]);
+          const float value=binPeak(l,idx(xx),idx(xx+1));
           int h = jmax(0, roundToInt(std::sqrt(jmin(1.f, value)) * (row - 23) * .5 * l.envelope((xx-pixel(l.start))/scale))), mid = y + (row + 16) / 2;
           g.drawVerticalLine(xx, mid - h, mid + h);
         }
@@ -2418,6 +2821,13 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       g.fillRoundedRectangle(railRect(axis).reduced(1).toFloat(),4);
       g.setColour(scrolling==axis?a:a.interpolatedWith(ink,.28f));
       g.fillRoundedRectangle(handle(axis).reduced(3).toFloat(),4);
+      auto bar=railRect(axis);
+      if(bar!=railTrack(axis))for(int dir:{-1,1}){
+        auto centre=(axis==1?(dir<0?bar.removeFromLeft(rail):bar.removeFromRight(rail)):
+                             (dir<0?bar.removeFromTop(rail):bar.removeFromBottom(rail))).getCentre().toFloat();
+        Point<float> arrow=axis==1?Point<float>(dir*4.f,0):Point<float>(0,dir*4.f);
+        g.setColour(ink);g.drawArrow({centre-arrow,centre+arrow},1.6f,8,6);
+      }
     }
   }
 };

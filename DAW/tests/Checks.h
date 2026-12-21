@@ -36,7 +36,8 @@ inline int hostCheck() {
       errors++;
     else
       p->setStateInformation(fx->state.getData(), int(fx->state.getSize()));
-    Desk probe(false);
+    auto probeStorage=std::make_unique<Desk>(false);
+    auto& probe=*probeStorage;
     probe.openEditor(fx);
     bool shown = !probe.editors.empty();
     if (!shown)
@@ -57,11 +58,13 @@ inline int hostCheck() {
         errors++;
       print(ok ? "PASS internal editor minimize, maximize and reopen" : "FAIL editor lifecycle");
       auto *ed = probe.editors.back()->viewer.getViewedComponent();
+      if(SystemStats::getEnvironmentVariable("KKS_NO_CAPTURE","")!="1"){
       auto im = ed->createComponentSnapshot(ed->getLocalBounds());
       FileOutputStream out(dir.getChildFile(String(name) + ".png"));
       out.setPosition(0);
       out.truncate();
       PNGImageFormat().writeImageToStream(im, out);
+      }
       probe.closeEditors();
     }
     Buffer b(jmax(2, p->getTotalNumOutputChannels()), 512);
@@ -253,8 +256,11 @@ inline int hostCheck() {
                   !back.lanes.front().rack->slots.empty();
         if (ok) {
           auto fresh = back.lanes.front().rack->slots.front();
-          ok = fresh->load(48000, true);
+          // Enabling VST buses alone does not switch KKD's internal stereo-only
+          // mode. Use the same routing setup as Split to Mixer.
+          ok = fresh->load(48000, true) && fresh->split();
           if (ok) {
+            fresh->plugin->prepareToPlay(48000,512);
             fresh->save();
             auto h =
                 AudioProcessor::getXmlFromBinary(fresh->state.getData(), int(fresh->state.getSize()));
@@ -282,43 +288,73 @@ inline int hostCheck() {
             verify(mapped == 20, "drum strip output parameters restored " + String(mapped) + "/20");
             auto *drum = fresh->plugin.get();
             verify(drum->getTotalNumOutputChannels() == 26, "restored 13 stereo output pairs");
-            if (drum->getTotalNumOutputChannels() == 26) {
+            const size_t componentBytes = raw.getSize() >= 9
+                ? ByteOrder::littleEndianInt(static_cast<const char *>(raw.getData()) + 4) + size_t(9)
+                : 0;
+            const bool routeFixture = xml && h && node && componentBytes > 0 &&
+                                      componentBytes <= raw.getSize();
+            verify(routeFixture, "KKD sample-offset state fixture");
+            if (routeFixture && drum->getTotalNumOutputChannels() == 26) {
               Session bank;
               auto pat = bank.addPattern("Offset probes", 64);
               ValueTree channels("Channels"), ch("Channel");
               pat.addChild(channels, -1, nullptr);
               channels.addChild(ch, -1, nullptr);
-              int notes[] = {36, 38, 50, 42, 49, 36, 38, 51, 52, 36, 38, 42};
+              ch.setProperty("instrument",back.lanes[0].rack->id,nullptr);
+              const int notes[] = {36, 36, 38, 50, 42, 49, 36, 38, 51, 52};
               back.bpm = 120;
               back.patterns = bank.root.getChildWithName("Patterns");
               back.lanes[0].pattern = pat["id"].toString();
-              back.lanes[0].trim = 7;
-              for (int i = 0; i < 12; i++) {
+              back.lanes[0].trim = 5.0;
+              Lane returnBus;
+              returnBus.kind = "bus";
+              for (int i = 0; i < 10; i++)
                 bank.addNote(ch, notes[i], (i * 24000 + 177.) / 24000., .1, 113);
+              for (int pair = 1; pair <= 12; ++pair) {
                 Lane rtn;
                 rtn.kind = "return";
                 rtn.parent = back.lanes[0].rack->id;
-                rtn.pair = i + 1;
+                // Keep returns out of the host strip meter for this probe.
+                rtn.bus = returnBus.rack->id;
+                rtn.pair = pair;
                 back.lanes.push_back(rtn);
               }
+              back.lanes.push_back(returnBus);
               MixGraph graph;
               graph.build(back, media);
               Buffer out(2, 512);
-              for (int i = 0; i < 9; i++) {
+              for (int i = 0; i < 10; i++) {
+                // Put the direct and mic strips together on exactly one pair.
+                // This proves timing independently of the factory mic allocation.
+                for (auto *strip : xml->getChildWithTagNameIterator("strip")) {
+                  strip->setAttribute("bus", i);
+                  strip->setAttribute("group", -1);
+                }
+                MemoryBlock component, edited;
+                AudioProcessor::copyXmlToBinary(*xml, component);
+                component.append(static_cast<const char *>(raw.getData()) + componentBytes,
+                                 raw.getSize() - componentBytes);
+                node->deleteAllChildElements();
+                node->addTextElement(component.toBase64Encoding());
+                AudioProcessor::copyXmlToBinary(*h, edited);
+                drum->setStateInformation(edited.getData(), int(edited.getSize()));
                 graph.reset = true;
-                float before = 0, after = 0;
+                float before = 0, after = 0, other = 0, master = 0;
                 int onset = -1;
                 for (int k = 0; k < 46; k++) {
                   graph.render(out, (i * 24000 + k * 512) / 48000., 48000, 120, 512, true, -1, nullptr,
                                nullptr, false);
-                  auto &audio = graph.channels[i + 1]->work;
-                  if (graph.channels[0]->work.getMagnitude(0, 0, 512) > 1e-6f) {
-                    verify(false, "Unexpected Master leakage");
-                    break;
-                  }
+                  auto &audio = graph.channels[i]->work;
+                  for (int pair = 0; pair <= 12; ++pair)
+                    if (pair != i) {
+                      auto &otherPair = graph.channels[pair]->work;
+                      for (int c = 0; c < 2; ++c)
+                        other = jmax(other, otherPair.getMagnitude(c, 0, 512));
+                    }
+                  master = jmax(master, out.getMagnitude(0, 512));
                   if (k == 0)
-                    before = audio.getMagnitude(0, 177);
-                  after = jmax(after, audio.getMagnitude(0, 512));
+                    before = jmax(audio.getMagnitude(0, 0, 177), audio.getMagnitude(1, 0, 177));
+                  after = jmax(after, audio.getMagnitude(0, 0, 512), audio.getMagnitude(1, 0, 512));
                   if (onset < 0)
                     for (int j = 0; j < 512; j++)
                       if (std::abs(audio.getSample(0, j)) + std::abs(audio.getSample(1, j)) > 1e-6f) {
@@ -326,9 +362,10 @@ inline int hostCheck() {
                         break;
                       }
                 }
-                verify(before < 1.e-6f && onset >= 177 && after > .00001f,
-                       "MIDI " + String(notes[i]) + " pair " + String(i + 1) + " scheduled 177 first " +
+                verify(before < 1.e-6f && onset >= 177 && onset < 512 && after > .00001f && master > .00001f,
+                       "MIDI " + String(notes[i]) + " pair " + String(i) + " scheduled 177 first " +
                            String(onset) + " peak " + String(after, 6));
+                verify(other < 1.e-6f, "Pair " + String(i) + " isolated, other pairs peak " + String(other, 6));
               }
             }
           }
@@ -352,6 +389,13 @@ inline int hostCheck() {
       if (!ui.projectLoaded())
         errors++;
       else {
+        // Use a compact, explicitly assigned parent bus for the split/export fixture.
+        // The unassigned insertion path is covered by the KKD I/O check.
+        if(ui.lane().hiddenInstrument){
+          auto parent=ui.lane();parent.hiddenInstrument=false;
+          ui.song.lanes.clear();ui.song.lanes.push_back(parent);
+          ui.chosen=ui.bound=0;ui.masterSelected=false;ui.sync();
+        }
         auto drumRow = ui.beat.channels().getChildWithProperty("instrument",ui.lane().rack->id);
         if(!drumRow.isValid()){print("FAIL missing instrument channel");return 1;}
         ui.beat.toggle(drumRow, 36, 0);
@@ -386,11 +430,11 @@ inline int hostCheck() {
             for (int j = 1; j < 13; j++)
               routes &= loaded.lanes[j].pair == j &&
                         loaded.lanes[j].parent == loaded.lanes[0].rack->id &&
-                        loaded.lanes[j].bus.isEmpty();
+                        loaded.lanes[j].bus == loaded.lanes[0].rack->id;
             if (!routes)
               errors++;
             else
-              print("PASS repeated split, return identities, Master routes and reopen");
+              print("PASS repeated split, return identities, parent bus routes and reopen");
           }
         }
         ui.song.lanes.resize(1);
@@ -587,9 +631,22 @@ inline int checks(String args) {
         Song s = empty;
         s.lanes = takes;
         ok &= takes.size() == (mode == 2 ? 2 : 1) && eng.drops == 0;
-        for (auto &take : takes)
-          ok &= take.data && take.rate == hz && take.data->getNumSamples() == size * 16 &&
-                take.data->getNumChannels() == (mode == 1 ? 2 : 1);
+        for (size_t t = 0; t < takes.size(); ++t) {
+          const auto &take = takes[t];
+          const bool format = take.data && take.rate == hz && take.data->getNumSamples() == size * 16 &&
+                              take.data->getNumChannels() == (mode == 1 ? 2 : 1);
+          ok &= format;
+          if (format)
+            for (int c = 0; c < take.data->getNumChannels(); ++c)
+              for (int j = 0; j < size * 16; ++j)
+                ok &= std::abs(take.data->getSample(c, j) -
+                               in.getSample(mode == 0 ? 1 : mode == 1 ? c : int(t), j % size)) < .00001f;
+        }
+        const auto label = String(hz) + " / " + String(size) + " / " +
+                           StringArray{"mono", "stereo", "split"}[mode];
+        check(ok, "WAV capture format and PCM " + label);
+        const int bridge = roundToInt(hz * .003);
+        float bridgeError = 0, steadyError = 0;
         if (ok) {
           if (mode == 2) {
             s.lanes[0].pan = -1;
@@ -597,18 +654,26 @@ inline int checks(String args) {
           }
           eng.publish(s);
           eng.seek(0);
+          const float previous[] = {eng.comparisonLast[0], eng.comparisonLast[1]};
           eng.play(true);
-          float err = 0;
           for (int k = 0; k < 16; k++) {
             block(in, out, size);
             for (int c = 0; c < 2; c++)
-              for (int j = 0; j < size; j++)
-                err = jmax(err, std::abs(out.getSample(c, j) - in.getSample(mode ? c : 1, j)));
+              for (int j = 0; j < size; j++) {
+                float expected = in.getSample(mode ? c : 1, j);
+                const int frame = k * size + j;
+                if (frame < bridge) {
+                  const float u = float(bridge - frame) / bridge;
+                  expected += u * u * (3 - 2 * u) * (previous[c] - expected);
+                  bridgeError = jmax(bridgeError, std::abs(out.getSample(c, j) - expected));
+                } else {
+                  steadyError = jmax(steadyError, std::abs(out.getSample(c, j) - expected));
+                }
+              }
           }
-          ok &= err < .00001f;
         }
-        check(ok, "WAV record/play " + String(hz) + " / " + String(size) + " / " +
-                      StringArray{"mono", "stereo", "split"}[mode]);
+        check(ok && bridgeError < .00001f, "WAV playback transition " + label);
+        check(ok && steadyError < .00001f, "WAV steady-state playback " + label);
       }
     }
   eng.sr = 48000;
@@ -651,12 +716,14 @@ inline int checks(String args) {
   eng.play(true);
   eng.seek(.125);
   block(in, out, 1024);
+  const int bridge = roundToInt(eng.sr * .003);
+  auto level = out.getMagnitude(bridge, 1024 - bridge);
+  check(level > .0001f, "Resampled steady-state playback");
   eng.play(false);
-  double pos = eng.cursor;
-  auto level = out.getMagnitude(0, 1024);
+  const double pos = eng.cursor;
   block(in, out, 1024);
-  check(level > .0001f && eng.cursor == pos && out.getMagnitude(0, 1024) == 0,
-        "resample, play and pause");
+  check(eng.cursor == pos, "Paused transport retains position");
+  check(out.getMagnitude(bridge, 1024 - bridge) == 0, "Paused output silent after transition");
   eng.play(true);
   eng.seek(back.end() - .001);
   block(in, out, 256);
@@ -720,7 +787,7 @@ inline int checks(String args) {
   ui.ensureStrips(1);
   ui.beat.channels().removeAllChildren(nullptr);
   ui.beat.addChannel(song.lanes[1].file);
-  check(ui.song.lanes.size()==1&&ui.beat.assignment(ui.beat.active())==1,"sample uses vacant mixer strip");
+  check(ui.song.lanes.size()==1&&ui.beat.displayAssignment(ui.beat.active())==0,"new sample remains unassigned");
   ui.beat.toggle(ui.beat.channels().getChild(0), 60, 0);
   ui.place(ui.beat.pattern);
   auto beatfile = run.getChildFile("Beat.kks");
@@ -744,15 +811,16 @@ inline int checks(String args) {
   auto sample = ui.beat.channels().getChild(0);
   sample.setProperty("mute", true, nullptr);
   ui.changed();
-  check(ui.engine.graph.channels.front()->hits.empty(), "per-sample mute removes triggers");
+  auto hitCount=[&]{int n=0;for(auto& ch:ui.engine.graph.channels)n+=int(ch->hits.size());return n;};
+  check(hitCount()==0, "per-sample mute removes triggers");
   sample.setProperty("mute", false, nullptr);
   ui.bank.addNote(sample, 60, .25, .25, 100);
   pat.setProperty("swing", 80, nullptr);
   ui.changed();
-  auto &notes = ui.engine.graph.channels.front()->hits;
-  line("Scheduled sample hits " + String(notes.size()) + " / last " +
-       String(notes.empty() ? 0 : notes.back().start, 8));
-  check(notes.size() == 2 && std::abs(notes.back().start - .35 * 60 / ui.song.bpm) < .00001,
+  double lastHit=-1;
+  for(auto& ch:ui.engine.graph.channels)for(auto& h:ch->hits)lastHit=jmax(lastHit,h.start);
+  line("Scheduled sample hits " + String(hitCount()) + " / last " + String(lastHit,8));
+  check(hitCount() == 2 && std::abs(lastHit - .35 * 60 / ui.song.bpm) < .00001,
         "swung offbeat placement");
   Lane dest;
   dest.name = "Sample return";

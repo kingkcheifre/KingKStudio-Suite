@@ -1,18 +1,37 @@
 #pragma once
 #include <JuceHeader.h>
 #include "Session.h"
+#include "ValueControl.h"
+#include <bitset>
 namespace kks {
 #include "Highlight.h"
-class PatternEditor : public juce::Component, private juce::ScrollBar::Listener, public juce::SettableTooltipClient, public juce::FileDragAndDropTarget {
+#include "PianoToolTransforms.h"
+class PatternEditor : public juce::Component, private juce::Timer, private juce::ValueTree::Listener, private juce::ScrollBar::Listener, private juce::ChangeListener, public juce::SettableTooltipClient, public juce::FileDragAndDropTarget {
 public:
   std::set<int> lit;
+  std::bitset<128> live;
+  bool cursorRunning=false;
+  std::function<void(double)> seekRuler;
+  bool playingNote(ValueTree n) const {
+    double t=playColumn*.25-double(n["beat"]);
+    return cursorRunning&&playColumn>=0&&t>=0&&t<double(n["length"]);
+  }
   std::function<void(ValueTree, int)> action;
   int playStep = -1;
   double playColumn=-1;
   Highlight highlight;
   bool autoFollow=true;
   static constexpr int maxSteps=1048576;
-  int dragOrigin=0,extent=0;
+  int extent=0;
+  double noteGrabBeat=0,noteGrabRow=0;
+  static Point<float> liveDragPoint(Component& grid,const MouseEvent& e){
+    // Drag messages may be queued behind painting. Sample in the grid's transformed space.
+    if(e.eventComponent==&grid&&e.source.isMouse()&&e.source.isDragging())
+      return grid.getLocalPoint(nullptr,e.source.getScreenPosition());
+    return e.position;
+  }
+  double pointerBeat(double x){return .25*(first+(x-left())/double(width()));}
+  double pointerPitch(double y){return low+rows()-1-(y-60)/double(rowHeight);}
   void growTo(double end){
     int needed=jmin(maxSteps,int(std::ceil(end*4.-1.e-7)));
     if(needed>steps())pattern.setProperty("steps",jmin(maxSteps,((needed+barSteps-1)/barSteps)*barSteps),&session.undo);
@@ -21,6 +40,7 @@ public:
   double rulerBeat(int x){return jlimit(0.,steps()*.25,quant(.25*(first+(x-left())/double(width()))));}
   void saveHighlight(double a,double b){
     session.undo.beginNewTransaction("Piano roll range");
+    if(b<=a+1.e-9){a=b=0;pattern.removeProperty("rangeOnce",&session.undo);}
     pattern.setProperty("fromBeat",a,&session.undo);pattern.setProperty("toBeat",b,&session.undo);
     changed();repaint();
   }
@@ -28,6 +48,7 @@ public:
   void scrollBarMoved(juce::ScrollBar* bar,double start)override{
     if(bar==&horizontal){first=roundToInt(start);ranges();}
     else low=jlimit(0,128-rows(),128-rows()-roundToInt(start));
+    if(drag==-2)updateMarquee();
     repaint();
   }
   bool performance=false,drumMode=false;
@@ -43,6 +64,35 @@ public:
     if(drumMode)drumChoices(m);else for(auto name:names)m.addItem(i++,name);
     m.showMenuAsync(PopupMenu::Options(),[s=SafePointer<PatternEditor>(this)](int cmd){if(s&&cmd)s->groupEdit(cmd);});
   }
+  // UI-only note geometry. Keep overlapping sustains and off-screen keyboard lights.
+  struct SpanNote { ValueTree note; double start,stop; int pitch; };
+  std::vector<SpanNote> spans[2];
+  std::vector<const SpanNote*> visibleNotes[2];
+  int indexedChannel=-1, indexedFirst=-1, indexedWidth=0, indexedSize=0;
+  void valueTreePropertyChanged(ValueTree&,const Identifier& key) override {
+    if(key.toString()=="beat"||key.toString()=="length"||key.toString()=="pitch")indexedChannel=-1;
+  }
+  void valueTreeChildAdded(ValueTree&,ValueTree&) override {indexedChannel=-1;}
+  void valueTreeChildRemoved(ValueTree&,ValueTree&,int) override {indexedChannel=-1;}
+  void valueTreeChildOrderChanged(ValueTree&,int,int) override {indexedChannel=-1;}
+  void valueTreeRedirected(ValueTree&) override {indexedChannel=-1;}
+  void prepareRollNotes(){
+    if(indexedChannel<0||indexedChannel!=selected){
+      indexedChannel=selected;indexedFirst=-1;
+      for(auto& list:spans)list.clear();
+      auto current=active();
+      for(auto ch:channels())for(auto n:ch){
+        double t=n["beat"];
+        spans[ch==current].push_back({n,t,t+double(n["length"]),int(n["pitch"])});
+      }
+    }
+    if(first==indexedFirst&&width()==indexedWidth&&getWidth()==indexedSize)return;
+    indexedFirst=first;indexedWidth=width();indexedSize=getWidth();
+    for(int i=0;i<2;++i){
+      visibleNotes[i].clear();
+      for(auto& n:spans[i])if(px(n.stop)>left()&&px(n.start)<getWidth())visibleNotes[i].push_back(&n);
+    }
+  }
   void ranges(){
     if(!piano)return;
     first=jlimit(0,maxSteps-cols,first);
@@ -54,10 +104,11 @@ public:
     vertical.setRangeLimits(0,128,dontSendNotification);
     vertical.setCurrentRange(128-rows()-low,rows(),dontSendNotification);
   }
-  void follow(double step){
-    if(step==playColumn)return;
-    playColumn=step;
-    if(autoFollow&&drag==0&&!highlight.editing&&step>=0&&(step<first||step>=first+cols))
+  void follow(double step,bool running=true){
+    running=running&&step>=0;
+    if(step==playColumn&&cursorRunning==running)return;
+    cursorRunning=running;playColumn=step;
+    if(running&&autoFollow&&drag==0&&!highlight.editing&&step>=0&&(step<first||step>=first+cols))
       first=jlimit(0,maxSteps-cols,int(step)/cols*cols);
     ranges();repaint();
   }
@@ -103,6 +154,14 @@ public:
     if(cmd==56){for(auto v:group)dest.removeChild(v,&session.undo);group.clear();}
     changed();repaint();
   }
+  int zoomCols=16,baseHeight=20;
+  void fitDenseGrid(){
+    if(piano&&zoomCols>=64){
+      int pixels=jmax(1,getWidth()-left()-16);
+      cols=pixels/jmax(1,pixels/zoomCols);
+    }
+  }
+  int zoomReduction() const {return zoomCols<=16?0:zoomCols<=32?2:zoomCols<=64?4:zoomCols<=128?6:zoomCols<=256?8:10;}
   int rowHeight=20, sounding=-1, chord=0, scale=0;
   double quantum=.25;
   std::function<void(int,bool)> listen;
@@ -117,7 +176,10 @@ public:
     return !scale || (scale==1?0xab5:0x5ad) & (1<<(n%12));
   }
   int tone(int n) const { n=jlimit(0,127,n);return scaleTone(n)?n:n-1; }
-  double quant(double t)const{return snap?std::round(t/quantum)*quantum:t;}
+  double quant(double t)const{
+    double q=snapChoice==6?barSteps*.25:quantum;
+    return snap&&q>0?std::round(t/q)*q:t;
+  }
   int low = 36, velocity = 100, first = 0, row0 = 0;
   double length = .25;
   Session &session;
@@ -125,6 +187,16 @@ public:
   bool piano = false;
   int selected = 0;
   juce::TextButton add{"Add sample"}, mode{"Piano roll"}, place{"Place pattern"}, midi{"Export MIDI"};
+  juce::TextButton toolsButton{"Tools  >"};
+  juce::TextButton snapButton{"Snap  >"};
+  int snapChoice=1;
+  void chooseSnap(int n){
+    snapChoice=juce::jlimit(0,6,n);snap=snapChoice!=0;
+    if(snap)quantum=snapBeats(snapChoice,barSteps*.25);
+    snapButton.setButtonText(snapNames()[snapChoice]+"  >");repaint();
+  }
+  Array<ValueTree> previewHidden;
+  std::function<void(String)> learnTool;
   std::unique_ptr<juce::FileChooser> chooser;
   std::function<void()> changed;
   std::function<void(juce::ValueTree)> placed;
@@ -146,8 +218,16 @@ public:
   }
 
 public:
+  ~PatternEditor() override {stopTimer();pattern.removeListener(this);}
   PatternEditor(Session &s, std::function<void()> c, std::function<void(juce::ValueTree)> p)
       : session(s), changed(std::move(c)), placed(std::move(p)) {
+    addAndMakeVisible(toolsButton);addAndMakeVisible(snapButton);
+    snapButton.onClick=[this]{
+      PopupMenu m;for(int j=0;j<7;++j)m.addItem(j+1,snapNames()[j],true,j==snapChoice);
+      m.showMenuAsync(PopupMenu::Options().withTargetComponent(&snapButton),[s=SafePointer<PatternEditor>(this)](int n){if(s&&n)s->chooseSnap(n-1);});
+    };
+    toolsButton.onClick=[this]{showTools();};
+    pattern.addListener(this);
     for (auto *b : {&add, &mode, &place, &midi})
       addAndMakeVisible(b);
     add.onClick = [this] {
@@ -167,6 +247,7 @@ public:
       piano = !piano;
       row0 = 0;
       mode.setButtonText(piano ? "Beat rack" : "Piano roll");
+      resized();
       repaint();
     };
     place.onClick = [this] {
@@ -240,6 +321,7 @@ public:
   }
   std::function<void()> addFromRow;
   std::function<void(ValueTree)> newSample;
+  std::function<int(ValueTree)> displayAssignment;
   std::unique_ptr<MouseEvent> pendingClick;
   bool panning=false,dispatchClick=false;
   int initialRow=0,initialColumn=0;
@@ -268,39 +350,122 @@ public:
 
   int barSteps = 16;
   int rackWidth = 20;
+  std::function<void()> openNotes;
+  std::function<void(int)> cyclePattern;
+  struct PreviewCache {
+    AudioFormatManager formats;
+    AudioThumbnailCache cache{48};
+    std::map<String,std::unique_ptr<AudioThumbnail>> waves;
+    PreviewCache(){formats.registerBasicFormats();}
+  };
+  std::unique_ptr<PreviewCache> previews;
+  void changeListenerCallback(ChangeBroadcaster*)override{repaint();}
+  void wave(Graphics& g,String path,int y,Colour colour){
+    if(!File::isAbsolutePath(path))return;
+    if(!previews)previews=std::make_unique<PreviewCache>();
+    auto& waves=previews->waves;
+    if(waves.size()>128)waves.clear();
+    auto& thumb=waves[path];
+    if(!thumb){
+      thumb=std::make_unique<AudioThumbnail>(128,previews->formats,previews->cache);
+      thumb->addChangeListener(this);
+      thumb->setSource(new FileInputSource(File(path)));
+    }
+    if(thumb->getTotalLength()>0){
+      g.setColour(colour.withAlpha(.9f));
+      thumb->drawChannel(g,{141,y+21,95,10},0.,thumb->getTotalLength(),0,1.f);
+    }
+  }
+  static int stepPitch(ValueTree ch){return ch["path"].toString().isEmpty()?36:60;}
+  bool notesView(ValueTree ch){
+    const int pitch=stepPitch(ch);
+    for(auto n:ch)
+      if(n.hasType("Note")&&int(n["pitch"])!=pitch)return true;
+    return false;
+  }
+  int gridEdge(int i){return left()+(i*(getWidth()-left()-6)+cols/2)/jmax(1,cols);}
+  int gridColumn(int x){return ((x-left()+1)*cols-1-cols/2)/jmax(1,getWidth()-left()-6);}
+  void rackGrid(){
+    int fit=jmax(1,(getWidth()-left()-6)/rackWidth);
+    int unit=jmax(1,barSteps);
+    // Shrink pads to fit a complete measure even at the minimum rack width.
+    cols=jmin(256,jmax(1,fit/unit)*unit);
+    first=jlimit(0,256-cols,first);
+  }
+  void notePreview(Graphics& g,ValueTree ch,int y,Colour tint){
+    Graphics::ScopedSaveState lock(g);
+    g.reduceClipRegion(left(),y+1,getWidth()-left()-6,30);
+    int lo=127,hi=0;
+    for(auto n:ch)if(n.hasType("Note")){lo=jmin(lo,int(n["pitch"]));hi=jmax(hi,int(n["pitch"]));}
+    for(int i=0;i<cols;++i)if((first+i)%4==0){
+      g.setColour(Colours::white.withAlpha((first+i)%barSteps==0?.28f:.10f));
+      g.drawVerticalLine(gridEdge(i),y+2.f,y+30.f);
+    }
+    float scale=float(getWidth()-left()-6)/cols;
+    g.setColour(tint);
+    for(auto n:ch)if(n.hasType("Note")){
+      float x=left()+float(double(n["beat"])*4-first)*scale;
+      float py=y+15.f+(float(hi+lo)*.5f-int(n["pitch"]))*23.f/jmax(6,hi-lo);
+      g.fillRoundedRectangle(x,py,jmax(1.f,float(double(n["length"])*4)*scale-.7f),2.7f,1.f);
+    }
+    if(playStep>=first&&playStep<first+cols){g.setColour(Colours::white);g.drawVerticalLine(gridEdge(playStep-first),y+1.f,y+31.f);}
+  }
   int cols = 16, drag = 0, anchor = 0, baseKey = 0;
   double initial = 0;
   ValueTree focus;
   bool snap = true;
   std::function<void(File)> preview;
+  std::function<void(ValueTree)> previewChannel;
+  std::function<void(ValueTree)> openChannel;
+  std::function<void(ValueTree,const MouseEvent&,bool)> dragSample;
+  ValueTree sampleDrag;
+  bool sampleDragging=false;
   std::function<void()> refresh;
   std::function<void(ValueTree)> route;
   int steps() { return jlimit(1, 1048576, int(pattern["steps"])); }
   void resized() override {
+    if(!piano)rackGrid();
     if(piano&&!horizontal.getParentComponent()){
       for(auto* b:{&horizontal,&vertical}){addAndMakeVisible(b);b->setAutoHide(false);b->setSingleStepSize(1);b->addListener(this);}
     }
     if(piano){
+      fitDenseGrid();
       vertical.setBounds(getWidth()-13,60,13,jmax(0,getHeight()-75));
       horizontal.setBounds(left(),getHeight()-13,jmax(0,getWidth()-left()-15),13);
       ranges();
     }
     auto r = getLocalBounds().removeFromTop(34);
-    for (auto *b : {&add, &mode, &place, &midi})
-      b->setBounds(r.removeFromLeft(109).reduced(2));
+    toolsButton.setVisible(piano);
+    snapButton.setVisible(piano);
+    if(piano){
+      toolsButton.setBounds(r.removeFromLeft(96).reduced(2));
+      toolsButton.toFront(false);
+      snapButton.setBounds(r.removeFromLeft(88).reduced(2));
+    }
+    for(auto* b:{&add,&mode,&place}){
+      b->setVisible(!piano);
+      if(!piano)b->setBounds(r.removeFromLeft(109).reduced(2));
+    }
+    midi.setVisible(!piano);
+    if(!piano)midi.setBounds(r.removeFromLeft(109).reduced(2));
   }
   int left() { return piano ? 76 : 249; }
-  int width() { return piano ? jmax(3, (getWidth() - left() - 16) / cols) : rackWidth; }
-  int rows() { return jmax(1, piano ? jmin(128,(getHeight() - 151) / rowHeight) : (getHeight() - 60) / 33); }
+  int width() { return piano ? jmax(1, (getWidth() - left() - 16) / cols) : rackWidth; }
+  int velocitySize=68,velocityOrigin=0;
+  bool sizingVelocity=false;
+  int velocityPixels()const{return jlimit(4,jmax(4,getHeight()-92-rowHeight-laneHeight()),velocitySize-laneHeight());}
+  int divider()const{return getHeight()-21-laneHeight()-velocityPixels();}
+  int rows() { return jmax(1, piano ? jmin(128,(divider()-62) / rowHeight) : (getHeight() - 60) / 33); }
   int px(double t) { return left() + int((t * 4 - first) * width()); }
   int py(int pitch) { return 60 + rowHeight * (low + rows() - 1 - pitch); }
   ValueTree active() { return channels().getChild(selected); }
+
   void paint(Graphics &g) override {
     if (!pattern.isValid())
       return;
     if(piano)ranges();
     if (!piano)
-      cols = jlimit(1, 256, (getWidth() - left() - 6) / rackWidth);
+      rackGrid();
     auto a = findColour(Slider::trackColourId);
     auto w = width();
     int end = 60 + rows() * (piano ? rowHeight : 33);
@@ -308,12 +473,12 @@ public:
       g.setColour(c);
       g.setFont(getLookAndFeel()
                     .getTextButtonFont(add, piano ? 16 : 25)
-                    .withHeight(piano ? 13.f : 17.f)
+                    .withHeight(piano ? jlimit(9.f,13.f,float(h)) : 17.f)
                     .boldened());
       g.drawText(s, x, y, wid, h, Justification::centred);
     };
-    label(pattern["name"].toString() + "    /    " + active()["name"].toString(), 440, 1,
-          getWidth() - 444, 31, a);
+    if(!piano)label(pattern["name"].toString() + "    /    " + active()["name"].toString(), piano?4:440, 1,
+          getWidth() - (piano?8:444), 31, a);
     g.setColour(Colour(0x87101117));
     g.fillRect(0,36,getWidth(),getHeight()-36);
     if (piano)
@@ -325,9 +490,11 @@ public:
       label("CHANNEL", 141, 36, 98, 23, Colours::silver);
     }
     for (int i = 0; i < cols; i++) {
-      int x = left() + w * i;
+      int x = piano?left()+w*i:gridEdge(i);
       int pos=(first+i)%barSteps;
-      if (!pos || (pos%4==0&&w>=12&&barSteps-pos>=4))
+      if(!piano){
+        if(pos%4==0){int limit=gridEdge(jmin(cols,i+4));label(String(1+(first+i)/barSteps)+"."+String(1+pos/4),x,36,limit-x,23,a);}
+      }else if ((!pos && ((first+i)/barSteps)%jmax(1,(42+w*barSteps-1)/(w*barSteps))==0) || (pos%4==0&&w>=12&&barSteps-pos>=4))
         label(String(1+(first+i)/barSteps)+(pos?"."+String(1+pos/4):String()),x,36,jmax(32,w*3),23,a);
     }
     if (!piano) {
@@ -363,10 +530,12 @@ public:
         g.setColour(Colour(0xff15161e));
         g.fillRoundedRectangle(111, y + 4, 27, 24, 2);
         if (assignment)
-          label(String(assignment(ch)), 109, y + 2, 28, 27, Colours::white);
-        label((ch.hasProperty("layer") ? "+ " : "") + ch["name"].toString(), 139, y + 2, 98, 27, c);
+          label(String(displayAssignment?displayAssignment(ch):assignment(ch)), 109, y + 2, 28, 27, Colours::white);
+        label((ch.hasProperty("layer") ? "+ " : "") + ch["name"].toString(), 139, y + 2, 98, ch["path"].toString().isEmpty()?27:19, c);
+        wave(g,ch["path"].toString(),y,c);
+        if(notesView(ch)){notePreview(g,ch,y,c);continue;}
         for (int i = 0; i < cols && first + i < 256; i++) {
-          int x = left() + i * w;
+          int x=gridEdge(i),w=gridEdge(i+1)-x;
           int vel = 0;
           for (auto n : ch)
             if (int(double(n["beat"]) * 4 + .001) == first + i)
@@ -374,7 +543,8 @@ public:
           auto tint = first + i >= steps() ? Colour((first + i) / 4 % 2 ? 0xff353038 : 0xff292b32)
                       : vel                ? c
                                            : Colour((first + i) / 4 % 2 ? 0xff635052 : 0xff444959);
-          int pad = jmax(2, w - (i % 4 == 3 ? 5 : 2));
+          int pad=jmax(2,w-3);
+          if((first+i)%4==0){g.setColour(a.withAlpha((first+i)%barSteps==0?.65f:.25f));g.drawVerticalLine(x-1,y+1.f,y+31.f);}
           g.setColour(Colour(0xff0b0c12));
           g.fillRoundedRectangle(x, y + 4, pad + 1, 25, 4);
           ColourGradient finish(tint.brighter(.28f),0,y+5,tint.darker(.55f),0,y+28,false);
@@ -394,42 +564,57 @@ public:
       }
       return;
     }
+    std::bitset<128> lights=live;
+    prepareRollNotes();
+    if(cursorRunning)for(auto& n:spans[1])if(playColumn*.25>=n.start&&playColumn*.25<n.stop)lights.set(jlimit(0,127,n.pitch));
     low=jlimit(0,128-rows(),low);
     for (int j = 0; j < rows(); j++) {
       int key = low + rows() - 1 - j, y = 60 + j * rowHeight;
       bool black = MidiMessage::isMidiNoteBlack(key);
       g.setColour(!scaleTone(key)?Colour(0xff15161a):black ? Colour(0xff1e202b) : Colour(0xff292d39));
       g.fillRect(0, y, getWidth(), rowHeight-1);
-      g.setColour(lit.count(key)||key==sounding ? Colours::orange
+      bool struck=lights[key]||lit.count(key)||key==sounding;
+      g.setColour(struck ? a
                   : black         ? Colour(0xff101117)
-                  : key % 12 == 0 ? a
+                  : key % 12 == 0 ? a.interpolatedWith(Colour(0xffc9ced8),.65f)
                                   : Colour(0xffc9ced8));
       g.fillRect(0, y, black ? 53 : 73, rowHeight-1);
       label(drumMode&&isPositiveAndBelow(key,128)&&drumNames[key].isNotEmpty()?drumNames[key]:MidiMessage::getMidiNoteName(key, true, true, 4), 4, y, black?46:66, rowHeight-1,
-            black ? Colours::white : Colours::black);
+            struck?a.contrasting():black ? Colours::white : Colours::black);
     }
-    label("Velocity", 0, end + 4, 74, 22, a);
+    g.setColour(a.withAlpha(.6f));g.drawHorizontalLine(divider(),0.f,float(getWidth()-14));
+    g.fillRoundedRectangle(float(getWidth()/2-22),float(divider()-2),44.f,4.f,2.f);
+    if(velocityPixels()>=18)label("Velocity", 0, divider()+1, 74, 20, a);
     if(drumMode)label("Piece",0,getHeight()-34,74,18,a);
     if(performance){
       label("Technique",0,getHeight()-52,74,18,a);label("Picking",0,getHeight()-34,74,18,a);
     }
-    for (int i = 0; i <= cols; i++) {
-      g.setColour(Colour((first + i) % barSteps == 0 ? 0xff777580
-                         : i % 4 == 0                ? 0xff4b5060
-                                                     : 0xff181924));
-      g.drawVerticalLine(left() + i * w, 60, getHeight());
+    // Grid display density is independent of the actual snap quantum.
+    int barStride=barSteps*jmax(1,int(std::ceil(10./jmax(1,w*barSteps))));
+    int stride=w>=8?1:w*4>=8?4:barStride;
+    int begin=((first+stride-1)/stride)*stride;
+    for(int step=begin;step<=first+cols;step+=stride){
+      bool bar=step%barSteps==0,beat=step%4==0;
+      g.setColour(Colour(bar?0xff777986:beat?0xff505360:0xff343742));
+      g.drawVerticalLine(left()+(step-first)*w,60,getHeight());
     }
     for (int pass = 0; pass < 2; pass++)
-      for (auto ch : channels())
-        if ((ch == active()) == bool(pass))
-          for (auto n : ch) {
-            int x = px(n["beat"]), y = py(n["pitch"]), r = px(double(n["beat"]) + double(n["length"]));
+          for (auto* item : visibleNotes[pass]) {
+            auto& n=item->note;
+            if(previewHidden.contains(n))continue;
+            int x=px(item->start),y=py(item->pitch),r=px(item->stop);
             if (r <= left() || x >= getWidth())
               continue;
             Colour c = pass ? (focus == n || group.contains(n) ? a : Colour(0xff73d6bf)) : Colour(0xff565968);
             if (y >= 60 && y < end) {
+              if(pass&&playingNote(n)){
+                c=a;
+                g.setColour(a.brighter(.9f));
+                g.fillRoundedRectangle(float(jmax(x,left())),float(y),float(jmax(3,r-jmax(x,left()))),float(rowHeight),2);
+              }
               g.setColour(c);
-              g.fillRoundedRectangle(jmax(x, left()) + 1, y + 1, jmax(2, r - jmax(x, left()) - 2), rowHeight-2,
+              if(r-jmax(x,left())<5)g.fillRect(jmax(x,left()),y+1,jmax(1,r-jmax(x,left())),rowHeight-2);
+              else g.fillRoundedRectangle(jmax(x, left()) + 1, y + 1, jmax(2, r - jmax(x, left()) - 2), rowHeight-2,
                                      2);
               if(pass&&int(n["delta"])){
                 Graphics::ScopedSaveState saved(g);g.reduceClipRegion(left(),60,getWidth()-left(),end-60);
@@ -455,7 +640,7 @@ public:
                 int key=jlimit(0,127,int(n["pitch"]));
                 label(drumNames[key].isEmpty()?String(key):drumNames[key],x,getHeight()-34,jlimit(16,68,r-x),18,c);
               }
-              int h = int(n["velocity"]) * (68-laneHeight()) / 127;
+              int h = int(n["velocity"]) * velocityPixels() / 127;
               g.setColour(c);
               g.fillRect(x + 2, getHeight() - 15 - laneHeight() - h, 3, h);
               g.fillEllipse(x, getHeight() - 18 - laneHeight() - h, 7, 7);
@@ -463,7 +648,7 @@ public:
           }
     for(auto v:previewNotes){
       int x=px(v["beat"]),y=py(v["pitch"]);
-      if(y>=60&&y<end){g.setColour(Colours::gold);g.drawRect(x,y,jmax(2,px(double(v["beat"])+double(v["length"]))-x),rowHeight-1,2);}
+      if(y>=60&&y<end){g.setColour(Colours::gold.withAlpha(.8f));g.fillRoundedRectangle(float(x),float(y+1),float(jmax(2,px(double(v["beat"])+double(v["length"]))-x)),float(rowHeight-2),2.f);}
     }
     double start=highlight.editing?highlight.from:double(pattern["fromBeat"]);
     double stop=highlight.editing?highlight.to:double(pattern["toBeat"]);
@@ -478,27 +663,55 @@ public:
       g.setColour(a);g.drawLine(x,54,x,getHeight()-14,2);
       Path head;head.addTriangle(x-5,48,x+5,48,x,57);g.fillPath(head);
     }
-    if(drag==-2){g.setColour(a.withAlpha(.2f));g.fillRect(marquee);g.setColour(a);g.drawRect(marquee,1);}
+    if(drag==-2){Graphics::ScopedSaveState clip(g);g.reduceClipRegion(left(),60,getWidth()-left(),end-60);g.setColour(a.withAlpha(.2f));g.fillRect(marquee);g.setColour(a);g.drawRect(marquee,1);}
   }
   Slider dummy;
+  #include "PianoToolsUI.h"
+  LiveValue beatTip;
   void mouseWheelMove(const MouseEvent &e, const MouseWheelDetails &m) override {
     int d = m.deltaY > 0 ? 1 : -1;
+    if(!piano&&m.deltaY!=0&&e.x>=50&&e.x<104&&e.y>=60){
+      int y=(e.y-60)%33;
+      auto ch=channels().getChild(row0+(e.y-60)/33);
+      if(ch.isValid()&&y>=3&&y<29){
+        bool volume=e.x<77;const char* key=volume?"volume":"pan";
+        double old=ch.getProperty(key,volume?1.:0.);
+        double value=jlimit(volume?0.:-1.,volume?1.5:1.,old+d*.01);
+        if(value!=old){
+          session.undo.beginNewTransaction(volume?"Beat Rack volume":"Beat Rack pan");
+          ch.setProperty(key,value,&session.undo);changed();repaint();
+        }
+        return; // The knob owns this wheel event, including at its limit.
+      }
+    }
+    if(!piano&&e.y<34&&e.x>=436&&cyclePattern&&m.deltaY!=0){cyclePattern(-d);return;}
     if (!piano && e.x >= 106 && e.x < 139 && e.y >= 60 && adjust) {
       auto c = channels().getChild(row0 + (e.y - 60) / 33);
       if (c.isValid())
         adjust(c, d);
       return;
     }
+    if(piano&&drag==-2&&m.deltaY){
+      low=jlimit(0,128-rows(),low+3*d);ranges();updateMarquee();return;
+    }
+    const bool ruler=piano&&e.x>=left()&&e.y>=36&&e.y<60&&m.deltaY!=0;
     if (e.mods.isCtrlDown() && !piano)
       rackWidth = jlimit(13, 32, rackWidth + d);
-    else if (piano && e.mods.isAltDown()){
+    else if (piano && !ruler && e.mods.isAltDown()){
       int y=jmax(0,e.y-60), k=low+rows()-1-y/rowHeight;
-      rowHeight=jlimit(14,40,rowHeight+2*d);
+      rowHeight=jlimit(10,40,rowHeight+2*d);
+      baseHeight=rowHeight+zoomReduction();
       low=jlimit(0,128-rows(),k-rows()+1+y/rowHeight);
-    } else if (e.mods.isCtrlDown()){
+    } else if (ruler||e.mods.isCtrlDown()){
       int x=jmax(0,e.x-left());
       double at=first+double(x)/width();
-      cols=jlimit(4,64,d>0?cols/2:cols*2);
+      int y=ruler?(rows()*rowHeight)/2:jlimit(0,rows()*rowHeight-1,e.y-60);
+      int key=low+rows()-1-y/rowHeight;
+      if(cols<64||zoomCols<64)zoomCols=cols;
+      zoomCols=jlimit(4,512,d>0?zoomCols/2:zoomCols*2);
+      cols=zoomCols;fitDenseGrid();
+      rowHeight=jlimit(10,40,baseHeight-zoomReduction());
+      low=jlimit(0,128-rows(),key-rows()+1+y/rowHeight);
       first=jlimit(0,maxSteps-cols,roundToInt(at-double(x)/width()));
     }
     else if (e.mods.isShiftDown())
@@ -507,11 +720,11 @@ public:
       low = jlimit(0, 128 - rows(), low + 3 * d);
     else
       row0 = jlimit(0, jmax(0, channels().getNumChildren() + 1 - rows()), row0 - d);
-    ranges();repaint();
+    ranges();if(drag==-2)updateMarquee();repaint();
   }
   int paintFrom = 0;
   std::set<int> touched;
-  bool brush(int s) {
+  bool brush(int s,bool toggle=false) {
     if (s < 0 || s >= 256 || (s >= steps() && drag == 7) || !touched.insert(s).second)
       return false;
     auto ch = active();
@@ -524,18 +737,105 @@ public:
       auto n = ch.getChild(j);
       if (n.hasType("Note") && int(double(n["beat"]) * 4 + .001) == s) {
         found = true;
-        if (drag == 7)
+        if (drag == 7 || toggle)
           ch.removeChild(j, &session.undo);
       }
     }
     if (!found && drag == 6)
-      session.addNote(ch, ch["path"].toString().isEmpty() ? 36 : 60, s * .25, length, velocity);
-    return found == (drag == 7);
+      session.addNote(ch, stepPitch(ch), s * .25, length, velocity);
+    return toggle || found == (drag == 7);
+  }
+  double edgeTime=0,edgeCarry=0;
+  bool draggingNote=false, rulerDragged=false, pendingEdit=false;
+  double marqueeBeat=0,marqueePitch=0;
+  Point<int> marqueePointer;
+  void anchorMarquee(const MouseEvent& e){
+    marqueeBeat=.25*(first+(e.x-left())/double(width()));
+    marqueePitch=low+rows()-(e.y-60)/double(rowHeight);
+    marquee={};
+  }
+  void updateMarquee(){
+    Point<int> origin{left()+roundToInt((4*marqueeBeat-first)*width()),
+                      60+roundToInt((low+rows()-marqueePitch)*rowHeight)};
+    marquee=Rectangle<int>(origin,Point<int>{jlimit(left(),left()+cols*width(),marqueePointer.x),jlimit(60,60+rows()*rowHeight,marqueePointer.y)});
+    prepareRollNotes();
+    group.clear();
+    // Include notes that scrolled off screen between the anchor and the pointer.
+    for(auto& n:spans[1]){
+      int x=px(n.start);
+      if(marquee.intersects(Rectangle<int>(x,py(n.pitch),jmax(1,px(n.stop)-x),rowHeight)))
+        group.add(n.note);
+    }
+    repaint();
+  }
+  void timerCallback() override {
+    if(drag!=-2){stopTimer();return;}
+    scrollMarquee(Time::getMillisecondCounterHiRes());
+  }
+  double pitchCarry=0;
+  void scrollMarquee(double now){scrollGrid(marqueePointer,now);}
+  void scrollGrid(Point<int> pointer,double now){
+    int prior=first,priorLow=low;
+    double dt=jlimit(0.,.08,(now-edgeTime)*.001);
+    int zone=jmin(38,rows()*rowHeight/3);
+    int y=pointer.y;
+    int dy=jlimit(60+zone,60+rows()*rowHeight-zone,y)-y;
+    if(!dy||dy*pitchCarry<0)pitchCarry=0;
+    pitchCarry+=dt*jlimit(-48.,48.,dy*1.1);
+    low=jlimit(0,128-rows(),low+int(pitchCarry));
+    pitchCarry-=int(pitchCarry);
+    edgeScroll(pointer.x,now);
+    if(first!=prior||low!=priorLow){ranges();if(drag==-2)updateMarquee();else repaint();}
+  }
+  void dragRuler(int x,double now){
+    edgeScroll(x,now);
+
+    highlight.move(rulerBeat(jlimit(left(),left()+cols*width(),x)));
+    repaint();
+  }
+  void edgeScroll(int x,double now){
+    double dt=jlimit(0.,.08,(now-edgeTime)*.001);edgeTime=now;
+    int zone=jmin(42,cols*width()/4);
+    int dx=x-jlimit(left()+zone,left()+cols*width()-zone,x);
+    if(!dx||dx*edgeCarry<0)edgeCarry=0;
+    if(!dx)return;
+    edgeCarry+=dt*jlimit(-48.,48.,dx*0.38);
+    int move=int(edgeCarry);edgeCarry-=move;
+    if(move){
+      int limit=highlight.editing?jmax(first,steps()-cols):maxSteps-cols;
+      first=jlimit(0,limit,first+move);ranges();
+    }
+  }
+  void moveNote(Point<float> point){
+    double raw=pointerBeat(jlimit(double(left()),double(left()+cols*width()),double(point.x)))-noteGrabBeat;
+    double at=std::abs(raw-initial)<1.e-9?initial:quant(raw);
+    // Project an outside pointer onto the same grab point of the newly exposed row.
+    double y=point.y;
+    if(y<60)y=60-noteGrabRow*rowHeight;
+    if(y>=60+rows()*rowHeight)y=60+(rows()-1-noteGrabRow)*rowHeight;
+    int key=roundToInt(pointerPitch(y)-noteGrabRow);
+    if(group.size()>1&&group.contains(focus)){
+      double dt=at-double(focus["beat"]);
+      int dp=key-int(focus["pitch"]);
+      for(auto v:group){dt=jlimit(-double(v["beat"]),maxSteps*.25-double(v["length"])-double(v["beat"]),dt);dp=jlimit(-int(v["pitch"]),127-int(v["pitch"]),dp);}
+      if(!dp&&std::abs(dt)<1.e-9)return;
+      for(auto v:group){
+        v.setProperty("beat",double(v["beat"])+dt,&session.undo);
+        v.setProperty("pitch",int(v["pitch"])+dp,&session.undo);
+        growTo(double(v["beat"])+double(v["length"]));
+      }
+    }else{
+      at=jlimit(0.,maxSteps*.25-double(focus["length"]),at);
+      key=key==baseKey?baseKey:tone(key);
+      if(std::abs(at-double(focus["beat"]))<1.e-9&&key==int(focus["pitch"]))return;
+      focus.setProperty("beat",at,&session.undo);
+      focus.setProperty("pitch",key,&session.undo);
+      growTo(at+double(focus["length"]));
+    }
+    pendingEdit=true;repaint();
   }
   void resizeEnd(int x){
-    const int edge=left()+cols*width();
-    if(x>=edge-6) first=jmin(1048576-cols,first+1);
-    else if(x<=left()+6)first=jmax(0,first-1);
+    // Scrolling is driven by drag ticks, independently of the resize quantiser.
     double end=(first+jlimit(0.,double(cols),(x-left())/double(width())))*.25;
     length=jmax(.0625,quant(end-initial));
     int needed=int(std::ceil((initial+length)*4));
@@ -544,20 +844,46 @@ public:
     ranges();repaint();
   }
   void mouseUp(const MouseEvent &e) override {
-    if(highlight.editing){highlight.editing=false;saveHighlight(highlight.from,highlight.to);return;}
+    if(sampleDrag.isValid()){
+      auto ch=sampleDrag;sampleDrag={};
+      if(sampleDragging&&dragSample)dragSample(ch,e,true);
+      sampleDragging=false;return;
+    }
+    if(sizingVelocity){sizingVelocity=false;return;}
+    beatTip.tip.reset();
+    if(drag==-2){
+      stopTimer();
+      if(marqueePointer!=e.getPosition()&&!marquee.isEmpty()){marqueePointer=e.getPosition();updateMarquee();}
+    }
+    if(highlight.editing){
+      beginDragAutoRepeat(0);
+      highlight.editing=false;
+      if(!rulerDragged&&e.getDistanceFromDragStart()<3&&seekRuler)
+        seekRuler(jlimit(0.,maxSteps*.25,.25*(first+(e.x-left())/double(width()))));
+      else {saveHighlight(highlight.from,highlight.to);if(rangeAction&&highlight.to>highlight.from)rangeAction(5);}
+      return;
+    }
     if(pendingClick){
       auto down=std::move(pendingClick);
       if(!panning&&e.getDistanceFromDragStart()<4){dispatchClick=true;mouseDown(*down);dispatchClick=false;}
       panning=false;
     }
+    if(drag==3&&draggingNote&&focus.isValid())moveNote(e.position);
     if(drag==3||drag==4){beginDragAutoRepeat(0);if(focus.isValid()&&!group.contains(focus)){group.clear();group.add(focus);}}
     audition(-1);
     if (drag >= 6)
       session.undo.beginNewTransaction();
     drag = 0;
+    if(pendingEdit){pendingEdit=false;changed();}
     touched.clear();repaint();
   }
+  void mouseMove(const MouseEvent& e)override{
+    setMouseCursor(piano&&std::abs(e.y-divider())<=5?MouseCursor::UpDownResizeCursor:MouseCursor::NormalCursor);
+  }
   void mouseDown(const MouseEvent &e) override {
+    if(piano&&e.mods.isLeftButtonDown()&&std::abs(e.y-divider())<=5){
+      sizingVelocity=true;velocityOrigin=velocityPixels()+laneHeight();return;
+    }
     audition(-1);
     drag = 0;
     ensure();
@@ -567,17 +893,20 @@ public:
         if(double(pattern["toBeat"])>double(pattern["fromBeat"]))Highlight::menu(this,[s=SafePointer<PatternEditor>(this)](int cmd){
           if(s&&cmd&&s->rangeAction)s->rangeAction(cmd);
         });
-      }else if(e.mods.isLeftButtonDown())highlight.begin(rulerBeat(x),pattern["fromBeat"],pattern["toBeat"],1.5/width());
+      }else if(e.mods.isLeftButtonDown()){
+        rulerDragged=false;edgeCarry=0;edgeTime=Time::getMillisecondCounterHiRes();
+        highlight.begin(rulerBeat(x),pattern["fromBeat"],pattern["toBeat"],1.5/width());
+      }
       return;
     }
     if (y < 60)
       return;
     if(e.mods.isMiddleButtonDown()&&!dispatchClick){pendingClick=std::make_unique<MouseEvent>(e);initialRow=piano?low:row0;initialColumn=first;return;}
-    int step = first + (x - left()) / width();
+    int step=first+(piano?(x-left())/width():gridColumn(x));
     session.undo.beginNewTransaction();
     if (!piano) {
       int k = row0 + (y - 60) / 33;
-      if (k == channels().getNumChildren() && k < row0 + rows() && e.mods.isLeftButtonDown() && addFromRow) {
+      if (k == channels().getNumChildren() && k < row0 + rows() && x>=8 && x<229 && e.mods.isLeftButtonDown() && addFromRow) {
         addFromRow();
         return;
       }
@@ -587,6 +916,23 @@ public:
       selected = k;
       if (refresh)
         refresh();
+      if(x>=left()&&notesView(ch)){
+        if(e.mods.isLeftButtonDown()&&openNotes)openNotes();
+        else if(action)action(ch,1);
+        return;
+      }
+      // Channel names own sample audition, editing and drag gestures.
+      if(x>=139&&x<left()&&e.mods.isLeftButtonDown()){
+        if(e.getNumberOfClicks()>1){
+          sampleDrag={};sampleDragging=false;
+          if(openChannel)openChannel(ch);return;
+        }
+        if(ch["path"].toString().isNotEmpty()){
+          sampleDrag=ch;sampleDragging=false;
+          if(previewChannel)previewChannel(ch);
+          return;
+        }
+      }
       if (action && x < left() && x >= 106) {
         action(ch, e.mods.isMiddleButtonDown()  ? 1
                    : e.mods.isRightButtonDown() ? 1
@@ -603,27 +949,39 @@ public:
       } else if (x < 106) {
         drag = x < 78 ? 1 : 2;
         initial = ch.getProperty(drag == 1 ? "volume" : "pan", drag == 1 ? 1. : 0.);
+        bool volume=drag==1;
+        if(e.getNumberOfClicks()==2){
+          drag=0;
+          ParameterEntry::open(*this,volume?"Channel volume":"Pan",100*initial," %",volume?0:-100,volume?150:100,
+            [s=SafePointer<PatternEditor>(this),ch,volume](double v)mutable{
+              if(!s||ch.getParent()!=s->channels())return;
+              s->session.undo.beginNewTransaction();
+              ch.setProperty(volume?"volume":"pan",v*.01,&s->session.undo);s->changed();s->repaint();
+            });
+        }
       } else if (x < left()) {
         if (x < 139 && route) {
           route(ch);
           return;
         }
-        if (e.getNumberOfClicks() > 1) {
-          mode.triggerClick();
-          return;
+        if(e.mods.isLeftButtonDown()&&e.getNumberOfClicks()>1){
+          sampleDrag={};sampleDragging=false;if(openChannel)openChannel(ch);return;
+        }
+        if(e.mods.isLeftButtonDown()&&ch["path"].toString().isNotEmpty()){
+          sampleDrag=ch;sampleDragging=false;
         }
         auto file = ch["path"].toString();
-        if (preview && File::isAbsolutePath(file))
-          preview(File(file));
+        if(previewChannel&&File::isAbsolutePath(file))previewChannel(ch);
+        else if (preview && File::isAbsolutePath(file))preview(File(file));
       } else if (step < 256 && step < first + cols) {
         drag = e.mods.isRightButtonDown() ? 7 : 6;
         touched.clear();
         paintFrom = step;
-        brush(step);
+        brush(step,e.mods.isLeftButtonDown());
       }
     } else {
       if(e.mods.isCtrlDown()&&e.mods.isLeftButtonDown()&&x>=left()){
-        drag=-2;marquee={};group.clear();focus={};return;
+        anchorMarquee(e);drag=-2;group.clear();focus={};return;
       }
       if (e.mods.isMiddleButtonDown()) {
         pasteBeat=jlimit(0.,maxSteps*.25-length,quant(.25*(first+jmax(0,x-left())/double(width()))));
@@ -652,7 +1010,7 @@ public:
         keys.addItem(20,"Chromatic",true,!scale);
         keys.addItem(21,"C major",true,scale==1);
         keys.addItem(22,"C minor",true,scale==2);
-        for(int j=0;j<5;++j)grid.addItem(30+j,"1/"+String(4<<j),true,snap&&quantum==1./(1<<j));
+        for(int j=0;j<7;++j)grid.addItem(30+j,snapNames()[j],true,snapChoice==j);
         m.addSubMenu("Stamp",stamps);m.addSubMenu("Scale lock",keys);m.addSubMenu("Grid",grid);
         m.addItem(40,"Quantize channel");m.addItem(41,"Transpose +1");m.addItem(42,"Transpose -1");
         m.addItem(43,"Humanize velocity");m.addItem(44,"Strum chords");
@@ -662,7 +1020,7 @@ public:
                           if(n==2){s->autoFollow=!s->autoFollow;return;}
                           if(n>=10&&n<20)s->chord=n-10;
                           if(n>=20&&n<30)s->scale=n-20;
-                          if(n>=30&&n<35){s->quantum=1./(1<<(n-30));s->snap=true;}
+                          if(n>=30&&n<37)s->chooseSnap(n-30);
                           if(n>=50){s->groupEdit(n);return;}
                           if(n>=40){
                             auto& u=s->session.undo;u.beginNewTransaction("Piano roll");
@@ -696,12 +1054,17 @@ public:
       focus = {};
       for (auto n : active())
         if ((vel || int(n["pitch"]) == key) && x >= px(n["beat"]) &&
-            x <= px(double(n["beat"]) + double(n["length"])) + (vel?0:2)) {
+            x < jmax(px(n["beat"])+1,px(double(n["beat"]) + double(n["length"])) + (vel?1:width()<8?0:3))) {
           focus = n;
           break;
         }
       pasteBeat=jmax(0.,quant(.25*(first+(x-left())/double(width()))));
-      if(!focus.isValid()&&!vel&&e.mods.isLeftButtonDown()&&!dispatchClick){pendingClick=std::make_unique<MouseEvent>(e);group.clear();return;}
+      if(!focus.isValid()&&!vel&&e.mods.isLeftButtonDown()&&!dispatchClick){anchorMarquee(e);pendingClick=std::make_unique<MouseEvent>(e);group.clear();return;}
+      if(!focus.isValid()&&e.mods.isRightButtonDown()&&!vel){
+        group.clear();
+        if(double(pattern["toBeat"])>double(pattern["fromBeat"]))saveHighlight(0,0);
+        repaint();return;
+      }
       if(!focus.isValid()&&step>=maxSteps)return;
       if(!group.contains(focus)){group.clear();if(focus.isValid())group.add(focus);}
       if((performance||drumMode)&&vel&&y>=getHeight()-15-laneHeight()){
@@ -715,7 +1078,7 @@ public:
         return;
       else if (vel) {
         drag = 5;
-        mouseDrag(e);
+        mouseDrag(e);return;
       } else if (!focus.isValid()) {
         key=tone(key);
         auto at=jlimit(0.,maxSteps*.25-length,quant((first+(x-left())/double(width()))*.25));
@@ -723,24 +1086,43 @@ public:
         static constexpr int stamps[][4]={{},{4,7},{3,7},{4,7,10},{4,7,11},{3,7,10},{4,7,11,14},{3,7,10,14}};
         for(int delta:stamps[chord])if(delta && key+delta<128)
           session.addNote(active(),key+delta,at,length,velocity);
+        active().setProperty("pianoNotes",true,&session.undo);
         session.addNote(active(), key, at, length, velocity);
         focus = active().getChild(active().getNumChildren() - 1);
         drag = 4;
       } else
-        drag = x >= jmin(left()+cols*width(),px(double(focus["beat"])+double(focus["length"]))) - 7 ? 4 : 3;
+        drag = x >= jmin(left()+cols*width(),px(double(focus["beat"])+double(focus["length"]))) - jmin(7,int(double(focus["length"])*width()*2)) ? 4 : 3;
       if (focus.isValid()) {
-        dragOrigin=first;
-        if((drag==3||drag==4)&&!dispatchClick)beginDragAutoRepeat(55);
+        noteGrabBeat=pointerBeat(e.position.x)-double(focus["beat"]);
+        noteGrabRow=pointerPitch(e.position.y)-int(focus["pitch"]);
+        draggingNote=false;edgeTime=Time::getMillisecondCounterHiRes();edgeCarry=pitchCarry=0;
+        if((drag==3||drag==4)&&!dispatchClick)beginDragAutoRepeat(16);
         initial = focus["beat"];
         baseKey = focus["pitch"];
         if(!vel)audition(baseKey);
+        if(!dispatchClick){repaint();return;}
       }
     }
     changed();
     repaint();
   }
   void mouseDrag(const MouseEvent &e) override {
-    if(highlight.editing){highlight.move(rulerBeat(e.x));repaint();return;}
+    if(sampleDrag.isValid()){
+      if(e.getDistanceFromDragStart()>5)sampleDragging=true;
+      if(sampleDragging&&dragSample)dragSample(sampleDrag,e,false);
+      return;
+    }
+    if(sizingVelocity){
+      velocitySize=jlimit(4+laneHeight(),jmax(4+laneHeight(),getHeight()-92-rowHeight),velocityOrigin-e.getDistanceFromDragStartY());
+      ranges();repaint();return;
+    }
+    if(highlight.editing){
+      if(!rulerDragged){
+        if(e.getDistanceFromDragStart()<3)return;
+        rulerDragged=true;beginDragAutoRepeat(16);
+      }
+      dragRuler(e.x,Time::getMillisecondCounterHiRes());return;
+    }
     if(pendingClick){
       if(!panning&&e.getDistanceFromDragStart()<4)return;
       panning=true;
@@ -752,11 +1134,15 @@ public:
       }
       drag=-2;
     }
-    if(drag==-2){marquee=Rectangle<int>(e.getMouseDownPosition(),e.getPosition());group.clear();for(auto v:active())if(marquee.intersects(Rectangle<int>(px(v["beat"]),py(v["pitch"]),jmax(1,px(double(v["beat"])+double(v["length"]))-px(v["beat"])),rowHeight)))group.add(v);repaint();return;}
+    if(drag==-2){
+      marqueePointer=e.getPosition();
+      if(!isTimerRunning()){edgeTime=Time::getMillisecondCounterHiRes();edgeCarry=pitchCarry=0;startTimer(16);}
+      updateMarquee();return;
+    }
     if(drag==-1){audition(jlimit(0,127,low+rows()-1-jmax(0,e.y-60)/rowHeight));return;}
     if (drag >= 6) {
       int target =
-          jlimit(first, jmax(first, jmin(first + cols, 256) - 1), first + (e.x - left()) / width());
+          jlimit(first, jmax(first, jmin(first + cols, 256) - 1), first + gridColumn(e.x));
       bool update = false;
       while (paintFrom != target) {
         paintFrom += target > paintFrom ? 1 : -1;
@@ -768,43 +1154,38 @@ public:
       }
       return;
     }
-    if (drag == 1 || drag == 2)
+    if (drag == 1 || drag == 2){
       active().setProperty(drag == 1 ? "volume" : "pan",
                            jlimit(drag == 1 ? 0. : -1., drag == 1 ? 1.5 : 1.,
                                   initial - e.getDistanceFromDragStartY() * .01),
                            &session.undo);
-    else if (focus.isValid() && drag >= 3) {
-      if(drag==3){
-        if(e.x>=left()+cols*width()-10)first=jmin(maxSteps-cols,first+1);
-        if(e.x<=left()+10)first=jmax(0,first-1);
-        ranges();
+      double v=active()[drag==1?"volume":"pan"];
+      beatTip.show(*this,e,drag==1?"Volume  "+ParameterEntry::number(v*100)+"% / "+(v>0?String(20*std::log10(v),1):String("-inf"))+" dB":"Pan  "+ParameterEntry::describe("Pan",v*100," %"));
+    }else if (focus.isValid() && drag >= 3) {
+      auto point=drag==3?liveDragPoint(*this,e):e.position;
+      if(drag==3||drag==4){
+        if(!draggingNote&&e.getDistanceFromDragStart()<3)return;
+        auto now=Time::getMillisecondCounterHiRes();
+        if(!draggingNote)edgeTime=now;
+        draggingNote=true;
+        if(drag==3)scrollGrid(point.roundToInt(),now);
+        else edgeScroll(e.x,now);
       }
-      auto q = [&](double t) { return quant(t+(first-dragOrigin)*.25); };
-      if(drag==3&&group.size()>1&&group.contains(focus)){
-        double dt=q(initial+e.getDistanceFromDragStartX()/(4.*width()))-double(focus["beat"]);
-        int dp=baseKey-e.getDistanceFromDragStartY()/rowHeight-int(focus["pitch"]);
-        for(auto v:group){dt=jlimit(-double(v["beat"]),maxSteps*.25-double(v["length"])-double(v["beat"]),dt);dp=jlimit(-int(v["pitch"]),127-int(v["pitch"]),dp);}
-        for(auto v:group){v.setProperty("beat",double(v["beat"])+dt,&session.undo);v.setProperty("pitch",int(v["pitch"])+dp,&session.undo);}
-      }else if (drag == 3) {
-        focus.setProperty("beat",
-                          jlimit(0., maxSteps*.25-double(focus["length"]),
-                                 q(initial + e.getDistanceFromDragStartX() / (4. * width()))),
-                          &session.undo);
-        focus.setProperty("pitch", tone(baseKey - e.getDistanceFromDragStartY() / rowHeight),
-                          &session.undo);
-      }
+      double prior=focus["beat"],duration=focus["length"];int pitch=focus["pitch"];
       if(drag==3){
-        growTo(double(focus["beat"])+double(focus["length"]));
-        for(auto v:group)growTo(double(v["beat"])+double(v["length"]));
+        moveNote(point);
         audition(int(focus["pitch"]));
       }
       if(drag==4)resizeEnd(e.x);
+      if((drag==3||drag==4)&&prior==double(focus["beat"])&&duration==double(focus["length"])&&pitch==int(focus["pitch"]))return;
       if (drag == 5)
-        focus.setProperty("velocity", jlimit(1, 127, (getHeight() - 15 - laneHeight() - e.y) * 127 / (68-laneHeight())), &session.undo);
+        focus.setProperty("velocity", jlimit(1, 127, (getHeight() - 15 - laneHeight() - e.y) * 127 / velocityPixels()), &session.undo);
     } else
       return;
-    changed();
+    if(piano&&drag>=3&&drag<=5)pendingEdit=true;
+    else changed();
     repaint();
   }
 };
 } // namespace kks
+

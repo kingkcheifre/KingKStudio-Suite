@@ -7,6 +7,12 @@
 #include <NAM/slimmable.h>
 #include <array>
 #include <cmath>
+#ifdef KINGK_BASS
+static constexpr bool bassRig=true;
+#else
+static constexpr bool bassRig=false;
+#endif
+static constexpr auto rigBadge=bassRig?"KKB":"KKG";
 // Polyphase windowed sinc with a causal 24-frame history on either side.
 // Clock positions are computed from absolute sample counts, never rounded per DAW block.
 struct RateBridge
@@ -218,13 +224,57 @@ struct LiveLoop
     }
 };
 #include "CrownTone.h"
+#ifdef KINGK_BASS
+#include "BassRig.h"
+#endif
 class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
 {
   public:
     CrownTone tone;
+#ifdef KINGK_BASS
+    BassRig bassUnit;
+    bool hasCabIR()const{return irLoaded.load();}
+    void activateBassEngine(){
+        if(bassUnit.modern)return;
+        bassUnit.modern=true;
+        state.state.setProperty("bassRevision",1,nullptr);
+        setLatencySamples(latency.getNumSamples()+pitchLatency.load()+cabLatency());
+    }
+    void selectBox(int box){
+        clearCabinet();
+        bassUnit.cabinet=juce::jlimit(0,3,box);
+        state.state.setProperty("bassBox",bassUnit.cabinet.load(),nullptr);
+        state.state.removeProperty("micPoint",nullptr);
+    }
+    void bassPreset(int index){
+        auto& v=BassRig::sounds[index];
+        bool switching=!bassUnit.modern;
+        bassUnit.modern=true;
+        state.state.setProperty("bassRevision",1,nullptr);
+        state.state.setProperty("bassPreset",index,nullptr);
+        factory(v.amp);
+        selectBox(v.cab);
+        setParam("Gain",v.gain);setParam("BassDI",v.di);setParam("BassCrossover",(v.hz-60)/260);
+        setParam("Bass",v.bass);setParam("Mid",v.mid);setParam("Treble",v.high);
+        setParam("Presence",v.presence);setParam("Comp",v.comp);setParam("Drive",v.drive);
+        setParam("Output",v.output);setParam("Cabinet",1);setParam("EQ",.5f);
+        setParam("AmpOn",index?1:0);setParam("CabOn",index?1:0);
+        setParam("EQOn",index?1:0);setParam("Delay",0);setParam("Reverb",0);
+        setParam("LowCut",.012f);setParam("HighCut",.96f);
+        setParam("Body",0);setParam("Suppress",0);setParam("Match",0);
+        route("Comp,Drive,Amp,Cab,EQ");
+        if(switching)setLatencySamples(latency.getNumSamples()+pitchLatency.load()+cabLatency());
+    }
+#endif
+    int cabLatency()const{
+#ifdef KINGK_BASS
+        if(bassUnit.modern)return bassUnit.delay;
+#endif
+        return 0;
+    }
     std::atomic<int> pitchLatency{0};
     void handleAsyncUpdate() override {
-        setLatencySamples(latency.getNumSamples()+pitchLatency.load());
+        setLatencySamples(latency.getNumSamples()+pitchLatency.load()+cabLatency());
         int index=pendingRig.exchange(-1);
         if(index>=0)recallRig(index);
     }
@@ -239,7 +289,9 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
         juce::AudioProcessorValueTreeState::ParameterLayout l;
         l.add(std::make_unique<juce::AudioParameterChoice>(
             juce::ParameterID{"amp", 1}, "Amplifier",
-            juce::StringArray{"Warden 6505", "Dual Wrecktifier", "Fang 5150 III", "Fried-Man EB-100", "Kingsman CJM800",
+            bassRig ? juce::StringArray{"Royal SV / Tube","Precision / Solid State","Siege / Metal","Legacy 4",
+                              "Legacy 5","Legacy 6","Legacy 7","Legacy 8","Legacy 9","Legacy 10","Legacy 11","Legacy 12"}
+                    : juce::StringArray{"Warden 6505", "Dual Wrecktifier", "Fang 5150 III", "Fried-Man EB-100", "Kingsman CJM800",
                               "Tangerine Rockverb", "Petrol VH4", "SLO Jam-100", "Bender Twin Reverb", "Dolan JC-120",
                               "Pegam SVT", juce::String::fromUTF8("V\xc3\xb8x Crown 30")},
             0));
@@ -297,7 +349,7 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
         : AudioProcessor(BusesProperties()
                              .withInput("Input", juce::AudioChannelSet::stereo(), true)
                              .withOutput("Output", juce::AudioChannelSet::stereo(), true)),
-          state(*this, nullptr, "KKG", layout())
+          state(*this, nullptr, rigBadge, layout())
     {
         for (int i = 0; i < count; i++)
         {
@@ -309,7 +361,11 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                 level[i] = state.getRawParameterValue(juce::String(ids[i]) + "Level");
             }
         }
+#ifdef KINGK_BASS
+        bassPreset(7);
+#else
         factory(0);
+#endif
     }
     inline static constexpr const char *ids[] = {
         "Amp",    "Cab",     "Gate",  "Boost",  "Drive", "Dist",        "Fuzz", "Comp", "Chorus",  "Flanger",
@@ -382,11 +438,11 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
 
     const juce::String getName() const override
     {
-        return "KingKGuitar";
+        return JucePlugin_Name;
     }
     bool acceptsMidi() const override
     {
-        return true;
+        return !bassRig;
     }
     bool producesMidi() const override
     {
@@ -426,6 +482,9 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
         if (juce::isPositiveAndBelow(slot, 12))
         {
             candidate = std::make_unique<Processor>();
+#ifdef KINGK_BASS
+            candidate->bassUnit.modern=bassUnit.modern.load();
+#endif
             candidate->factory(slot);
             candidate->route("Amp,Cab");
             candidate->setParam("Output", 1);
@@ -449,6 +508,9 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
         if (parallel)
             parallel->prepareToPlay(sr, maxBlock);
         rate = sr;
+#ifdef KINGK_BASS
+        bassUnit.prepare(sr,juce::jmax(1,maxBlock),getTotalNumOutputChannels());
+#endif
         auto chosenIR=state.state.getProperty("irPath").toString();
         if(juce::File::isAbsolutePath(chosenIR)){
             auto sheet=state.state.getProperty("micSheet").toString();
@@ -522,6 +584,10 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                 if (m)
                     m->Reset(nativeRate, capacity);
         conversionDelay = nativeRate == rate ? 0 : juce::roundToInt(24 * (1 + rate / nativeRate));
+#ifdef KINGK_BASS
+        for(auto& line:bassUnit.namLine)line.assign(juce::jmax(1,conversionDelay),0.f);
+        bassUnit.namPos[0]=bassUnit.namPos[1]=0;
+#endif
         lowDelay.setSize(2, juce::jmax(1, conversionDelay));
         lowDelay.clear();
         lowAt[0] = lowAt[1] = 0;
@@ -619,7 +685,7 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
     void updateLatency()
     {
         int os = int(std::ceil(oversampling.getLatencyInSamples()));
-        setLatencySamples(os + conversionDelay + pitchLatency.load());
+        setLatencySamples(os + conversionDelay + pitchLatency.load()+cabLatency());
         latency.setSize(2, os + conversionDelay);
         latency.clear();
         latencyIndex = 0;
@@ -701,7 +767,7 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
     static juce::File privateRoot()
     {
         auto installed = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
-            .getChildFile("KingKStudio/KingKGuitar");
+            .getChildFile("KingKStudio/" JucePlugin_Name);
         return installed;
     }
     static juce::File content()
@@ -714,7 +780,7 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
         if (privateRoot().getChildFile("cabinets").isDirectory())
             return privateRoot();
         return juce::File::getSpecialLocation(juce::File::globalApplicationsDirectory)
-            .getChildFile("KingKStudio/KingKGuitar");
+            .getChildFile("KingKStudio/" JucePlugin_Name);
     }
     std::atomic<float> pairGain{1};
     void balance(int rig)
@@ -790,6 +856,16 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                 setParam((juce::String(ids[i]) + "Level").toRawUTF8(), .5f);
             }
         }
+#ifdef KINGK_BASS
+        if(bassUnit.modern){
+            selectBox(a==1?1:0);
+            setParam("Gain",.4f);setParam("BassDI",.2f);setParam("BassCrossover",.35f);
+            setParam("Bass",.52f);setParam("Mid",.5f);setParam("Treble",.5f);
+            setParam("Presence",.5f);setParam("Cabinet",1);setParam("LowCut",.015f);
+            setParam("EQ",.5f);setParam("Comp",.25f);
+            route("Comp,Drive,Amp,Cab,EQ");return;
+        }
+#endif
         const char *orders[] = {
             "Gate,Drive,Amp,Cab,EQ", "Gate,Drive,Amp,EQ,Cab", "Gate,Drive,EQ,Amp,Cab", "Boost,Amp,Cab,Delay,Reverb",
             "Drive,Amp,Cab,Reverb",  "Fuzz,Amp,Cab,Reverb",   "Gate,Comp,Amp,Cab,EQ",  "Boost,Amp,Cab,Delay,Reverb",
@@ -836,7 +912,22 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
             setParam("Chorus", .32f);
         if (a >= 3 && a != 6 && a != 10)
             setParam("Reverb", .18f);
-        loadPair(a);
+        if (!bassRig) { loadPair(a); return; }
+        // Keep the fundamental clean while pushing only the upper band.
+        struct Voice { float gain,di,cross,mid,air,comp,drive; };
+        static constexpr Voice bank[]={
+          {.17f,.55f,.20f,.49f,.57f,.19f,0}, {.36f,.48f,.26f,.57f,.31f,.28f,0},
+          {.41f,.47f,.34f,.62f,.55f,.34f,.07f}, {.72f,.49f,.42f,.64f,.68f,.37f,.23f},
+          {.32f,.43f,.21f,.60f,.35f,.23f,.04f}, {.46f,.55f,.44f,.53f,.42f,.2f,0},
+          {.28f,.51f,.20f,.34f,.74f,.4f,0}, {.61f,.46f,.38f,.69f,.55f,.26f,.16f},
+          {.22f,.52f,.19f,.50f,.49f,.24f,0}, {.24f,.47f,.26f,.44f,.57f,.28f,0},
+          {.53f,.39f,.31f,.59f,.46f,.32f,.08f}, {.39f,.42f,.32f,.56f,.66f,.23f,.05f}};
+        auto v=bank[a];
+        route(a==5?"Comp,Fuzz,Amp,Cab,EQ":a==9?"Comp,Amp,Cab,Chorus,EQ":"Comp,Drive,Amp,Cab,EQ");
+        setParam("Gain",v.gain); setParam("BassDI",v.di); setParam("BassCrossover",v.cross);
+        setParam("Bass",.51f); setParam("Mid",v.mid); setParam("Treble",v.air);
+        setParam("LowCut",.035f); setParam("Comp",v.comp); setParam("Drive",v.drive);
+        setParam("EQ",.5f); setParam("Reverb",0);
     }
 
     std::array<float, 2> mem[16]{};
@@ -845,7 +936,7 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
     juce::AudioBuffer<float> scratch;
     void processBlock(juce::AudioBuffer<float> &b, juce::MidiBuffer &events) override
     {
-        rigInput(events);
+        if(!bassRig)rigInput(events);
         juce::ScopedNoDenormals guard;
         int n = b.getNumSamples(), ch = b.getNumChannels();
         if (!n || !ch)
@@ -894,6 +985,12 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
               alignWrite=(alignWrite+1)&2047;
             }
         }
+#ifdef KINGK_BASS
+        bool cabinetRun=false;
+        float di=bassUnit.modern?val("BassDI"):0;
+        float splitHz=60+260*val("BassCrossover");
+        if(bassUnit.modern)bassUnit.capture(b);
+#endif
         bool delayed = false;
         auto preBlocks = neuralBlocks;
         for (int id : chain)
@@ -907,12 +1004,24 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                 continue;
             if (id == 0)
             {
+#ifdef KINGK_BASS
+                if(bassUnit.modern&&captureSlot!=int(val("amp"))){
+                    bassUnit.amp(b,int(val("amp"))%3,val("Gain"),splitHz,val("Bass"),val("Mid"),val("Treble"),val("Presence"),val("Sag"));
+                    continue;
+                }
+#endif
                 delayed = ampBlock(b);
                 continue;
             }
             if (id == 1)
             {
                 float wet = val("Cabinet");
+#ifdef KINGK_BASS
+                if(bassUnit.modern){
+                    bassUnit.speaker(b,scratch,di<1?wet:0,irLoaded.load());
+                    cabinetRun=true;continue;
+                }
+#endif
                 if (wet <= 0)
                     continue;
                 if (irLoaded)
@@ -936,20 +1045,33 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                 else
                 {
                     const float cut[] = {4700, 3800, 5400, 4450, 5100, 3200, 4250, 4850, 6300, 7700, 3000, 5900};
-                    float k = 1 - std::exp(-6.283185f * cut[juce::jlimit(0, 11, int(val("amp")))] / float(rate));
+                    constexpr float bassCut[]={5200,2450,3950,4650,2200,3100,6300,3800,4850,5100,3000,4400};
+                    int model=juce::jlimit(0,11,int(val("amp")));
+                    float k = 1 - std::exp(-6.283185f * (bassRig?bassCut:cut)[model] / float(rate));
+                    constexpr float boxHz[]={92,65,100,115,62,86,108,102,88,90,95,82};
+                    float port=1-std::exp(-6.283185f*boxHz[model]/float(rate));
                     for (int c = 0; c < ch; c++)
                         for (int i = 0; i < n; i++)
                         {
                             auto &x = b.getWritePointer(c)[i];
                             cab[c] += k * (x - cab[c]);
                             mem[0][c] += k * (cab[c] - mem[0][c]);
-                            x += wet * (mem[0][c] - x);
+                            float cone=mem[0][c];
+                            if(bassRig){
+                                mem[14][c]+=port*(cone-mem[14][c]);
+                                mem[15][c]+=port*(mem[14][c]-mem[15][c]);
+                                cone+=.48f*(mem[14][c]-mem[15][c]);
+                            }
+                            x += wet * (cone - x);
                         }
                 }
                 continue;
             }
             float colour = id == 16 ? .5f : shape[id]->load();
             float outputGain = id == 16 ? 1.f : juce::Decibels::decibelsToGain(36.f * (level[id]->load() - .5f));
+#ifdef KINGK_BASS
+            if(id==7&&bassUnit.modern){bassUnit.compress(b,v,colour,outputGain);continue;}
+#endif
             if (id == 13)
             {
                 auto rp = rev.getParameters();
@@ -967,8 +1089,11 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
             auto coeff = [&](float f) { return 1 - std::exp(-6.283185f * f / float(rate)); };
             float hp = coeff(20 * std::pow(1000.f, val("LowCut"))), lp = coeff(20 * std::pow(1000.f, val("HighCut"))),
                   f = 20 * std::pow(1000.f, val("Frequency"));
-            float lower = coeff(.68f * f), upper = coeff(1.47f * f), tilt = coeff(710),
+            float lower = coeff(.68f * f), upper = coeff(1.47f * f), tilt = coeff(bassRig?185:710),
                   release = std::exp(-1.f / ((.005f + .07f * colour) * float(rate)));
+#ifdef KINGK_BASS
+            if(bassUnit.modern)tilt=coeff(splitHz);
+#endif
             float eqGain = std::pow(10.f, (v - .5f) * 1.8f);
             float toneK = coeff(1250), bits = std::pow(2.f, 2 + 6 * colour);
             float detect=id==2?val("GateDetect"):0;
@@ -1010,12 +1135,22 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                         break;
                     case 4:
                         mem[1][c] += tilt * (x - mem[1][c]);
-                        x += v * (std::tanh((x - .74f * mem[1][c]) * (3 + 14 * v)) - x);
+                        x += v * (std::tanh((x - (bassRig?1.f:.74f) * mem[1][c]) * (3 + 14 * v)) - x + (bassRig?mem[1][c]:0.f));
                         break;
                     case 5:
+                        if(bassRig){
+                            auto& lowBand=mem[12][c];lowBand+=tilt*(x-lowBand);
+                            float high=x-lowBand;
+                            x+=v*(juce::jlimit(-.55f,.55f,high*(1+16*v))-high);break;
+                        }
                         x += v * (juce::jlimit(-.55f, .55f, x * (1 + 16 * v)) - x);
                         break;
                     case 6:
+                        if(bassRig){
+                            auto& lowBand=mem[13][c];lowBand+=tilt*(x-lowBand);
+                            float high=x-lowBand;
+                            x+=v*(std::tanh(high*(4+40*v))-high);break;
+                        }
                         x += v * (std::tanh(x * (4 + 40 * v)) - x);
                         break;
                     case 7:
@@ -1107,6 +1242,24 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                         x = std::copysign(.85f + .14f * std::tanh((std::abs(x) - .85f) / .14f), x);
                 }
         }
+#ifdef KINGK_BASS
+        if(bassUnit.modern){
+            if(!cabinetRun)bassUnit.speaker(b,scratch,0,false);
+            if(di>0){
+                // The native bass heads have zero pipeline delay. External NAM
+                // conversion is compensated separately from the cabinet.
+                int offsetDI=neuralBlocks!=preBlocks?conversionDelay:0;
+                for(int c=0;c<ch;++c){
+                    auto* clean=bassUnit.dry.getWritePointer(c);
+                    if(offsetDI>0)for(int i=0;i<n;++i){
+                        auto& pos=bassUnit.namPos[c];pos%=offsetDI;
+                        std::swap(clean[i],bassUnit.namLine[c][pos]);pos=(pos+1)%offsetDI;
+                    }
+                    b.applyGain(c,0,n,1-di);b.addFrom(c,0,bassUnit.dry,c,0,n,di);
+                }
+            }
+        }
+#endif
         int compensation = latency.getNumSamples() - (delayed ? int(std::ceil(oversampling.getLatencyInSamples()))
                                                       : neuralBlocks != preBlocks ? conversionDelay
                                                                                   : 0);
@@ -1170,13 +1323,20 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
         const float asymmetry[] = {.12f, .22f, .08f, .18f, .24f, .30f, .10f, .16f, .04f, 0.f, .14f, .29f};
         const float stageMix[] = {.65f, .78f, .72f, .42f, .32f, .45f, .68f, .56f, .05f, 0.f, .20f, .38f};
         const int a = juce::jlimit(0, 11, int(val("amp")));
-        const float drive = drives[a] * (0.025f + (a < 8 ? 12.f : 2.f) * std::pow(val("Gain"), 1.5f));
+        constexpr float bassDrive[]={1,1.8f,2.6f,6,2,3,1.3f,5,1,1.1f,3,2.3f};
+        const float drive = bassRig ? 1.f+bassDrive[a]*val("Gain")*val("Gain")*4 : drives[a] * (0.025f + (a < 8 ? 12.f : 2.f) * std::pow(val("Gain"), 1.5f));
 
         float gain = val("Gain"), blend = val("BassDI"), sag = val("Sag");
+#ifdef KINGK_BASS
+        if(bassUnit.modern)blend=0;
+#endif
         float bass = std::pow(10.f, (val("Bass") - .5f) * 1.6f), middle = std::pow(10.f, (val("Mid") - .5f) * 1.6f),
               treble = std::pow(10.f, (val("Treble") - .5f) * 1.6f);
         auto k = [&](float f) { return 1 - std::exp(-6.2831853f * f / float(rate)); };
         float lo = k(180), mi = k(1400), cross = k(60 + 240 * val("BassCrossover")), presence = val("Presence") * 2 - 1;
+#ifdef KINGK_BASS
+        if(bassUnit.modern)cross=k(60+260*val("BassCrossover"));
+#endif
         bool neural = captureSlot == a && bank[0][0] && bank[0][1];
         if (neural)
         {
@@ -1188,7 +1348,7 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                     float x = b.getSample(c, i);
                     bassClean[c] += cross * (x - bassClean[c]);
                     scratch.setSample(c, i, bassClean[c]);
-                    if (a == 10)
+                    if (bassRig || a == 10)
                         b.setSample(c, i, x - bassClean[c]);
                 }
             int target = stages <= 1   ? 0
@@ -1236,7 +1396,7 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                         path.out[i] += (path.prior[i] - path.out[i]) * float(fade - i) / 480;
                 }
                 path.restore(x, b.getNumSamples(), frames);
-                if (a == 10)
+                if (bassRig || a == 10)
                     for (int i = 0; i < b.getNumSamples(); i++)
                     {
                         auto bassSample = scratch.getSample(c, i);
@@ -1261,19 +1421,19 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                 {
                     float x = p[i];
                     bassClean[c] += .5f * cross * (x - bassClean[c]);
-                    if (a == 10)
+                    if (bassRig || a == 10)
                         x -= bassClean[c];
                     low[c] += .5f * lo * (x - low[c]);
                     mid[c] += .5f * mi * (x - mid[c]);
-                    x = low[c] * (a == 10 ? .85f : .25f) * bassVoicing[a] + (mid[c] - low[c]) * midVoicing[a] +
+                    x = low[c] * (bassRig || a == 10 ? .85f : .25f) * bassVoicing[a] + (mid[c] - low[c]) * midVoicing[a] +
                         (x - mid[c]) * trebleVoicing[a];
                     float bias = asymmetry[a], first = std::tanh(x * drive + bias) - std::tanh(bias);
                     float second = std::tanh(first * (1.4f + gain) + bias) - std::tanh(bias);
                     x = first + (second - first) * stageMix[a];
-                    if (a == 10)
+                    if (bassRig || a == 10)
                         x = x * (1 - .6f * blend) + bassClean[c] * (1 + 3 * blend);
                     const float trim[] = {.23f, .36f, .21f, .11f, .16f, .11f, .25f, .10f, 7.2f, 10.f, 1.f, .47f};
-                    p[i] = x * trim[a];
+                    p[i] = bassRig ? x / (2.6f + .19f * drive) : x * trim[a];
                 }
             }
             oversampling.processSamplesDown(base);
@@ -1301,6 +1461,18 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
     {
         if (!file.existsAsFile())
             return;
+#ifdef KINGK_BASS
+        if(bassUnit.modern){
+            auto next=bassUnit.custom(file);
+            if(!next)return;
+            {
+                const juce::ScopedLock guard(getCallbackLock());
+                bassUnit.engines[4].swap(next);bassUnit.lastBox=-1;irLoaded=true;
+            }
+            state.state.removeProperty("micPoint",nullptr);
+            state.state.setProperty("irPath",file.getFullPathName(),nullptr);return;
+        }
+#endif
         const juce::ScopedLock lock(getCallbackLock());
         convolution.loadImpulseResponse(file, juce::dsp::Convolution::Stereo::yes, juce::dsp::Convolution::Trim::yes, 0,
                                         juce::dsp::Convolution::Normalise::yes);
@@ -1341,6 +1513,15 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
                 auto oldNam=state.state.getProperty("namPath").toString();
                 auto oldB=state.state.getProperty("secondIR").toString();
                 int oldSlot=state.state.getProperty("second",-1);
+#ifdef KINGK_BASS
+                bool previous=bassUnit.modern;
+                bassUnit.modern=int(tree.getProperty("bassRevision",0))>=1;
+                bassUnit.cabinet=juce::jlimit(0,3,int(tree.getProperty("bassBox",1)));
+                if(previous!=bassUnit.modern){
+                    irLoaded=false;oldSlot=-2;
+                    setLatencySamples(latency.getNumSamples()+pitchLatency.load()+cabLatency());
+                }
+#endif
                 state.replaceState(tree);
                 if(!recalling){lastRecall=juce::roundToInt(val("RigRecall"));pendingRig=-1;learning=-1;}
                 int slot = tree.getProperty("second", -1);
@@ -1524,7 +1705,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         g.setColour(juce::Colour(0xff161415)); g.fillRoundedRectangle(badge,5);
         g.setColour(juce::Colour(0xffe5c99e)); g.drawRoundedRectangle(badge,5,2);
         g.setFont(juce::Font(34.f,juce::Font::bold));
-        g.drawText("KKG",badge.toNearestInt(),juce::Justification::centred);
+        g.drawText(rigBadge,badge.toNearestInt(),juce::Justification::centred);
         for(float x:{210.f,558.f}){
             juce::Graphics::ScopedSaveState hold(g);
             g.addTransform(juce::AffineTransform::rotation(x<300?-.35f:.42f,x,134));
@@ -1551,6 +1732,17 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         const char *states[] = {"Loop", "Recording", "Playing", "Overdub", "Loop", "Undo", "Loop"};
         loopMenu.setButtonText(states[proc.loop.mode.load()]);
         int a = currentModel();
+#ifdef KINGK_BASS
+        int preset=int(proc.state.state.getProperty("bassPreset",-1))+2;
+        if(artist.getSelectedId()!=preset)artist.setSelectedId(preset,juce::dontSendNotification);
+        if(!proc.bassUnit.modern)amp.setText("Legacy / "+juce::String(a+1),juce::dontSendNotification);
+        if(shownIR!=proc.state.state.getProperty("irPath").toString())refreshIR();
+        int selectedCab=proc.val("CabOn")<.5f?1:proc.hasCabIR()?factoryCab.getSelectedId():
+                        proc.bassUnit.modern?900001+proc.bassUnit.cabinet.load():900005;
+        if(proc.hasCabIR()&&selectedCab==1&&proc.val("CabOn")>.5f)refreshIR();
+        else if(factoryCab.getSelectedId()!=selectedCab)factoryCab.setSelectedId(selectedCab,juce::dontSendNotification);
+        if(proc.bassUnit.modern)
+#endif
         if (amp.getSelectedItemIndex() != a || displayedModel != a)
         {
             amp.setSelectedItemIndex(a, juce::dontSendNotification);
@@ -1571,7 +1763,13 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
     juce::TextButton savePreset{"Save As"}, loadPreset{"Load preset"};
     std::unique_ptr<juce::FileChooser> presetChooser;
     int displayedModel = -1;
-    int currentModel() const { return juce::jlimit(0, 11, int(proc.val("amp"))); }
+    int currentModel() const {
+        int index=juce::jlimit(0,11,int(proc.val("amp")));
+#ifdef KINGK_BASS
+        if(proc.bassUnit.modern)return index%3;
+#endif
+        return index;
+    }
     int insertion = -1;
     int selected = 0, drag = -1, first = 0, library = 0;
     static constexpr int fxIds[] = {6, 5, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 23, 24, 25, 26, 27};
@@ -1586,7 +1784,14 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
     void choose(int a)
     {
         checkpoint();
+#ifdef KINGK_BASS
+        if(!proc.bassUnit.modern||proc.val("BassDI")>=1)proc.bassPreset(a==0?1:a==1?6:2);
+        proc.clearNAM();proc.setParam("amp",float(a%3));proc.setParam("AmpOn",1);
+        proc.state.state.removeProperty("bassPreset",nullptr);
+        refreshIR();
+#else
         proc.factory(a);
+#endif
         amp.setSelectedItemIndex(currentModel(), juce::dontSendNotification);
         artist.setSelectedId(1, juce::dontSendNotification);
         selected = 0;
@@ -1600,13 +1805,20 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
     juce::TextButton namButton{"Load NAM"};
     std::unique_ptr<juce::FileChooser> namChooser;
     juce::TextButton irButton{"Cabinet Library"};
+#ifdef KINGK_BASS
+    juce::String shownIR;
+#endif
     void refreshIR(){
         using namespace juce;
         auto old=secondCab.getSelectedId()-2;
         File oldB=isPositiveAndBelow(old,factoryFiles.size())?factoryFiles[old]:File();
         factoryFiles=Cabinets::list(proc.getSampleRate()>0?proc.getSampleRate():48000);
         factoryCab.clear(dontSendNotification);secondCab.clear(dontSendNotification);
-        factoryCab.addItem("Paired cabinet",1);secondCab.addItem("B   /   Paired IR",1);
+        factoryCab.addItem(bassRig?"Direct / bypass":"Paired cabinet",1);secondCab.addItem("B   /   Paired IR",1);
+#ifdef KINGK_BASS
+        for(int j=0;j<4;++j)factoryCab.addItem(BassRig::boxes[j],900001+j);
+        if(!proc.bassUnit.modern)factoryCab.addItem("Legacy cabinet",900005);
+#endif
         int a=1,b=1;
         for(int j=0;j<factoryFiles.size();++j){
             auto f=factoryFiles[j];auto name=Cabinets::label(f);
@@ -1620,6 +1832,11 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
           factoryCab.addItem((wav.existsAsFile()?String("Linked / "):String("Missing / "))+wav.getFileNameWithoutExtension(),999999);
           a=999999;
         }
+#ifdef KINGK_BASS
+        shownIR=external;
+        if(a==1)a=proc.bassUnit.modern?900001+proc.bassUnit.cabinet.load():900005;
+        if(proc.val("CabOn")<.5f)a=1;
+#endif
         factoryCab.setSelectedId(a,dontSendNotification);secondCab.setSelectedId(b,dontSendNotification);
     }
     bool isInterestedInFileDrag(const juce::StringArray& fs)override{
@@ -1628,7 +1845,10 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
     }
     void filesDropped(const juce::StringArray& fs,int,int)override{
         Cabinets::Import imp;for(auto path:fs)imp.add(juce::File(path));
-        if(imp.count)proc.loadIR(Cabinets::preferred(imp.first,proc.getSampleRate()));
+        if(imp.count){
+            proc.loadIR(Cabinets::preferred(imp.first,proc.getSampleRate()));
+            if(bassRig)proc.setParam("CabOn",1);
+        }
         refreshIR();
         if(imp.skipped||!imp.count)juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,"Cabinet Library",
         juce::String(imp.count)+" WAV files accepted. Use mono or stereo WAV impulses up to 10 seconds. Extract RAR archives first, then drop the folder.");
@@ -1655,10 +1875,10 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         for(int j=0;j<5;j++){
           snapshots.addItem(40+j,"Store "+String(j+1));
           int cc=proc.snapshotCC[j].load();
-          snapshots.addItem(31+j,"Learn "+String(j+1)+(cc<0?String():" / ch "+String(cc/128+1)+" CC "+String(cc%128)),true,proc.learning==j);
+          if(!bassRig)snapshots.addItem(31+j,"Learn "+String(j+1)+(cc<0?String():" / ch "+String(cc/128+1)+" CC "+String(cc%128)),true,proc.learning==j);
           snapshots.addItem(50+j,"Recall "+String(j+1),proc.snapshots[j].getSize()>0);
         }
-        snapshots.addItem(36,"Cancel MIDI learn");snapshots.addItem(37,"Clear snapshot MIDI mappings");
+        if(!bassRig){snapshots.addItem(36,"Cancel MIDI learn");snapshots.addItem(37,"Clear snapshot MIDI mappings");}
         m.addSubMenu("Rig snapshots / project",snapshots);
         m.addItem(97,"Measured mic positions...");
         m.addItem(95,proc.calibrationLeft>0?"Measuring input...":"Measure playing for 6 seconds",proc.calibrationLeft<=0);
@@ -1716,7 +1936,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
           if(n>=40&&n<45){engine.storeRig(n-40);return;}
           if(n>=50&&n<55){engine.recallRig(n-50);return;}
           if(n>=100000){for(auto f:Cabinets::home().findChildFiles(File::findFiles,false,"*.wav"))if(Cabinets::label(f)==Cabinets::label(files[n-100000]))Cabinets::hidden(f).create();safe->refreshIR();return;}
-          if(n>=100){safe->proc.loadIR(files[n-100]);safe->refreshIR();return;}
+          if(n>=100){safe->proc.loadIR(files[n-100]);if(bassRig)safe->proc.setParam("CabOn",1);safe->refreshIR();return;}
           if(n==5){URL("https://github.com/kingkcheifre/KingKStudio-Suite/blob/main/Expand.md#cabinet-irs").launchInDefaultBrowser();return;}
           if(n==4)return;
           if(n==3){auto* w=new AlertWindow("Find cabinet","Enter part of the name",MessageBoxIconType::NoIcon);w->addTextEditor("q","");w->addButton("Find",1,KeyPress(KeyPress::returnKey));w->addButton("Cancel",0,KeyPress(KeyPress::escapeKey));
@@ -1865,22 +2085,27 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
     Suite::PresetBank bankMenu;
     GuitarEditor(Processor &p) : proc(p)
     {
-        bankMenu.attach(p,*this,"KingKGuitar",{699,16,118,34},[this]{refreshIR();resized();repaint();});
-        int themeIndex=Suite::read("KingKGuitar",0);
+        bankMenu.attach(p,*this,JucePlugin_Name,{699,16,118,34},[this]{refreshIR();resized();repaint();});
+        int themeIndex=Suite::read(JucePlugin_Name,bassRig?4:0);
         studioKnobs.theme(themeIndex);
         setLookAndFeel(&studioKnobs);
         addAndMakeVisible(themes);
         themes.addItemList(Suite::themes(),1);themes.setSelectedItemIndex(themeIndex,juce::dontSendNotification);
         themes.setTooltip("Interface theme");
         themes.onChange=[this]{
-          auto index=themes.getSelectedItemIndex();studioKnobs.theme(index);Suite::save("KingKGuitar",index);
+          auto index=themes.getSelectedItemIndex();studioKnobs.theme(index);Suite::save(JucePlugin_Name,index);
           sendLookAndFeelChange();repaint();
         };
         artist.setTooltip("Select an artist-inspired rig");amp.setTooltip("Amplifier model");
         namButton.setTooltip("Choose a hardware capture");
         startTimerHz(20);
         auto *choice = dynamic_cast<juce::AudioParameterChoice *>(p.state.getParameter("amp"));
+#ifdef KINGK_BASS
+        for(auto name:BassRig::amps)amp.addItem(name,amp.getNumItems()+1);
+        artist.setTooltip("Bass factory presets");
+#else
         amp.addItemList(choice->choices, 1);
+#endif
         addAndMakeVisible(amp);
 
         amp.setSelectedItemIndex(int(proc.val("amp")), juce::dontSendNotification);
@@ -1984,6 +2209,19 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
                                i + 2);
         factoryCab.setSelectedId(1, juce::dontSendNotification);
         factoryCab.onChange = [this] {
+#ifdef KINGK_BASS
+            int box= factoryCab.getSelectedId();
+            if(box==1){proc.setParam("CabOn",0);return;}
+            if(box>=900001&&box<=900004){
+                if(!proc.bassUnit.modern){
+                    checkpoint();
+                    proc.activateBassEngine();
+                }
+                proc.selectBox(box-900001);
+                proc.setParam("Cabinet",1);proc.setParam("CabOn",1);refreshIR();return;
+            }
+            proc.setParam("CabOn",1);
+#endif
             int i = factoryCab.getSelectedId() - 2;
             if(i==-1){proc.clearCabinet();return;}
             if (juce::isPositiveAndBelow(i, factoryFiles.size()))
@@ -1995,7 +2233,11 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         addAndMakeVisible(second);
         addAndMakeVisible(secondCab);
         second.addItem("B   /   Off", 1);
+#ifdef KINGK_BASS
+        for(auto name:BassRig::amps)second.addItem(name,second.getNumItems()+1);
+#else
         second.addItemList(choice->choices, 2);
+#endif
         secondCab.addItem("B   /   Paired IR", 1);
         for (int i = 0; i < factoryFiles.size(); i++)
             secondCab.addItem(factoryFiles[i].getFileNameWithoutExtension(), i + 2);
@@ -2080,7 +2322,13 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             });
         };
         addAndMakeVisible(reset);
-        reset.onClick = [this] { choose(int(proc.val("amp"))); };
+        reset.onClick = [this] {
+#ifdef KINGK_BASS
+            checkpoint();proc.bassPreset(7);selected=first=0;refreshIR();resized();repaint();
+#else
+            choose(int(proc.val("amp")));
+#endif
+        };
         addAndMakeVisible(undo);
         undo.onClick = [this] {
             if (before.getSize())
@@ -2100,6 +2348,21 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         labels[22].setText("INPUT TRIM", juce::dontSendNotification);
 
         addAndMakeVisible(artist);
+#ifdef KINGK_BASS
+        artist.addItem("Bass presets",1);
+        for(auto& voice:BassRig::sounds)artist.addItem(voice.name,artist.getNumItems()+1);
+        artist.setSelectedId(int(proc.state.state.getProperty("bassPreset",-1))+2,juce::dontSendNotification);
+        artist.onChange=[this]{
+            int id=artist.getSelectedId()-2;if(!juce::isPositiveAndBelow(id,8))return;
+            checkpoint();proc.bassPreset(id);refreshIR();selected=first=0;resized();repaint();
+        };
+        knobs[21].textFromValueFunction=[](double v){return juce::String(juce::roundToInt(60+260*v))+" Hz";};
+        knobs[21].valueFromTextFunction=[](juce::String s){return (s.getDoubleValue()-60)/260;};
+        knobs[21].updateText();
+        knobs[20].textFromValueFunction=[](double v){return juce::String(juce::roundToInt(100*v))+"%";};
+        knobs[20].valueFromTextFunction=[](juce::String s){return s.getDoubleValue()/100;};
+        knobs[20].updateText();
+#else
         artist.addItem("Artist-inspired rigs", 1);
         artist.setSelectedId(1, juce::dontSendNotification);
         const char *artists[] = {
@@ -2154,7 +2417,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             proc.setParam("Fuzz", .19f);
             proc.setParam("Chorus", .21f);
             proc.setParam("Reverb", j == 12 ? .35f : .16f);
-            proc.setParam("LowCut", j == 7 ? .12f : .25f);
+            proc.setParam("LowCut", bassRig ? .04f : j == 7 ? .12f : .25f);
             if (j == 3)
             {
                 proc.setParam("TrebleBoost", .68f);
@@ -2169,6 +2432,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
                 proc.setParam("Fuzz", .08f);
         };
 
+#endif
         addAndMakeVisible(savePreset);
         addAndMakeVisible(loadPreset);
         savePreset.onClick = [this] {
@@ -2208,8 +2472,8 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         };
         addAndMakeVisible(prevAmp);
         addAndMakeVisible(nextAmp);
-        prevAmp.onClick = [this] { choose((int(proc.val("amp")) + 11) % 12); };
-        nextAmp.onClick = [this] { choose((int(proc.val("amp")) + 1) % 12); };
+        prevAmp.onClick = [this] { choose((int(proc.val("amp")) + (bassRig?2:11)) % (bassRig?3:12)); };
+        nextAmp.onClick = [this] { choose((int(proc.val("amp")) + 1) % (bassRig?3:12)); };
         setOpaque(true);
         setSize(1200, 760);
     }
@@ -2222,7 +2486,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
     {
         constexpr int fonts[]={12,13,14,0,15,19,16,9,17,6,18,8,12,5,2,4,1,20};
         const char* shortNames[] = {"GATE","BOOST","DRIVE","DIST","FUZZ","COMP","CHORUS","FLANGE","PHASE","TREMOLO","DELAY","REVERB","LO-FI","TREBLE","EQ","WAH","LIMIT","OCTAVE"};
-        const char* longNames[] = {"Night Gate","Lift","Green Drive","RUPTURE","Filthy Habit","Pressure","Undertow","JETSTREAM","Vertigo","PULSE","Echo Line","Afterlife","Broken Signal","Crown Lift","Sculptor","Voodoo Sweep","CEILING","Subterra"};
+        const char* longNames[] = {"Night Gate","Lift",bassRig?"Split Drive":"Green Drive",bassRig?"Bass Grind":"RUPTURE",bassRig?"Sub Fuzz":"Filthy Habit","Pressure","Undertow","JETSTREAM","Vertigo","PULSE","Echo Line","Afterlife","Broken Signal","Crown Lift","Sculptor","Voodoo Sweep","CEILING","Subterra"};
         hardware::lettering(g, !compact && j==11 ? 18 : compact && (j==2||j==11||j==17)?2:fonts[j],
             compact?shortNames[j]:longNames[j],r.toFloat().reduced(compact?1.f:6.f,compact?2.f:4.f),j==4||j==10||j==12||j==13,compact);
 
@@ -2275,7 +2539,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         g.fillRoundedRectangle(float(getWidth()-105), 104.f, 87.f, float(getHeight()-240), 6);
         g.setGradientFill(juce::ColourGradient(juce::Colour(0xff79818a),0,14,juce::Colour(0xff343741),0,getHeight(),false));
         g.drawRoundedRectangle(r,12,1.15f);
-        g.setOpacity(1.f);g.setColour(Suite::base);g.fillRect(15,12,getWidth()-30,49);studioKnobs.brand(g,"GUITAR","Guitar & Bass Processor");
+        g.setOpacity(1.f);g.setColour(Suite::base);g.fillRect(15,12,getWidth()-30,49);studioKnobs.brand(g,bassRig?"BASS":"GUITAR",bassRig?"Bass Processor":"Guitar & Bass Processor");
         g.setColour(studioKnobs.accent);g.fillRect(16,61,getWidth()-32,2);g.setFont(studioKnobs.font(15));
         for (int ch = 0; ch < 2; ++ch)
         {
@@ -2320,7 +2584,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             material(g,3,cloth,.98f,3);
             g.setColour(juce::Colour(0xffa18a66)); g.drawRoundedRectangle(cloth,3,1.5f);
             g.setColour(juce::Colour(0xff151515)); auto badge=cloth.withSizeKeepingCentre(74,22); g.fillRoundedRectangle(badge,3);
-            g.setColour(juce::Colour(0xffd9bb87)); g.setFont(juce::Font("Bahnschrift",15.f,juce::Font::bold)); g.drawText("KKG",badge.toNearestInt(),juce::Justification::centred);
+            g.setColour(juce::Colour(0xffd9bb87)); g.setFont(juce::Font("Bahnschrift",15.f,juce::Font::bold)); g.drawText(rigBadge,badge.toNearestInt(),juce::Justification::centred);
             g.setOpacity(1.f); 
 
             const juce::uint32 bodies[] = {0xff282a2c, 0xff242526, 0xff242424, 0xff252525, 0xff242424, 0xffcf6b27,
@@ -2444,7 +2708,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             g.setOpacity(1.f);
             auto top = head.withHeight(head.getHeight()*.49f);
             
-            hardware::ampMark(g,top,model,amp.getItemText(model));
+            hardware::ampMark(g,top,model,bassRig?amp.getText():amp.getItemText(model));
 
             juce::Graphics::ScopedSaveState faceState(g);
             
@@ -2504,6 +2768,10 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             g.setColour(juce::Colours::whitesmoke); g.setFont(14.f);
             auto path = proc.state.state.getProperty("irPath").toString();
             auto point=proc.state.state.getProperty("micPoint").toString();
+#ifdef KINGK_BASS
+            if(proc.val("CabOn")<.5f)point="Direct / bypass";
+            else if(path.isEmpty()&&proc.bassUnit.modern)point=BassRig::boxes[proc.bassUnit.cabinet.load()];
+#endif
             g.drawFittedText(point.isNotEmpty()?point:path.isEmpty() ? juce::String("Factory cabinet / algorithmic fallback") : juce::File(path).getFileNameWithoutExtension(), footer.removeFromTop(30), juce::Justification::centred, 1);
             g.setColour(juce::Colours::silver); g.setFont(12.f);
             g.drawText("Primary cabinet IR  |  Parallel rig blend", footer, juce::Justification::centred);
@@ -2612,6 +2880,16 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         return r.withSizeKeepingCentre(selected == 16 ? 456 : int(h * (.59f + .025f * (selected % 4))), h);
     }
 
+    static constexpr int libraryCount=bassRig?18:20;
+    static int libraryID(int i){return bassRig&&i>=12?i+2:i;}
+    Processor::Route displayRoute()const{
+        auto list=proc.snapshot();
+        if(bassRig){
+            auto end=std::remove_if(list.begin(),list.end(),[](int i){return i==12||i==13;});
+            std::fill(end,list.end(),-1);
+        }
+        return list;
+    }
     int rows() const
     {
         return (getHeight() - 309) / 25;
@@ -2622,7 +2900,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
     }
     int chainStart() const
     {
-        auto order = proc.snapshot();
+        auto order = displayRoute();
         int count = int(std::count_if(order.begin(), order.end(), [](int i){return i >= 0;}));
         return (getWidth() - (1 + juce::jmin(slots(), juce::jmax(0,count-first))) * 98) / 2 + 98;
     }
@@ -2633,10 +2911,10 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
     void scroll(int d, bool left)
     {
         if (left)
-            library = juce::jlimit(0, 20 - juce::jmin(20, rows()), library + d);
+            library = juce::jlimit(0, libraryCount - juce::jmin(libraryCount, rows()), library + d);
         else
         {
-            auto order = proc.snapshot();
+            auto order = displayRoute();
             first = juce::jlimit(
                 0,
                 juce::jmax(0, int(std::count_if(order.begin(), order.end(), [](int i) { return i >= 0; })) - slots()),
@@ -2676,7 +2954,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             int index = first + (e.x - chainStart()) / 98;
             if (index >= 20)
                 return;
-            int id = proc.snapshot()[index];
+            int id = displayRoute()[index];
             if (id < 0)
                 return;
             if (e.mods.isRightButtonDown())
@@ -2694,7 +2972,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         }
         else if (e.x >= 22 && e.x < 165 && e.y >= 110 && e.y < 110 + rows() * 25)
         {
-            int id = library + (e.y - 110) / 25;
+            int id = libraryID(library + (e.y - 110) / 25);
             if (id >= 20)
                 return;
             drag = id;
@@ -2743,9 +3021,9 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         g.setFont(13.f);
         g.setColour(amber);
         g.drawText("EQUIPMENT   /   scroll", 24, 84, 148, 22, juce::Justification::centredLeft);
-        for (int i = 0; i < rows() && library + i < 20; i++)
+        for (int i = 0; i < rows() && library + i < libraryCount; i++)
         {
-            int id = i + library;
+            int id = libraryID(i + library);
             int y = 110 + i * 25;
             g.setColour(id == selected ? amber : juce::Colour(0xff202328));
             g.fillRoundedRectangle(22.f, float(y), 140, 23, 4);
@@ -2757,10 +3035,10 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
         g.drawText(juce::Decibels::toString(juce::Decibels::gainToDecibels(proc.val("Output")), 1), getWidth() - 100,
                    115, 78, 20, juce::Justification::centred);
         g.setColour(juce::Colours::lightgrey);
-        studioKnobs.footer(g,"KKG     0.2.1",line()-25);g.setFont(studioKnobs.font(14));
+        studioKnobs.footer(g,bassRig?"KKB     " JucePlugin_VersionString:"KKG     0.2.1",line()-25);g.setFont(studioKnobs.font(14));
         g.drawText("SIGNAL   >    Drag to insert or move     /     Switch to bypass     /     Right-click to remove",
                    237, line() - 23, getWidth() - 260, 18, juce::Justification::centredLeft);
-        auto order = proc.snapshot();
+        auto order = displayRoute();
         auto board = juce::Rectangle<float>(18.f,float(line()-3),float(getWidth()-36),88.f);
         g.setColour(juce::Colour(0xff111113)); g.fillRoundedRectangle(board,6);
         g.setTiledImageFill(cabinetTolex,0,0,.45f); g.fillRoundedRectangle(board,6);
@@ -2875,14 +3153,14 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
             int groupHeight = juce::roundToInt(juce::jlimit(34.f, 65.f, ampPanel().getWidth() * .06f)) + 50;
             if (h.getHeight() > groupHeight)
                 h = h.withSizeKeepingCentre(h.getWidth(), groupHeight);
-            bool bass = currentModel() == 10;
+            bool bass = bassRig || currentModel() == 10;
             int width = h.getWidth() / (bass ? 7 : 6);
             static constexpr int panel[][7] = {{0, 1, 2, 3, 4, 31}, {0, 4, 1, 2, 3, 31},     {0, 31, 1, 2, 3, 4},
                                                {0, 3, 2, 1, 4, 31}, {4, 1, 2, 3, 0, 31},     {0, 1, 3, 2, 31, 4},
                                                {0, 4, 31, 1, 2, 3}, {0, 1, 2, 3, 31, 4},     {0, 3, 2, 1, 31, 4},
                                                {0, 3, 1, 2, 4, 31}, {0, 1, 2, 3, 4, 20, 21}, {0, 3, 1, 4, 2, 31}};
             for (int i = 0; i < (bass ? 7 : 6); i++)
-                show(panel[currentModel()][i],
+                show(panel[bassRig?10:currentModel()][i],
                      {h.getX() + i * width, h.getY(), width, h.getHeight()});
         }
         if (selected <= 1)
@@ -2928,7 +3206,7 @@ class GuitarEditor final : public juce::Component, public juce::FileDragAndDropT
 };
 juce::AudioProcessorEditor *Processor::createEditor()
 {
-    return new Suite::InstrumentFrame<GuitarEditor,1200,760>(*this,"KingKGuitar");
+    return new Suite::InstrumentFrame<GuitarEditor,1200,760>(*this,JucePlugin_Name);
 }
 
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter()
@@ -2936,6 +3214,9 @@ juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter()
     return new Processor();
 }
 
+#ifdef KKB_CHECKS
+#include "BassChecks.h"
+#endif
 #ifdef KKG_CHECKS
 #include "Checks.h"
 #endif

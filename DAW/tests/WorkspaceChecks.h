@@ -11,6 +11,16 @@ int workspaceChecks() {
     if (!ok)
       ++failures;
   };
+  // Dismiss the test's popup modal before testing transport key handling.
+  // Do not dispatch the entire queue from inside the synchronous test callback.
+  auto settleMenus = [&] {
+    for (int i = 0; i < 8; ++i) {
+      auto* modal = Component::getCurrentlyModalComponent();
+      if (!modal) break;
+      modal->exitModalState(0);
+    }
+    ui.grabKeyboardFocus();
+  };
   auto event = [&](Component &c, int x, int y, int count = 1, int right = 0, bool dragged = false,
                    int dx = 0, int dy = 0) {
     auto now = Time::getCurrentTime();
@@ -63,7 +73,9 @@ int workspaceChecks() {
       lateral.deltaX = -.25f;
       ui.scrollConsole(lateral);
       ui.drawPage();
-      check(ui.bankStart == 3, "Horizontal bank scroll " + String(width));
+      check(ui.bankStart == 1, "Horizontal bank scroll advances one channel " + String(width));
+      ui.scrollConsole(lateral);ui.scrollConsole(lateral);
+      check(ui.bankStart == 3, "Repeated bank scroll remains sequential " + String(width));
       ui.bankStart = 0;
       ui.drawPage();
     }
@@ -77,9 +89,12 @@ int workspaceChecks() {
           "Logical DPI layout " + String(int(scale * 100)) + "%");
   }
   window->frame->setSize(1366, 768);
-  auto baseStrip = ui.strip, baseCount = ui.visible;
+  if (w[1].maxim) w[1].maximize();
   auto original = w[1].getBounds();
-  w[1].setSize(original.getWidth() + 202, original.getHeight() + 86);
+  w[1].setSize(510, original.getHeight());
+  ui.drawPage();
+  auto baseStrip = ui.strip, baseCount = ui.visible;
+  w[1].setSize(800, original.getHeight());
   ui.drawPage();
   check(ui.visible > baseCount && ui.strip == baseStrip, "Resize adds strips without stretching");
   w[1].setBounds(original);
@@ -98,7 +113,7 @@ int workspaceChecks() {
   ui.drawPage();
   auto &rack = ui.beat;
   auto stroke = [&](int a, int b, bool right) {
-    int x = rack.left() + rack.width() * a + 2, y = 72, end = rack.left() + rack.width() * b + 2;
+    int x = rack.gridEdge(a) + 1, y = 72, end = rack.gridEdge(b) + 1;
     rack.mouseDown(event(rack, x, y, 1, right));
     rack.mouseDrag(event(rack, end, y, 1, right, true, end - x, 0));
     rack.mouseDrag(event(rack, x, y, 1, right, true, x - end, 0));
@@ -151,7 +166,8 @@ int workspaceChecks() {
     for(int hz:{44100,48000,88200,96000})for(int bits:{16,24,32,0}){
       Export ex(s,folder.getNonexistentChildFile("Format"+String(hz)+"-"+String(bits),"",false),false,hz,bits?bits:16,0);
       ex.begin=.01;ex.finish=.09;ex.mono=hz==48000||hz==96000;ex.ogg=!bits;ex.normalize=true;
-      for(int k=0;k<(bits?8:7);k++)ex.tag(k,"StudioTest"+String(k));
+      for(int k=0;k<(bits?8:7);k++)
+        ex.tag(k,k==3 ? String("3") : k==5 ? String("2026") : "StudioTest"+String(k));
       ex.run();Lane a;a.file=ex.dir.getChildFile(bits?"00 Stereo mix.wav":"00 Stereo mix.ogg");
       check(ui.lib.read(a)&&a.rate==hz&&a.data->getNumChannels()==(ex.mono?1:2)&&std::abs(a.data->getNumSamples()-int(hz*.08))<3&&a.data->getMagnitude(0,a.data->getNumSamples())>.7f,"Normalized range and readback "+String(hz)+" / "+String(bits)+" "+ex.result.upToFirstOccurrenceOf("\n",false,false));
     }
@@ -285,6 +301,7 @@ int workspaceChecks() {
   check(Component::getCurrentlyModalComponent() != nullptr && rack.channels().getNumChildren() == 4,
         "Right click channel opens menu");
   PopupMenu::dismissAllActiveMenus();
+  settleMenus();
   ui.channelEdit(channel, 34);
   ui.channelEdit(channel, 21);
   check(!channel.getNumChildren(), "Cut notes");
@@ -314,16 +331,29 @@ int workspaceChecks() {
   check(smallRows >= 4 && ui.beat.rows() > smallRows, "Resizing reveals more rack rows");
   w[2].setBounds(rackSize);
   auto ch = ui.beat.active();
+  ui.setAssignment(ch,1,true); // This routing test starts on numbered insert 1.
   MouseWheelDetails wheel{};
   wheel.deltaY = .1f;
-  for (int n = 0; n < 4; n++)
+  for (int n = 0; n < 4; n++) {
+    const int next = ui.beat.assignment(ch) + 1;
     ui.beat.mouseWheelMove(event(ui.beat, 120, 70), wheel);
-  check(ui.beat.assignment(ch) == 5, "Kick to mixer 5");
+    // Moving an already-routed sample offers the explicit reroute choice.
+    if (ui.beat.assignment(ch) != next && Component::getCurrentlyModalComponent()) {
+      PopupMenu::dismissAllActiveMenus();
+      settleMenus();
+      ui.setAssignment(ch, next, true);
+    }
+  }
+  check(ui.beat.assignment(ch) == 5, "Kick to mixer 5 (actual " + String(ui.beat.assignment(ch)) +
+        ", row " + String(ui.beat.row0) + ", selected " + String(ui.beat.selected) + ")");
   ui.beat.toggle(ch, 60, 0);
   ui.changed();
   ui.setMode(true);
   ui.grabKeyboardFocus();
-  auto space = [&] { ui.keyPressed(KeyPress(KeyPress::spaceKey)); };
+  auto space = [&] { return ui.keyPressed(KeyPress(KeyPress::spaceKey)); };
+  log.appendText("Transport preflight: modal=" + String(int(Component::getCurrentlyModalComponent() != nullptr)) +
+                 " settings=" + String(int(ui.settings)) + " hardware=" + String(int(ui.hardware)) +
+                 " focus=" + String(int(Component::getCurrentlyFocusedComponent() != nullptr)) + "\n");
   space();
   check(ui.engine.playing, "Space starts pattern");
   ui.engine.seek(.2);
@@ -332,20 +362,41 @@ int workspaceChecks() {
   space();
   check(ui.engine.playing && ui.engine.cursor > .19, "Resume");
   space();
+  check(!ui.engine.playing && std::abs(ui.engine.cursor.load() - ui.returnPoint) < .001,
+        "Space returns to the pattern playback anchor");
+  ui.stop.onClick();
   check(!ui.engine.playing && ui.engine.cursor == 0, "Stop returns to origin");
-  check(ui.engine.graph.channels[4]->hits.size() == 1, "Pattern cue routed to strip 5");
+  {
+    auto& g=ui.engine.graph;
+    int count=int(g.channels[4]->hits.size());
+    for(auto& ch:g.channels)if(ch->bus==4)count+=int(ch->hits.size());
+    check(count==1&&ui.beat.assignment(ch)==5,"Pattern cue reaches strip 5 through its owned processing");
+  }
   ui.setMode(false);
   check(ui.engine.graph.channels[4]->hits.empty(), "Song ignores unplaced sequence");
+  ui.openView(0);
+  ui.first=0;ui.origin=0;
+  ui.setTool(4);
+  ui.drawPage();
   auto hit = event(w[0].body, ui.x0 + 6, ui.top + 18);
   ui.arrDown(hit);
-  ui.arrDrag(event(w[0].body, ui.x0 + 180, ui.top + 18, 1, false, true, 172, 0));
-  ui.arrUp(hit);
+  if (ui.brushSource != -1) {
+    const int x = roundToInt(ui.curveX(ui.brushOrigin + 1.5 * ui.brushStride));
+    auto drag = event(w[0].body, x, hit.y, 1, false, true, x - hit.x, 0);
+    ui.arrDrag(drag);
+    ui.arrUp(drag);
+  } else {
+    ui.arrUp(hit);
+  }
   check(ui.song.clips.size() == 2, "Paint by dragging");
   ui.removeClip(1);
   check(ui.song.clips.size() == 1, "Playlist placement");
-  ui.arrDown(hit);
-  ui.arrDrag(event(w[0].body, ui.x0 + 6, ui.top + 18 + ui.row, 1, false, true, 0, ui.row));
-  ui.arrUp(hit);
+  ui.setTool(0);
+  auto clipHit = event(w[0].body, ui.x0 + 22, ui.top + 18);
+  ui.arrDown(clipHit);
+  auto dragMove = event(w[0].body, ui.x0 + 22, ui.top + 18 + ui.row, 1, false, true, 0, ui.row);
+  ui.arrDrag(dragMove);
+  ui.arrUp(dragMove);
   check(!ui.song.clips.empty() && ui.song.clips[0].track == 1 && ui.beat.assignment(ch) == 5,
         "Vertical drag retains mixer routing");
   if (!ui.song.clips.empty())
@@ -354,16 +405,21 @@ int workspaceChecks() {
   ui.changed();
   ui.drawPage();
   ui.song.playlist[18] = {"Bridge", 3, 88};
-  ui.song.clips[1].track = 18;
-  ui.ensureStrips(11);
-  ui.requestRemoval(10, true);
-  check(ui.song.clips[1].track == 18 && ui.heightOf(18) == 88 && ui.beat.assignment(ch) == 5,
+  const bool haveTwoClips = ui.song.clips.size() == 2;
+  if (haveTwoClips) {
+    ui.song.clips[1].track = 18;
+    ui.ensureStrips(11);
+    ui.requestRemoval(10, true);
+  }
+  check(haveTwoClips && ui.song.clips.size() == 2 && ui.song.clips[1].track == 18 &&
+            ui.heightOf(18) == 88 && ui.beat.assignment(ch) == 5,
         "Strip creation and removal preserve Track 19 placement and mixer route");
   snapshot("Placement");
   auto project = folder.getChildFile("Instances.kks");
   ui.store(project);
   kks::Song reread;
-  check(ui.lib.load(project, reread) && reread.clips.size() == 2 && reread.clips[1].track == 18 &&
+  check(haveTwoClips && ui.lib.load(project, reread) && reread.lanes.size() > 4 &&
+            reread.clips.size() == 2 && reread.clips[1].track == 18 &&
             reread.playlist[18].name == "Bridge" && reread.playlist[18].colour == 3 &&
             reread.playlist[18].height == 88 && reread.active == ui.song.active &&
             reread.patterns.getChildWithProperty("id", reread.active)
@@ -378,6 +434,8 @@ int workspaceChecks() {
         "Song Space returns to nonzero start");
   ui.removeClip(1);
   auto snapBounds = w[2].getBounds();
+  const bool visible0=w[0].isVisible(), visible1=w[1].isVisible(), visible3=w[3].isVisible();
+  w[0].setVisible(false); w[1].setVisible(false); w[3].setVisible(false);
   snapBounds.setPosition(5, 4);
   ui.snapping = true;
   ui.magnetize(w[2], snapBounds, false, false, false, false);
@@ -386,6 +444,7 @@ int workspaceChecks() {
   ui.magnetize(w[0], snapBounds, false, false, false, false);
   check(snapBounds.getX() == w[2].getRight(), "Window to window magnetic alignment");
   ui.magnet.onClick();
+  w[0].setVisible(visible0); w[1].setVisible(visible1); w[3].setVisible(visible3);
   snapBounds.setPosition(3, 4);
   ui.magnetize(w[2], snapBounds, false, false, false, false);
   check(snapBounds.getX() == 3 && snapBounds.getY() == 4, "Snap toggle disables guides and attraction");
@@ -399,9 +458,12 @@ int workspaceChecks() {
   ui.roll.low = 60;
   ui.roll.mouseDown(event(ui.roll, ui.roll.left() + 1, ui.roll.py(60) + 2, 1, true));
   check(ch.getNumChildren() == 0, "Piano Roll right click removes note");
-  ui.arrDown(event(w[0].body, ui.x0 + 6, ui.top + 18, 1, true));
+  auto eraseClip = event(w[0].body, ui.x0 + 6, ui.top + 18, 1, true);
+  ui.arrDown(eraseClip);
+  ui.arrUp(eraseClip);
   check(ui.song.clips.empty(), "Right removal");
   ui.install(false, {});
+  ui.pluginsPage=false;
   ui.song.lanes.clear();
   ui.setMode(false);
   ui.drawPage();
@@ -460,6 +522,11 @@ int workspaceChecks() {
   auto factory = ui.factoryRoot();
   auto kicks = factory.getChildFile("Kicks");
   auto sounds = kicks.findChildFiles(File::findFiles, false, "*.wav");
+  // Factory folders are browsed via search or a linked content folder.
+  auto links=kks::root().getChildFile("ContentFolders.txt");
+  auto oldLinks=links.loadFileAsString();
+  links.replaceWithText(oldLinks+"\n"+factory.getFullPathName());
+  ui.tree();
   bool factoryOK = visit(factory, 1) && visit(kicks, 1) && sounds.size() == 16;
   if (factoryOK) {
     wav = sounds[0];
@@ -470,6 +537,7 @@ int workspaceChecks() {
     ui.engine.hear(kks::Lane{});
   }
   check(factoryOK, "Open installed factory folder and preview kick PCM");
+  links.replaceWithText(oldLinks);
   snapshot("Factory");
   ui.openView(2);
   ui.picked = wav;
@@ -482,13 +550,20 @@ int workspaceChecks() {
   check(ui.beat.channels().getNumChildren() == 5 &&
             ui.beat.active()["path"].toString() == wav.getFullPathName(),
         "Drag release over Beat Rack adds a sample");
+  // The rack drop can allocate a mixer strip. Start the independent audio-drop
+  // fixture with no Playlist media or strips, as in the preceding import test.
+  ui.song.lanes.clear();
+  ui.chosen = -1;
   ui.openView(0);
   ui.picked = wav;
   ui.dragging = true;
   pt = ui.getLocalPoint(&w[0].body, Point<int>{ui.x0, 220});
   auto converted=w[0].body.getLocalPoint(&ui,pt);
-  log.appendText("Drop "+converted.toString()+" header "+String(ui.x0)+" target "+String(ui.audioTarget(pt))+"\n");
+  log.appendText("Drop "+converted.toString()+" header "+String(ui.x0)+" target "+String(ui.audioTarget(pt))+
+    " native="+String(ui.draggingNative)+" factory="+String(ui.draggingFactory)+" plugin="+String(ui.draggingPlugin)+
+    " pan="+String(int(ui.panBrowser))+" file="+wav.getFullPathName()+"\n");
   ui.mouseUp(event(ui, pt.x, pt.y, 1, false, true, 260, 22));
+  log.appendText("Drop result lanes="+String(ui.song.lanes.size())+" message="+ui.message+"\n");
   check(ui.song.lanes.size() == 1 && ui.song.lanes[0].data, "Drag release over Playlist adds audio");
   ui.dragging=true;ui.picked=wav;
   ui.keyPressed(KeyPress(KeyPress::escapeKey));ui.mouseUp(event(ui,pt.x,pt.y,1,false,true,255,22));
@@ -547,20 +622,30 @@ int workspaceChecks() {
   ui.arrUp(event(list, 115, ui.top + ui.row + 15));
   check(!ui.song.lanes.empty() && ui.song.playlist[0].height == ui.row + 17,
         "Individual track boundary drag");
-  ui.arrDown(event(list, ui.x0, 210));
-  ui.arrDrag(event(list, 188, 210, 1, false, true, 36, 0));
-  ui.arrUp(event(list, 188, 210));
+  const int headerY = ui.top + ui.heightOf(0) + 15;
+  ui.arrDown(event(list, ui.x0 - 1, headerY));
+  log.appendText("Header down x="+String(ui.x0)+" y="+String(headerY)+" top="+String(ui.top)+
+    " floor="+String(ui.arrFloor())+" sizing="+String(ui.sizing)+" tool="+String(ui.tool)+
+    " media="+String(ui.mediaAt(ui.laneAt(headerY),ui.secondsAt(ui.x0)))+"\n");
+  auto headerDrag = event(list, 188, headerY, 1, false, true, 188-ui.x0, 0);
+  ui.arrDrag(headerDrag);
+  ui.arrUp(headerDrag);
   ui.zin.onClick();
+  log.appendText("Header result="+String(ui.header)+" zoom="+String(ui.zoom)+"\n");
   check(ui.zoom > 1 && ui.header == 188, "Header drag and horizontal zoom");
-  ui.arrDown(event(list, ui.x0 + 10, 220, 1, 2));
+  auto middle = event(list, ui.x0 + 10, 220, 1, 2);
+  ui.arrDown(middle);
+  ui.arrUp(middle);
   auto modal = Component::getCurrentlyModalComponent() != nullptr;
   PopupMenu::dismissAllActiveMenus();
-  ui.splitAt(.25);
+  settleMenus();
+  if (ui.projectLoaded()) ui.splitAt(ui.lane().start + ui.lane().length() * .5);
   check(modal && ui.song.lanes.size() == 2,
         "Secondary menu opened and split command created second clip");
   ui.history(false);
   check(ui.song.lanes.size() == 1, "Slice undo");
   ui.history(true);
+  const auto layoutLaneCount = ui.song.lanes.size();
   for (int i = 0; i < 4; i++) {
     auto &v = w[i];
     ui.openView(i);
@@ -578,7 +663,9 @@ int workspaceChecks() {
     v.hide();
     ok &= !v.isVisible();
     ui.openView(i);
-    check(ok && v.getBounds() == bounds && ui.song.lanes.size() == 2 &&
+    log.appendText("Window "+String(i)+" ok="+String(int(ok))+" bounds="+bounds.toString()+" actual="+v.getBounds().toString()+
+      " lanes="+String(ui.song.lanes.size())+" notes="+String(ui.beat.active().getNumChildren())+"\n");
+    check(ok && v.getBounds() == bounds && ui.song.lanes.size() == layoutLaneCount &&
               ui.beat.active().getNumChildren() == 2,
           v.title + " move, resize, minimize, restore, maximize, close and reopen");
   }
@@ -591,6 +678,8 @@ int workspaceChecks() {
             w[1].isVisible() && w[2].isVisible() && w[3].isVisible(),
         "Layout persistence with four simultaneous views");
   ui.install(true, {});
+  PopupMenu::dismissAllActiveMenus();
+  settleMenus();
   ui.drawPage();
   ui.bind();
   for (int i = 0; i < 4; i++) {
@@ -650,8 +739,17 @@ int workspaceChecks() {
     check(ui.song.clips.size()==3 && ui.song.clips.back().pattern==b["id"].toString(),"Pattern to pattern placement");
     pick(0);put(4);
     bool added=int(ui.song.lanes.size())==count+1;
+    if(added){
+      const auto& last=ui.song.lanes.back();const auto& original=ui.song.lanes[audio];
+      File::getCurrentWorkingDirectory().getChildFile("Verification/placement-diagnostic.txt").replaceWithText(
+        "sameData="+String(int(last.data==original.data))+" hidden="+String(int(last.hiddenInstrument))+
+        " row="+String(last.playlistRow)+" busMatches="+String(int(last.bus==original.rack->id))+
+        " uniqueRack="+String(int(last.rack->id!=original.rack->id))+
+        " selectedSource="+String(int(ui.sourceLane()))+" audio="+String(audio));
+    }
     check(added && ui.song.lanes.back().data==ui.song.lanes[audio].data &&
-      ui.song.lanes.back().bus==ui.song.lanes[audio].bus && ui.song.lanes.back().playlistRow==4 &&
+      ui.song.lanes.back().bus==ui.song.lanes[audio].rack->id && ui.song.lanes.back().hiddenInstrument &&
+      ui.song.lanes.back().playlistRow==4 &&
       ui.song.lanes.back().rack->id!=ui.song.lanes[audio].rack->id,"Pattern to audio placement preserves routing and independent identity");
     if(added){
       ui.history(false);check(int(ui.song.lanes.size())==count,"Undo sample placement");
@@ -666,7 +764,7 @@ int workspaceChecks() {
       check(unique && ui.modeAt(ui.x0+10,ui.top+ui.row+15)==n,"Playlist tool cursor "+String(n));
     }
     ui.setTool(0);
-    auto mid=event(area,ui.x0+(ui.x1-ui.x0)/2,ui.top+13);
+    auto mid=event(area,ui.x0+(ui.x1-ui.x0)/2,170);
     auto t=ui.secondsAt(mid.x);
     MouseWheelDetails wheel{};wheel.deltaY=1;
     ui.arrWheel(mid,wheel);
@@ -683,34 +781,43 @@ int workspaceChecks() {
       check(axis==1?ui.origin>0:ui.first>0,"Drag Playlist scrollbar "+String(axis));
     }
     ui.first=0;ui.origin=0;
-    check(ui.modeAt(ui.x0,ui.top+14)==9 && ui.modeAt(ui.x0+25,ui.top+ui.row-1)==10,"Header and track boundary cursors");
+    check(ui.modeAt(ui.x0,ui.top+14)==9 && ui.modeAt(ui.x0-20,ui.top+ui.row-1)==10,"Header and track boundary cursors");
     kks::Song reloaded;
     auto path101=folder.getChildFile("Playlist101.kks");
     check(ui.lib.save(ui.song,path101) && ui.lib.load(path101,reloaded) &&
           reloaded.clips.size()==4 && reloaded.lanes.size()==size_t(count+1) &&
           reloaded.lanes.back().data && reloaded.lanes.back().playlistRow==4 &&
-          reloaded.lanes.back().bus==reloaded.lanes[1].rack->id &&
-          reloaded.clips.back().pattern==ui.song.clips.back().pattern,"Playlist sources save, reopen and retain mixer route");
+          reloaded.lanes.back().bus==reloaded.lanes[audio].rack->id && reloaded.lanes.back().hiddenInstrument &&
+          reloaded.lanes[audio].bus==reloaded.lanes[1].rack->id &&
+          !ui.song.clips.empty() && reloaded.clips.back().pattern==ui.song.clips.back().pattern,
+          "Playlist sources save, reopen and retain mixer route");
     ui.zoom=1;
-    int edge=ui.x0+int(ui.song.length(ui.song.clips.front())*(ui.x1-ui.x0)/ui.span())-2;
-    int y=ui.top+ui.row+15;
-    check(ui.modeAt(edge,y)==9,"Pattern end cursor");
-    ui.arrDown(event(area,edge,y));
-    auto trim=event(area,edge-18,y,1,0,true,-18,0);
-    ui.arrDrag(trim);ui.arrUp(trim);
+    const bool havePattern = !ui.song.clips.empty();
+    bool endCursor = false;
+    if (havePattern) {
+      int edge=ui.x0+int(ui.song.length(ui.song.clips.front())*(ui.x1-ui.x0)/ui.span())-2;
+      int y=ui.top+ui.row+15;
+      endCursor = ui.modeAt(edge,y)==9;
+      ui.arrDown(event(area,edge,y));
+      auto trim=event(area,edge-18,y,1,0,true,-18,0);
+      ui.arrDrag(trim);ui.arrUp(trim);
+    }
+    check(endCursor,"Pattern end cursor");
     check(ui.song.clips.size()==4 && ui.song.clips.front().duration>0 &&
           ui.song.clips.front().duration<ui.song.period(ui.song.clips.front().pattern),"Pattern edge trim without duplication");
     auto total=ui.song.lanes.size();
     ui.arrDown(event(area,ui.x0+6,ui.top+15));
     auto shift=event(area,ui.x0+36,ui.top+15,1,0,true,30,0);
     ui.arrDrag(shift);ui.arrUp(shift);
-    check(ui.song.lanes.size()==total && ui.song.lanes[audio].start>0,"Audio drag without duplication");
+    check(ui.song.lanes.size()==total && isPositiveAndBelow(audio,int(total)) &&
+          ui.song.lanes[audio].start>0,"Audio drag without duplication");
     w[0].setBounds(oldBounds);ui.drawPage();
   }
 
   {
     using namespace kks;
     ui.install(false, {});
+    ui.pluginsPage=false;
     ui.setMode(false);
     ui.engine.seek(0);
     ui.addFile(wav, false, 0);
@@ -789,9 +896,24 @@ int workspaceChecks() {
           afterKnob.addFrom(0, 0, beforeKnob, 0, 0, 57600, -1.f);
           afterKnob.addFrom(1, 0, beforeKnob, 1, 0, 57600, -1.f);
           bool changed = initial != knob.getValue() && afterKnob.getMagnitude(0, 57600) > .00001;
-          knob.mouseDoubleClick(event(knob, x, y, 2));
-          check(changed && std::abs(knob.getValue() - initial) < .0001,
-                "Wheel changes playback and double click resets " + view.names[j]);
+          const double current = knob.getValue();
+          knob.mouseDown(event(knob, x, y, 2));
+          auto* box = dynamic_cast<CallOutBox*>(Component::getCurrentlyModalComponent());
+          ParameterEntry* entry = nullptr;
+          if (box)
+            for (auto* child : box->getChildren())
+              if ((entry = dynamic_cast<ParameterEntry*>(child))) break;
+          const bool opened = entry && entry->getNumChildComponents() > 0 &&
+                              std::abs(entry->input.getText().getDoubleValue() - current) < .00001 &&
+                              entry->getNumChildComponents() >= 5;
+          if (entry) {
+            entry->input.setText(ParameterEntry::number(initial), false);
+            entry->finish(true);
+          }
+          if (box && box->isCurrentlyModal()) box->exitModalState(0);
+          knob.mouseUp(event(knob, x, y, 2));
+          check(changed && opened && std::abs(knob.getValue() - initial) < .0001,
+                "Wheel and numerical entry " + view.names[j]);
         }
         view.reset.onClick();
         auto &fine = view.param[0];
@@ -801,7 +923,7 @@ int workspaceChecks() {
           fine.mouseDrag(event(fine, x, y + 20, 1, flags, true, 0, 20));
           fine.mouseUp(event(fine, x, y + 20, 1, flags, true, 0, 20));
           double v = std::abs(fine.getValue());
-          fine.mouseDoubleClick(event(fine, x, y, 2));
+          fine.setValue(0, sendNotificationSync);
           return v;
         };
         double regular = dragGain(0), precise = dragGain(4);
@@ -944,6 +1066,7 @@ int workspaceChecks() {
     using namespace kks;
     ui.install(false, {});
     ui.drawPage();
+    ui.pluginsPage=false;
     ui.expanded.addIfNotAlreadyThere("Factory Instruments");
     ui.expanded.addIfNotAlreadyThere("Keys");
     ui.tree();
@@ -993,6 +1116,8 @@ int workspaceChecks() {
       float peak = 0;
       for (int i = 0; i < 18; i++)
         peak = jmax(peak, render());
+      log.appendText("Chord "+String(view)+" played="+String(int(played))+" notes="+String(ui.notes.size())+
+        " chosen="+String(ui.chosen)+" focus="+String(int(ui.hasKeyboardFocus(true)))+" modal="+String(int(Component::getCurrentlyModalComponent()!=nullptr))+"\n");
       check(played && peak > .0001f,
             "Live chord workspace " + String(view) + " peak " + String(peak, 5));
       ui.releaseKeys();
@@ -1030,7 +1155,7 @@ int workspaceChecks() {
     check(c.getNumChildren() == 3 && int(c.getChild(0)["velocity"]) == 87 &&
               int(c.getChild(2)["velocity"]) == 96,
           "Recorded typing chord plus simulated MIDI overdub");
-    ui.setAssignment(c, 2);
+    ui.setAssignment(c, 2, true);
     ui.channelAction(c, 5);
     ui.instrument.knobs[1].setValue(-30, sendNotificationSync);
     ui.drawPage();
@@ -1043,6 +1168,9 @@ int workspaceChecks() {
     bool ok = ui.lib.load(project8, recalled) && isPositiveAndBelow(idx, int(recalled.lanes.size())) &&
               recalled.lanes[idx].sound.id == 0 && recalled.lanes[idx].sound.v[1] == -30 &&
               recalled.lanes[idx].bus == recalled.lanes[1].rack->id;
+    log.appendText("Recall idx="+String(idx)+" lanes="+String(recalled.lanes.size())+
+      (isPositiveAndBelow(idx,int(recalled.lanes.size())) ? " sound="+String(recalled.lanes[idx].sound.id)+
+       " vol="+String(recalled.lanes[idx].sound.v[1])+" bus="+String(recalled.lanes[idx].bus)+" expected="+String(recalled.lanes[1].rack->id) : String())+"\n");
     check(ok, "Factory instrument and insert assignment recall");
     if (ok) {
       Export ex(recalled, folder.getNonexistentChildFile("FactoryMix", "", false), false, 48000, 24, 0);
@@ -1255,6 +1383,250 @@ int workspaceChecks() {
       check(ok&&measured>.65f&&measured<=.89126f,"Limited export dBTP "+String(Decibels::gainToDecibels(measured),4));
     }else check(false,"Limiter fixture");
   }
+  // v2.0.35 Playlist actions: independent MIDI, clip volume and sample routing.
+  {
+  ui.install(false,{});ui.setMode(false);
+  ui.beat.toggle(ui.beat.active(),60,0);
+  auto originalPattern=ui.beat.pattern["id"].toString();
+  ui.stamp(ui.beat.pattern,0,0);
+  ui.uniqueClip(0);
+  auto uniquePattern=ui.song.clips[0].pattern;
+  auto original=ui.song.patterns.getChildWithProperty("id",originalPattern);
+  auto unique=ui.song.patterns.getChildWithProperty("id",uniquePattern);
+  auto src=original.getChildWithName("Channels").getChild(0);
+  auto dst=unique.getChildWithName("Channels").getChild(0);
+  bool copied=src.getNumChildren()>0&&dst.getNumChildren()==src.getNumChildren()&&
+    src["instrument"].toString()==dst["instrument"].toString()&&int(src.getChild(0)["velocity"])==int(dst.getChild(0)["velocity"]);
+  if(copied)dst.getChild(0).setProperty("velocity",1,nullptr);
+  check(copied&&uniquePattern!=originalPattern&&int(src.getChild(0)["velocity"])!=int(dst.getChild(0)["velocity"]),
+        "Unique pattern copies notes, velocity and instrument assignment independently");
+  ui.history(false);check(ui.song.clips[0].pattern==originalPattern,"Unique pattern undo");
+  ui.history(true);check(ui.song.clips[0].pattern==uniquePattern,"Unique pattern redo");
+  ui.addFile(wav,false,2);
+  int audio=ui.chosen;auto oldId=ui.song.lanes[audio].rack->id;
+  auto oldData=ui.song.lanes[audio].data;double start=ui.song.lanes[audio].start;
+  bool made=ui.uniqueAudio(audio,true);int fresh=ui.chosen;
+  check(made&&ui.song.lanes[fresh].rack->id!=oldId&&ui.song.lanes[fresh].data!=oldData&&
+        ui.song.lanes[fresh].start==start&&ui.sourceLane()==fresh&&!ui.song.lanes[audio].data,
+        "Unique sample has independent PCM, mixer identity and placement source");
+  auto newId=ui.song.lanes[fresh].rack->id;
+  ui.history(false);check(ui.song.lanes[audio].data==oldData,"Unique sample undo");
+  ui.history(true);fresh=ui.number(newId)-1;
+  check(fresh>=0&&ui.song.lanes[fresh].data&&ui.song.lanes[fresh].rack->id==newId,"Unique sample redo");
+  bool automated=ui.createClipAutomation(true,fresh);
+  check(automated&&ui.song.envelopes.back().rack==newId&&ui.song.envelopes.back().kind==4&&
+        ui.song.envelopes.back().row!=ui.song.lanes[fresh].playlistRow&&
+        std::abs(ui.song.envelopes.back().points.front().y-(ui.song.lanes[fresh].clipGain+60.)/84.)<1.e-8,
+        "Clip volume automation linked on free track at current level");
+  if(automated){
+    auto& l=ui.song.lanes[fresh];auto& curves=ui.song.envelopes;
+    kks::Buffer plain(2,512),same(2,512),quiet(2,512);plain.clear();same.clear();quiet.clear();
+    auto mix=[&](kks::Buffer& b,const std::vector<kks::Envelope>* c){
+      kks::MixGraph::mix(b,l.data,l.rate,l.start,l.length(),l.offset,Decibels::decibelsToGain(l.clipGain),0,l.start,48000,512,&l,ui.song.bpm,c);
+    };
+    mix(plain,nullptr);mix(same,&curves);
+    float difference=0;
+    for(int c=0;c<2;++c)for(int i=0;i<512;++i)
+      difference=jmax(difference,std::abs(same.getSample(c,i)-plain.getSample(c,i)));
+    curves.back().points={{0,0},{1,0}};mix(quiet,&curves);
+    log.appendText("Clip automation PCM plain="+String(plain.getMagnitude(0,512),8)+" difference="+
+      String(difference,8)+" quiet="+String(quiet.getMagnitude(0,512),8)+"\n");
+    check(plain.getMagnitude(0,512)>.0001f&&difference<.00001f&&
+          quiet.getMagnitude(0,512)<plain.getMagnitude(0,512)*.002f,"Clip volume automation changes PCM without a jump at creation");
+    double level=(l.clipGain+60.)/84.;curves.back().points={{0,level},{1,level}};
+  }
+  auto countAuto=ui.song.envelopes.size();ui.history(false);
+  check(ui.song.envelopes.size()+1==countAuto,"Clip automation undo");ui.history(true);
+  auto workflowFile=folder.getChildFile("Workflow235.kks");kks::Song workflowReload;
+  check(ui.lib.save(ui.song,workflowFile)&&ui.lib.load(workflowFile,workflowReload)&&
+        workflowReload.envelopes.size()==countAuto&&workflowReload.envelopes.back().rack==newId&&
+        workflowReload.clips[0].pattern==uniquePattern,"Unique clips and automation save/reload");
+  ui.moved=false;int beforePlacement=int(ui.song.lanes.size());
+  auto sampleData=ui.song.lanes[fresh].data;
+  ui.beginPaint(fresh,510,ui.song.lanes[fresh].start+ui.song.lanes[fresh].length()+1.);
+  check(int(ui.song.lanes.size())==beforePlacement+1&&ui.song.lanes.back().data==sampleData&&
+        ui.song.lanes.back().bus==newId&&ui.song.lanes.back().sampleOwner==newId,
+        "Next unique sample placement uses its own mixer channel");
+  auto placementFile=folder.getChildFile("SamplePlacement235.kks");kks::Song placementReload;
+  check(ui.lib.save(ui.song,placementFile)&&ui.lib.load(placementFile,placementReload)&&
+        placementReload.lanes.back().bus==newId&&placementReload.lanes.back().sampleOwner==newId,
+        "Unique sample placement routing survives reload");
+  }
+  {
+    ui.install(false,{});auto ch=ui.beat.active();
+    ch.setProperty("volume",1.,nullptr);ch.setProperty("pan",0.,nullptr);
+    int topRow=ui.beat.row0;
+    MouseWheelDetails up{};up.deltaY=.25f;MouseWheelDetails down{};down.deltaY=-.25f;
+    ui.beat.mouseWheelMove(event(ui.beat,62,75,1,3),up);
+    check(std::abs(double(ch["volume"])-1.01)<1.e-8&&ui.beat.row0==topRow,"Beat volume wheel updates without scrolling");
+    ui.beat.mouseWheelMove(event(ui.beat,89,75,1,3),down);
+    check(std::abs(double(ch["pan"])+.01)<1.e-8&&ui.beat.row0==topRow,"Beat pan wheel updates without scrolling");
+    ui.bank.undo.undo();ui.changed();
+    check(std::abs(double(ch.getProperty("pan",0.)))<1.e-8,"Beat knob wheel undo");
+    ch.setProperty("volume",1.5,nullptr);ch.setProperty("pan",-1.,nullptr);
+    ui.beat.mouseWheelMove(event(ui.beat,62,75,1,3),up);
+    ui.beat.mouseWheelMove(event(ui.beat,89,75,1,3),down);
+    check(double(ch["volume"])==1.5&&double(ch["pan"])==-1.&&ui.beat.row0==topRow,"Beat knob wheel respects limits");
+  }
+  {
+    ui.install(false,{});
+    auto& body=ui.windows[1].body;
+    int index=ui.mixerStripAt({ui.L()+ui.strip+3,164});
+    check(index>=0,"Mixer strip header maps to a channel");
+    if(index>=0){
+      ui.masterSelected=true;
+      body.mouseDown(event(body,ui.L()+ui.strip+3,164));
+      check(!ui.masterSelected&&ui.chosen==index,"Mixer strip background selects channel");
+      auto id=ui.song.lanes[index].rack->id;
+      kks::Desk::StripColourPicker picker(Colours::gold,[](Colour){},[]{});
+      picker.chooseAt({150,85});auto chosenColour=picker.selected;
+      check(chosenColour!=Colours::gold&&chosenColour.getSaturation()>.5f,"Mixer color wheel selects a color");
+      ui.setMixerTint(id,chosenColour.getARGB());
+      check(ui.song.lanes[index].mixerTint==chosenColour.getARGB(),"Mixer channel color applied");
+      ui.history(false);int ix=ui.number(id)-1;
+      check(ix>=0&&ui.song.lanes[ix].mixerTint==0,"Mixer color undo");
+      ui.history(true);ix=ui.number(id)-1;
+      check(ix>=0&&ui.song.lanes[ix].mixerTint==chosenColour.getARGB(),"Mixer color redo");
+      ui.setMixerTint("",Colours::lightblue.getARGB());
+      auto file=folder.getChildFile("Mixer235.kks");kks::Song loaded;
+      check(ui.lib.save(ui.song,file)&&ui.lib.load(file,loaded)&&ix<int(loaded.lanes.size())&&
+            loaded.lanes[ix].mixerTint==chosenColour.getARGB()&&loaded.masterMixerTint==Colours::lightblue.getARGB(),
+            "Mixer channel and master colors save and reload");
+      ui.setMixerTint(id,0);
+      check(ui.song.lanes[ix].mixerTint==0&&ui.song.lanes[ix].mixerColour==-1,"Mixer automatic color restores default");
+    }
+    check(ui.mixerStripAt({ui.L()+3,164})==-1&&ui.mixerStripAt({0,120})==-2,
+          "Master strip and non-strip hit regions remain distinct");
+    int bank=ui.bankStart;ui.bankStart=12;
+    int emptyStrip=ui.mixerStripAt({ui.L()+ui.strip+3,164});
+    body.mouseDown(event(body,ui.L()+ui.strip+3,164));
+    check(emptyStrip==12&&ui.chosen==12&&ui.song.lanes.size()>12,"Empty mixer strip background can be selected");
+    ui.bankStart=bank;
+  }
+  {
+    ui.install(false,{});
+    ui.stamp(ui.beat.pattern,0,0);
+    check(ui.uniqueInstanceCount(false,0)==1,"Unique warns for one pattern instance");
+    ui.stamp(ui.beat.pattern,1,2);
+    check(ui.uniqueInstanceCount(false,0)==2,"Unique recognizes repeated patterns");
+    kks::Envelope env;env.start=0;env.duration=2;env.row=8;
+    ui.bindCurve(env,0);ui.song.envelopes.push_back(env);
+    auto id=ui.song.lanes[0].rack->id;auto targets=ui.curveTargets();
+    auto it=std::find_if(targets.begin(),targets.end(),[&](auto& t){return t.target.rack==id&&t.target.kind==1;});
+    bool ok=it!=targets.end()&&ui.reassignCurve(0,it->target);
+    check(ok&&ui.song.envelopes[0].kind==1&&ui.song.envelopes[0].points==env.points,
+          "Reassignment preserves normalized automation points");
+    if(ok){
+      ui.song.envelopes[0].points={{0,0},{1,0}};
+      kks::Buffer b(2,64);for(int c=0;c<2;c++)FloatVectorOperations::fill(b.getWritePointer(c),1,64);
+      kks::MixGraph::applyCurves(b,ui.song.envelopes,0,48000,64);
+      check(b.getMagnitude(0,0,64)>.99f&&b.getMagnitude(1,0,64)<.0001f,"Reassigned pan changes PCM");
+      ui.history(false);check(ui.song.envelopes[0].kind==0,"Automation reassignment undo");
+      ui.history(true);check(ui.song.envelopes[0].kind==1,"Automation reassignment redo");
+      auto f=folder.getChildFile("Reassignment236.kks");kks::Song restored;
+      check(ui.lib.save(ui.song,f)&&ui.lib.load(f,restored)&&restored.envelopes[0].rack==id&&
+            restored.envelopes[0].kind==1,"Automation target recall");
+    }
+    kks::Desk::StripColourPicker picker(Colours::red,[](Colour){},[]{});
+    picker.chooseAt({100,50});auto a=picker.selected;
+    picker.chooseAt({170,100});auto b=picker.selected;
+    picker.chooseAt({160,155});auto c=picker.selected;
+    check(a.getSaturation()!=b.getSaturation()&&a.getBrightness()!=b.getBrightness()&&
+          c.getHue()!=b.getHue(),"Color field changes saturation, brightness and hue");
+  }
+  {
+    auto media=folder.getChildFile("ExternalStems236");media.createDirectory();
+    auto projects=folder.getChildFile("Sessions236");projects.createDirectory();
+    kks::Song multitrack;
+    for(int i=0;i<4;++i){
+      auto f=media.getChildFile("Stem "+String(i)+".wav");
+      if(!f.existsAsFile())wav.copyFileTo(f);
+      kks::Lane l;l.file=f;l.name=f.getFileNameWithoutExtension();l.start=i*.25;l.playlistRow=i;
+      if(ui.lib.read(l))multitrack.lanes.push_back(l);
+    }
+    auto project=projects.getChildFile("External session.kks");
+    bool saved=multitrack.lanes.size()==4&&ui.lib.save(multitrack,project);
+    MemoryBlock before;project.loadFileAsData(before);
+    kks::Song reopened;
+    bool loaded=saved&&ui.lib.load(project,reopened)&&reopened.lanes.size()==4;
+    if(loaded)for(auto& l:reopened.lanes)loaded&=l.data&&l.file.getParentDirectory()==media;
+    MemoryBlock after;project.loadFileAsData(after);
+    check(loaded&&before==after,"External multitrack save/reopen preserves media and original project");
+    auto moved=folder.getChildFile("Moved session.kks");
+    if(saved)project.copyFileTo(moved);
+    kks::Song relocated;
+    loaded=saved&&ui.lib.load(moved,relocated)&&relocated.lanes.size()==4;
+    if(loaded)for(auto& l:relocated.lanes)loaded&=l.data&&l.file.getParentDirectory()==media;
+    check(loaded,"Relocated project resolves recorded absolute media paths");
+    check(kks::sub("Projects").getParentDirectory()==kks::sharedContentRoot(),
+          "Project destination uses shared content root");
+  }
+  {
+    int savedSnap=ui.arrangeSnap;
+    auto savedNum=ui.song.numerator,savedDen=ui.song.denominator;int savedBar=ui.roll.barSteps;
+    ui.song.numerator=7;ui.song.denominator=8;ui.roll.barSteps=14;
+    const double units[]={0,.25,.5,2./3.,1,2,3.5};
+    for(int i=0;i<7;++i){
+      ui.arrangeSnap=i;double unit=units[i]*60./ui.song.bpm;
+      check(i?std::abs(ui.snapTime(unit*2.1)-unit*2)<1.e-8:std::abs(ui.snapTime(.12345)-.12345)<1.e-8,"Playlist snap division "+String(i));
+      ui.roll.chooseSnap(i);
+      check(i?std::abs(ui.roll.quant(units[i]*2.1)-units[i]*2)<1.e-8:std::abs(ui.roll.quant(.12345)-.12345)<1.e-8,"Piano snap division "+String(i));
+    }
+    ui.song.numerator=savedNum;ui.song.denominator=savedDen;ui.roll.barSteps=savedBar;ui.roll.chooseSnap(1);
+    ui.arrangeSnap=3;
+    double unit=(2./3.)*60./ui.song.bpm;
+    check(std::abs(ui.snapTime(unit*2.1)-unit*2)<1.e-8,"Triplet snap uses musical beats");
+    ui.arrangeSnap=0;
+    check(std::abs(ui.snapTime(.12345)-.12345)<1.e-8,"Free snap preserves time");
+    ui.arrangeSnap=savedSnap;
+    {
+      kks::Lane a;a.file=wav;a.playlistRow=0;
+      bool read=ui.lib.read(a);
+      std::vector<kks::Lane> lanes(4,a);
+      for(int i=0;i<4;++i){lanes[i].playlistRow=i;lanes[i].start=i*.5;}
+      check(read&&kks::projectAudioAssets(lanes).size()==1,"Four clips share one Project Audio asset");
+      if(read){auto b=a;b.sampleOwner=Uuid().toString();b.data=std::make_shared<kks::Buffer>(*a.data);lanes.push_back(b);
+        check(kks::projectAudioAssets(lanes).size()==2,"Explicit sample copy remains independent");
+        kks::Song s;s.lanes=lanes;auto f=folder.getChildFile("ProjectAudio39.kks");kks::Song restored;
+        bool ok=ui.lib.save(s,f)&&ui.lib.load(f,restored);
+        check(ok&&restored.lanes.size()==5&&kks::projectAudioAssets(restored.lanes).size()==2,"Project Audio identities survive save and reload");
+      }
+    }
+    ValueTree sample("Channel");
+    sample.setProperty("sampleEdited",true,nullptr);
+    sample.setProperty("sampleStart",.01,nullptr);sample.setProperty("sampleEnd",.07,nullptr);
+    sample.setProperty("sampleReverse",true,nullptr);
+    kks::Lane l;l.rate=48000;l.data=std::make_shared<kks::Buffer>(1,4800);
+    kks::applyBeatSample(sample,l);
+    check(l.reverse&&std::abs(l.offset-.01)<1.e-8&&std::abs(l.length()-.06)<1.e-8,
+          "Beat Map sample edits retain source bounds");
+  }
+  {
+    auto path=SystemStats::getEnvironmentVariable("KKS_STEMS_READONLY","");
+    if(File::isAbsolutePath(path)){
+      File file(path);kks::Song s;
+      auto before=Time::getMillisecondCounterHiRes();
+      bool loaded=ui.lib.load(file,s);
+      auto loadedAt=Time::getMillisecondCounterHiRes();
+      check(loaded,"Read-only Stems project load");
+      if(loaded){
+        kks::MixGraph graph;graph.build(s,ui.lib);
+        auto builtAt=Time::getMillisecondCounterHiRes();
+        kks::Buffer out(2,512);double peak=0;
+        for(int i=0;i<128;++i){
+          graph.render(out,i*512./44100,44100,s.bpm,512,true,-1,nullptr,nullptr,false);
+          peak=jmax(peak,double(out.getMagnitude(0,0,512)));
+        }
+        int media=0;for(auto& l:s.lanes)if(l.data)++media;
+        log.appendText("Stems lanes "+String(int(s.lanes.size()))+" loaded audio "+String(media)+" load ms "+String(loadedAt-before,1)
+          +" graph ms "+String(builtAt-loadedAt,1)+" 128 blocks ms "+String(Time::getMillisecondCounterHiRes()-builtAt,1)
+          +" peak "+String(peak,6)+"\n");
+        check(std::isfinite(peak),"Read-only Stems render is finite");
+      }
+    }
+  }
   log.appendText("Failures " + String(failures) + "\n");
   return failures;
 }
+
+

@@ -9,7 +9,7 @@ VersionInfoVersion={#SuiteVersion}.0
 AppId=KingKStudio.Suite.Crown.2
 AppName=KingKStudio Suite 2
 AppVersion={#SuiteVersion}
-AppVerName=KingKStudio Suite v{#SuiteVersion} — The Crown Suite
+AppVerName=KingKStudio Suite v{#SuiteVersion} — The Crown Update
 AppPublisher=KingKStudio
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\KingKStudio\Suite2
@@ -23,7 +23,7 @@ UninstallDisplayIcon={app}\KingKStudio DAW\KingKStudio DAW.exe
 CreateUninstallRegKey=not IsProbe
 UsePreviousAppDir=no
 OutputDir=..\publish
-OutputBaseFilename=KingKStudio-v{#SuiteVersion}-Windows-Setup
+OutputBaseFilename=KingKStudio-Suite-V{#SuiteVersion}
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=no
@@ -33,6 +33,7 @@ Name: desktop; Description: "Create KingKStudio Suite 2 desktop shortcut"
 Source: "{#bin}\Standalone\KingKStudio DAW.exe"; DestDir: "{app}\KingKStudio DAW"; Flags: ignoreversion
 Source: "{#bin}\CrownUpdates.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Updates\Crown.channel"; DestDir: "{app}"; Flags: ignoreversion
+Source: "DAW\PluginPreviews\*"; DestDir: "{app}\KingKStudio DAW\PluginPreviews"; Flags: recursesubdirs ignoreversion
 Source: "Catalog.html"; DestDir: "{app}\KingKStudio DAW"; Flags: ignoreversion
 Source: "catalog.json"; DestDir: "{app}\KingKStudio DAW"; Flags: ignoreversion
 Source: "Expand.md"; DestDir: "{app}\KingKStudio DAW"; Flags: ignoreversion
@@ -57,8 +58,7 @@ Source: "{#bin}\Standalone\KingKDrums.exe"; DestDir: "{app}\KingKDrums"; Flags: 
 Source: "{#bin}\VST3\KingKDrums.vst3\*"; DestDir: "{app}\VST3\KingKDrums.vst3"; Flags: recursesubdirs ignoreversion
 Source: "{#bin}\VST3\CrownGuitar.vst3\*"; DestDir: "{app}\VST3\CrownGuitar.vst3"; Flags: recursesubdirs ignoreversion
 Source: "{#bin}\VST3\CrownBass.vst3\*"; DestDir: "{app}\VST3\CrownBass.vst3"; Flags: recursesubdirs ignoreversion
-Source: "{#bin}\VST3\Crown Compressor.vst3\*"; DestDir: "{app}\VST3\Crown Compressor.vst3"; Flags: recursesubdirs ignoreversion
-Source: "RELEASE.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#bin}\VST3\KingKBass.vst3\*"; DestDir: "{app}\VST3\KingKBass.vst3"; Flags: recursesubdirs ignoreversion
 [Icons]
 Name: "{userdesktop}\KingKStudio Suite 2"; Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; WorkingDir: "{app}"; Tasks: desktop; Check: not IsProbe
 Name: "{group}\KingKStudio Suite 2"; Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; WorkingDir: "{app}"; Check: not IsProbe
@@ -71,6 +71,8 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
   if CompareText(ExtractFileName(ExpandConstant('{app}')),'Suite2')<>0 then Result:='Choose a separate Suite2 folder.';
-  if IsProbe and DirExists(ExpandConstant('{app}')) and not FileExists(ExpandConstant('{app}\KKS-isolated-upgrade.fixture')) then Result:='Test destination must be new.';
+  if IsProbe and DirExists(ExpandConstant('{app}')) then Result:='Test destination must be new.';
 end;
 
+[Run]
+Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; Description: "Run KingKStudio"; Flags: nowait postinstall skipifsilent; Check: not IsProbe

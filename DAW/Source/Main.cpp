@@ -1,9 +1,16 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <BinaryData.h>
 #include "Desk.h"
+#include "../tests/PianoToolsCheck.h"
+#include "../tests/ProjectEngineeringCheck.h"
 #include "../tests/Checks.h"
+#include "../tests/Load205.h"
+#include "../tests/Space206.h"
+#include "../tests/Royal39.h"
 #define NOMINMAX
 #include <windows.h>
+#include <commctrl.h>
+#pragma comment(lib,"comctl32.lib")
 #undef MessageBox
 bool kks::nativeEntry(const juce::String& file){
   auto h=LoadLibraryExW(file.toWideCharPointer(),nullptr,DONT_RESOLVE_DLL_REFERENCES);
@@ -12,6 +19,7 @@ bool kks::nativeEntry(const juce::String& file){
   FreeLibrary(h);return ok;
 }
 using namespace juce;
+#include "DeviceProbe.h"
 struct StudioApp final : JUCEApplication {
   struct Splash : Component {
     Suite::Style skin;
@@ -86,6 +94,11 @@ struct StudioApp final : JUCEApplication {
     std::map<HWND, String> regions;
     void timerCallback() override {
       auto &d = frame->desk;
+      bool zoomed=IsZoomed((HWND)getWindowHandle())||kiosk;
+      if(d.caption[1].getToggleState()!=zoomed){
+        d.caption[1].setToggleState(zoomed,dontSendNotification);
+        d.caption[1].setTooltip(zoomed?"Restore":"Maximize");
+      }
       auto &stage = d.workspace;
       std::map<HWND, String> next;
       for (auto &ptr : d.editors) {
@@ -141,6 +154,42 @@ struct StudioApp final : JUCEApplication {
       regions.swap(next);
     }
 
+    // Retain WS_THICKFRAME and the native system commands for Windows Snap,
+    // per-monitor resizing and taskbar behaviour, but draw the entire client.
+    static LRESULT CALLBACK chrome(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR data){
+      auto& self=*reinterpret_cast<Window*>(data);
+      static const UINT kitMessage=RegisterWindowMessageW(L"KingKStudio.KitReturns.1");
+      if(kitMessage&&msg==kitMessage&&self.frame)
+        return self.frame->desk.requestKitReturns([w](void* peer){return peer==(HWND)w||IsChild((HWND)peer,(HWND)w);},int(l))?1:0;
+      if(msg==WM_NCCALCSIZE){
+        if(IsZoomed(h)&&!self.kiosk){
+          RECT& r=*reinterpret_cast<RECT*>(l);
+          MONITORINFO m{sizeof(m)};
+          if(GetMonitorInfo(MonitorFromRect(&r,MONITOR_DEFAULTTONEAREST),&m))r=m.rcWork;
+        }
+        return 0;
+      }
+      if(msg==WM_NCHITTEST&&!self.kiosk){
+        POINT p{short(LOWORD(l)),short(HIWORD(l))};ScreenToClient(h,&p);
+        RECT r{};GetClientRect(h,&r);
+        if(!IsZoomed(h)){
+          int edge=MulDiv(6,GetDpiForWindow(h),96);
+          bool left=p.x<edge,right=p.x>=r.right-edge;
+          if(p.y<edge)return left?HTTOPLEFT:right?HTTOPRIGHT:HTTOP;
+          if(p.y>=r.bottom-edge)return left?HTBOTTOMLEFT:right?HTBOTTOMRIGHT:HTBOTTOM;
+          if(left||right)return left?HTLEFT:HTRIGHT;
+        }
+        auto& d=self.frame->desk;
+        if(r.right&&r.bottom){
+          int x=MulDiv(p.x,d.getWidth(),r.right),y=MulDiv(p.y,d.getHeight(),r.bottom);
+          if(y<41&&(x<222||(x<d.getWidth()-105&&(y<8||y>=37||(x>=615&&x<d.getWidth()-656)))))return HTCAPTION;
+        }
+        return HTCLIENT;
+      }
+      if(msg==WM_NCACTIVATE)return DefWindowProc(h,msg,w,-1);
+      if(msg==WM_NCPAINT)return 0;
+      return DefSubclassProc(h,msg,w,l);
+    }
     bool kiosk = false;
     WINDOWPLACEMENT saved{sizeof(WINDOWPLACEMENT)};
     LONG_PTR style{};
@@ -177,6 +226,8 @@ struct StudioApp final : JUCEApplication {
     }
     ~Window() override {
       stopTimer();
+      RemovePropW((HWND)getWindowHandle(),L"KingKStudio.KitReturns.1");
+      RemoveWindowSubclass((HWND)getWindowHandle(),chrome,1);
       removeKeyListener(this);
     }
     kks::Frame *frame;
@@ -189,8 +240,23 @@ struct StudioApp final : JUCEApplication {
       auto z = jmin(1.f, float(area.getWidth() - 30) / 1280, float(area.getHeight() - 62) / 748);
       centreWithSize(int(z * 1280), int(z * 748));
       addKeyListener(this);
+      auto h=(HWND)getWindowHandle();
+      auto& d=frame->desk;
+      if(SetWindowSubclass(h,chrome,1,reinterpret_cast<DWORD_PTR>(this))){
+        SetPropW(h,L"KingKStudio.KitReturns.1",HANDLE(1));
+        for(int i=0;i<3;i++){
+          auto& b=d.caption[i];d.addAndMakeVisible(b);
+          b.setAlwaysOnTop(true);
+          b.onClick=[this,h,i]{
+            if(i==2){closeButtonPressed();return;}
+            if(kiosk)screen();
+            ShowWindow(h,i==0?SW_MINIMIZE:IsZoomed(h)?SW_RESTORE:SW_MAXIMIZE);
+          };
+        }
+        SetWindowPos(h,nullptr,0,0,0,0,SWP_FRAMECHANGED|SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER);
+      }
       setVisible(true);
-      setFullScreen(true);
+      ShowWindow(h,SW_MAXIMIZE);
       startTimerHz(30);
       frame->desk.grabKeyboardFocus();
     }
@@ -206,8 +272,169 @@ struct StudioApp final : JUCEApplication {
   const String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
   bool moreThanOneInstanceAllowed() override { return true; }
   void initialise(const String &args) override {
+    if(args=="--asio-diagnostic"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      launch(true);
+      Timer::callAfterDelay(1000,[this]{
+        auto& d=window->frame->desk;auto& e=d.engine;
+        auto log=kks::root().getChildFile("AsioDiagnostic.txt");
+        auto config=parseXML(kks::root().getChildFile("devices.xml"));
+        auto setup=e.devices.getAudioDeviceSetup();auto* dev=e.devices.getCurrentAudioDevice();
+        String report="Driver "+e.devices.getCurrentAudioDeviceType()+" / "+setup.outputDeviceName+
+          " / "+String(setup.sampleRate,0)+" Hz / "+String(setup.bufferSize)+" frames\n";
+        bool matched=config&&dev&&setup.outputDeviceName==config->getStringAttribute("audioOutputDeviceName")&&
+          e.devices.getCurrentAudioDeviceType()==config->getStringAttribute("deviceType")&&
+          std::abs(setup.sampleRate-config->getDoubleAttribute("audioDeviceRate"))<.01&&
+          setup.bufferSize==config->getIntAttribute("audioDeviceBufferSize");
+        if(!matched){log.replaceWithText(report+"Requested device configuration unavailable; no playback test.\n");setApplicationReturnValue(2);quit();return;}
+        report+="Inputs "+dev->getInputChannelNames().joinIntoString(", ")+" / active "+dev->getActiveInputChannels().toString(2)+
+          "\nOutputs "+dev->getOutputChannelNames().joinIntoString(", ")+" / active "+dev->getActiveOutputChannels().toString(2)+"\n";
+        d.install(false,{});d.insertFx(kks::description(kks::standard("KingKDrums")));
+        if(!d.projectLoaded()||d.lane().rack->slots.empty()){log.replaceWithText(report+"KKD unavailable.\n");setApplicationReturnValue(3);quit();return;}
+        d.song.bpm=180;d.song.loop=true;d.song.inPoint=0;d.song.outPoint=4*60./180.;
+        for(int step:{0,4,8,12})d.beat.toggle(d.beat.active(),36,step);
+        d.stamp(d.beat.pattern,0,0);d.setMode(false);d.changed();
+        auto probe=std::make_shared<DeviceProbe>(e);
+        e.devices.removeAudioCallback(&e);e.devices.addAudioCallback(probe.get());
+        e.seek(0);e.play(true);
+        Timer::callAfterDelay(6100,[this,probe,log,report]()mutable{
+          auto& e=window->frame->desk.engine;e.play(false);
+          e.devices.removeAudioCallback(probe.get());e.devices.addAudioCallback(&e);
+          report+="Callbacks "+String(probe->callbacks.load())+" frames "+String(probe->frames.load())+
+            " deadline overruns "+String(probe->late.load())+" long gaps "+String(probe->gaps.load())+
+            " max work ms "+String(1000.*probe->maxWork.load()/probe->ticks,3)+
+            " max gap ms "+String(1000.*probe->maxGap.load()/probe->ticks,3)+
+            " driver XRUN "+String(e.devices.getCurrentAudioDevice()?e.devices.getCurrentAudioDevice()->getXRunCount():-1)+"\n";
+          report+="Master peak by expected beat bucket:";
+          for(auto& p:probe->peaks)report+=" "+String(p.load(),4);
+          log.replaceWithText(report+"\n");quit();
+        });
+      });return;
+    }
+    if(args=="--review-audio-check" && SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"
+       && File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))) {
+      launch(true);
+      Timer::callAfterDelay(1500,[this]{
+        auto& d=window->frame->desk;
+        auto& e=d.engine;
+        auto log=kks::root().getChildFile("HardwareAudio.txt");
+        auto xml=parseXML(kks::root().getChildFile("devices.xml"));
+        auto cfg=e.devices.getAudioDeviceSetup();
+        bool ready=d.outputReady()&&e.outputReceived;
+        bool matches=xml&&cfg.outputDeviceName==xml->getStringAttribute("audioOutputDeviceName")
+          &&std::abs(cfg.sampleRate-xml->getDoubleAttribute("audioDeviceRate"))<.01
+          &&cfg.bufferSize==xml->getIntAttribute("audioDeviceBufferSize")
+          &&e.devices.getCurrentAudioDeviceType()==xml->getStringAttribute("deviceType");
+        log.replaceWithText("Device "+cfg.outputDeviceName+" / "+String(cfg.sampleRate,0)+" / "
+          +String(cfg.bufferSize)+" ready "+String(int(ready))+" restored "+String(int(matches))+"\n");
+        if(!ready||!matches){setApplicationReturnValue(1);quit();return;}
+        d.install(false,{});
+        d.insertFx(kks::description(kks::standard("KingKDrums")));
+        if(!d.projectLoaded()||d.lane().rack->slots.empty()){
+          log.appendText("FAIL insertion\n");setApplicationReturnValue(1);quit();return;
+        }
+        e.left=0;e.right=0;e.play(false);e.pianoKey(38,true,{},d.chosen);
+        Timer::callAfterDelay(350,[this,log]{
+          auto& d=window->frame->desk;auto& e=d.engine;
+          float stopped=jmax(e.left.load(),e.right.load());
+          e.pianoKey(38,false,{},d.chosen);
+          d.beat.toggle(d.beat.active(),36,0);d.stamp(d.beat.pattern,0,0);
+          e.left=0;e.right=0;e.seek(0);e.play(true);
+          Timer::callAfterDelay(350,[this,log,stopped]{
+            auto& e=window->frame->desk.engine;
+            float running=jmax(e.left.load(),e.right.load());e.play(false);
+            log.appendText("Stopped peak "+String(stopped,6)+" playback peak "+String(running,6)
+              +" driver XRUN "+String(e.devices.getXRunCount())+"\n");
+            setApplicationReturnValue(stopped>.0001f&&running>.0001f?0:1);quit();
+          });
+        });
+      });
+      return;
+    }
+    if(args=="--kkd-io-check" && SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"
+       && File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))) {
+      kks::suiteProbe=true;
+      launch(false);
+      Timer::callAfterDelay(800,[this]{
+        auto& d=window->frame->desk;
+        auto log=kks::root().getChildFile("KkdIo.txt");
+        log.replaceWithText("");
+        auto check=[&](bool ok,String label){log.appendText(String(ok?"PASS ":"FAIL ")+label+"\n");return ok;};
+        d.install(false,{});
+        d.insertFx(kks::description(kks::standard("KingKDrums")));
+        bool ok=check(d.projectLoaded()&&!d.lane().rack->slots.empty(),"clean track KKD insertion");
+        if(ok){
+          auto& e=d.engine;
+          AudioBuffer<float> out(2,512);
+          auto pump=[&](int blocks){float peak=0;for(int i=0;i<blocks;++i){
+            e.audioDeviceIOCallbackWithContext(nullptr,0,out.getArrayOfWritePointers(),2,512,{});
+            peak=jmax(peak,out.getMagnitude(0,512));
+          }return peak;};
+          e.play(false);e.pianoKey(38,true,{},d.chosen);
+          ok&=check(pump(12)>.0001f,"stopped audition through master");
+          e.pianoKey(38,false,{},d.chosen);
+          auto row=d.beat.active();
+          d.beat.toggle(row,36,0);d.stamp(d.beat.pattern,0,0);
+          e.seek(0);e.play(true);
+          ok&=check(pump(12)>.0001f,"Beat Map MIDI through master");
+          e.play(false);
+          d.beat.toggle(row,36,0);
+          d.bank.addNote(row,38,0,.25,110);
+          d.changed();e.seek(0);e.play(true);
+          ok&=check(pump(12)>.0001f,"Piano Roll MIDI through master");
+          e.play(false);
+          row.removeChild(row.getChild(row.getNumChildren()-1),nullptr);
+          d.bank.addNote(row,49,256./e.sr*e.bpm/60.,.01,120);
+          d.changed();
+          for (int frames : {192,512}) {
+            out.setSize(2,frames);
+            auto render = [&]{
+              e.audioDeviceIOCallbackWithContext(nullptr,0,out.getArrayOfWritePointers(),2,frames,{});
+            };
+            e.seek(0);
+            e.loop=true;
+            e.loopIn=0;
+            constexpr int boundaryOffset=137;
+            e.end=(3*frames+boundaryOffset)/e.sr;
+            e.play(true);
+            for(int i=0;i<4;++i)render();
+            const auto suffix=" at "+String(frames)+" frames";
+            ok&=check(out.getMagnitude(0,boundaryOffset-48,48)>.0001f,
+                      "crash sounding before loop wrap"+suffix);
+            ok&=check(out.getMagnitude(0,boundaryOffset,48)>.0001f,
+                      "crash tail after loop wrap before any new note"+suffix);
+            e.play(false);
+            for(int i=0;i<8;++i)render();
+            ok&=check(out.getMagnitude(0,frames)<.00001f,"explicit Stop silences drums"+suffix);
+            e.pianoKey(49,true,{},d.chosen);
+            for(int i=0;i<3;++i)render();
+            ok&=check(out.getMagnitude(0,frames)>.0001f,"live crash after Stop"+suffix);
+            e.pending.addEvent(MidiMessage::aftertouchChange(1,49,127),0);
+            for(int i=0;i<8;++i)render();
+            ok&=check(out.getMagnitude(0,frames)<.00001f,"intentional cymbal choke"+suffix);
+            e.pianoKey(49,false,{},d.chosen);
+          }
+        }
+        setApplicationReturnValue(ok?0:1);quit();
+      });
+      return;
+    }
+    if(args=="--project-engineering-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      setApplicationReturnValue(checkProjectEngineering()?0:1);quit();return;
+    }
+    if(args=="--piano-tools-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      setApplicationReturnValue(checkPianoTools()?0:1);quit();return;
+    }
+    if(args=="--learning-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      auto folder=SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","");
+      if(File::isAbsolutePath(folder)){
+        setApplicationReturnValue(kks::StudioGuide::verify(File(folder))?0:1);
+        quit();return;
+      }
+    }
 #include "../tests/Phase2.h"
 #include "../tests/EngineeringCheck.h"
+#include "../tests/ProjectWorkflowCheck.h"
 #include "../tests/CompressorCheck.h"
 #include "../tests/ProductionMetrics.h"
 #include "../tests/StudioReview.h"
@@ -528,29 +755,38 @@ struct StudioApp final : JUCEApplication {
         r.pattern.setProperty("steps",16,nullptr);
         r.groupEdit(50);r.groupEdit(51);r.pasteBeat=1;r.groupEdit(52);check(r.active().getNumChildren()>=2,"note copy");
         u.beat.addChannel(u.song.lanes.empty()?File():File(u.beat.channels().getChild(0)["path"].toString()));
-        check(u.beat.assignment(u.beat.active())==5&&u.availableStrip()==5,"sample assignment");
+        check(u.beat.displayAssignment(u.beat.active())==0&&u.availableStrip()==4,"new sample unassigned");
         auto vst=File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory().getChildFile("VST3/KingKDrums.vst3");
         auto desc=kks::isolate(vst);if(desc.isInstrument)u.insertFx(desc);
         auto ch=u.beat.active();int source=u.number(ch["instrument"].toString())-1;
-        check(source==5,"KKD assignment");
+        check(source>=0&&u.song.lanes[source].hiddenInstrument&&u.beat.displayAssignment(ch)==0,"new KKD unassigned");
         if(source>=0){
           auto rack=u.song.lanes[source].rack;u.song.lanes[source].gain=-3;
           kks::Envelope a;a.rack=rack->id;u.song.envelopes.push_back(a);
           auto effect=std::make_shared<kks::Slot>();
           effect->desc=kks::isolate(vst.getSiblingFile("KingKVox.vst3"));
           if(effect->load(48000))rack->slots.push_back(effect);
-          u.setAssignment(ch,8);check(rack->slots.size()==2&&u.song.lanes[7].rack->slots.back()==effect,"FX identity");
-          check(u.song.lanes[7].rack==rack&&u.song.lanes[7].gain==-3&&u.song.envelopes.back().rack==rack->id&&u.availableStrip()==5,"dedicated rack migration");
+          u.ensureStrips(8);auto destination=u.song.lanes[7].rack;
+          auto destinationSlots=destination->slots.size();
+          u.setAssignment(ch,8);
+          check(rack->slots.size()==2&&rack->slots.back()==effect&&destination->slots.size()==destinationSlots,"FX identity");
+          check(u.song.lanes[source].rack==rack&&u.song.lanes[source].gain==-3&&
+                u.song.lanes[source].bus==destination->id&&u.song.envelopes.back().rack==rack->id,
+                "Owned processing feeds new destination without replacing its rack");
           check(u.beat.assignment(ch)==8&&rack->slots.front()->plugin!=nullptr,"live instrument");
         }
         r.groupEdit(50);kks::PatternEditor::Recipe config;config.octaves=2;config.order=3;
         auto notes=r.active();if(!r.group.size()){u.bank.addNote(notes,60,0,1,100);r.groupEdit(50);}
         auto preview=r.generate(r.group,false,config,43);check(preview.size()==r.group.size(),"random preview");
         auto arp=r.generate(r.group,true,config,43);check(arp.size()>=2,"arp");
-        u.addFactory(0);check(u.beat.assignment(u.beat.active())==6,"native lowest free");
+        u.addFactory(0);check(u.beat.displayAssignment(u.beat.active())==0&&
+          u.song.lanes[u.number(u.beat.active()["instrument"].toString())-1].hiddenInstrument,
+          "native instrument starts unassigned");
         auto file=folder.getChildFile("Session.kks");u.store(file);u.install(false,file);
         check(u.song.clips.size()==4&&u.song.clips[0].duration==period*2,"session recall");
-        check(u.song.lanes[7].rack->slots.size()==2&&u.song.lanes[7].rack->slots.front()->plugin!=nullptr,"hosted recall");
+        check(source>=0&&source<int(u.song.lanes.size())&&u.song.lanes[source].rack->slots.size()==2&&
+              u.song.lanes[source].rack->slots.front()->plugin!=nullptr&&
+              u.song.lanes[source].bus==u.song.lanes[7].rack->id,"hosted routing recall");
         check(u.recent.size()&&u.recent[0]==file.getFullPathName(),"recent");
         kks::Export ex(u.song,folder.getChildFile("Render"),true,48000,24,period*2);
         ex.startThread();ex.waitForThreadToExit(-1);
@@ -572,10 +808,10 @@ struct StudioApp final : JUCEApplication {
         r.setSize(700,400);r.cols=16;r.first=0;r.low=48;r.pattern.setProperty("steps",16,nullptr);
         r.session.addNote(r.active(),52,0,4,100);r.focus=r.active().getChild(r.active().getNumChildren()-1);
         r.initial=0;r.drag=4;r.session.undo.beginNewTransaction();
-        for(int i=0;i<280;++i)r.resizeEnd(r.left()+r.cols*r.width());
+        for(int i=0;i<280;++i){r.edgeScroll(r.left()+r.cols*r.width(),r.edgeTime+65);r.resizeEnd(r.left()+r.cols*r.width());}
         check(r.steps()>256&&double(r.focus["length"])>64,"extend and scroll");
         r.session.undo.beginNewTransaction();
-        for(int i=0;i<280;++i)r.resizeEnd(r.left());
+        for(int i=0;i<280;++i){r.edgeScroll(r.left(),r.edgeTime+65);r.resizeEnd(r.left());}
         r.resizeEnd(r.left()+4*r.width());
         check(double(r.focus["length"])==1,"shorten");
         r.session.undo.undo();check(double(r.focus["length"])>64,"undo");
@@ -759,6 +995,34 @@ struct StudioApp final : JUCEApplication {
       quit();
       return;
     }
+    if(SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1" &&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","")) &&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_QA_VST3","")))
+      kks::suiteProbe=true;
+    if(args=="--royal39"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      kks::suiteProbe=true;setApplicationReturnValue(kks::royalCheck());quit();return;
+    }
+    if(args=="--royal39-views"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      kks::suiteProbe=true;File::getCurrentWorkingDirectory().getChildFile("Verification").createDirectory();
+      launch(false);
+      Timer::callAfterDelay(700,[this]{
+        auto& d=window->frame->desk;d.install(false,{});
+        auto files=d.factoryRoot().getChildFile("Kicks").findChildFiles(File::findFiles,false,"*.wav");
+        if(files.isEmpty()){setApplicationReturnValue(2);quit();return;}
+        d.beat.addChannel(files[0]);d.showBeatSample(d.beat.active());sampleView39(0);
+      });return;
+    }
+    if(args=="--showcase39"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      kks::suiteProbe=true;File::getCurrentWorkingDirectory().getChildFile("Verification").createDirectory();
+      launch(false);Timer::callAfterDelay(700,[this]{showcase39(0);});return;
+    }
+    if(args=="--evidence39"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      kks::suiteProbe=true;File::getCurrentWorkingDirectory().getChildFile("Verification").createDirectory();
+      launch(false);Timer::callAfterDelay(700,[this]{evidence39(0);});return;
+    }
+    if((args=="--space206"||args=="--load205"||args=="--analysis205")&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      kks::suiteProbe=true;int rc=args=="--space206"?kks::space206():kks::load205(args=="--analysis205");if(rc>=0){setApplicationReturnValue(rc);quit();}return;
+    }
     if (args == "--suite-host" || args == "--suite-snapshot" || args=="--compressor-snapshot") {
       if (!File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME", "")) ||
           SystemStats::getEnvironmentVariable("KKS_PREVIEW", "") != "1") {
@@ -925,6 +1189,122 @@ struct StudioApp final : JUCEApplication {
     stream.truncate();
     PNGImageFormat().writeImageToStream(image, stream);
   }
+  void capture39(Component& component,String name){
+    auto image=component.createComponentSnapshot(component.getLocalBounds());
+    auto file=File::getCurrentWorkingDirectory().getChildFile("Verification/"+name+".png");
+    FileOutputStream out(file);out.setPosition(0);out.truncate();PNGImageFormat().writeImageToStream(image,out);
+  }
+  // Capture the actual host window for editors containing native child HWNDs.
+  // Component snapshots alone omit those child surfaces on Windows.
+  bool captureHosted39(Component& component,String name){
+    auto* peer=component.getPeer();if(!peer)return false;
+    auto hwnd=static_cast<HWND>(peer->getNativeHandle());RECT wr{};
+    if(!hwnd||!GetWindowRect(hwnd,&wr))return false;
+    int w=wr.right-wr.left,h=wr.bottom-wr.top;if(w<=0||h<=0)return false;
+    BITMAPINFO bi{};bi.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);bi.bmiHeader.biWidth=w;
+    bi.bmiHeader.biHeight=-h;bi.bmiHeader.biPlanes=1;bi.bmiHeader.biBitCount=32;bi.bmiHeader.biCompression=BI_RGB;
+    void* bits=nullptr;HDC dc=CreateCompatibleDC(nullptr);HBITMAP bmp=CreateDIBSection(dc,&bi,DIB_RGB_COLORS,&bits,nullptr,0);
+    if(!dc||!bmp||!bits){if(bmp)DeleteObject(bmp);if(dc)DeleteDC(dc);return false;}
+    auto old=SelectObject(dc,bmp);bool ok=PrintWindow(hwnd,dc,2)!=0;
+    if(ok){
+      auto origin=component.localPointToGlobal(Point<int>(0,0));
+      int x=origin.x-wr.left,y=origin.y-wr.top,cw=component.getWidth(),ch=component.getHeight();
+      if(x<0||y<0||x+cw>w||y+ch>h)ok=false;
+      else {
+        Image im(Image::RGB,cw,ch,true);auto* pixels=static_cast<const uint32*>(bits);
+        for(int yy=0;yy<ch;++yy)for(int xx=0;xx<cw;++xx){auto v=pixels[(y+yy)*w+x+xx];
+          im.setPixelAt(xx,yy,Colour(uint8(v>>16),uint8(v>>8),uint8(v)));}
+        auto file=File::getCurrentWorkingDirectory().getChildFile("Verification/"+name+".png");
+        FileOutputStream out(file);out.setPosition(0);out.truncate();ok=PNGImageFormat().writeImageToStream(im,out);
+      }
+    }
+    SelectObject(dc,old);DeleteObject(bmp);DeleteDC(dc);return ok;
+  }
+  #include "Showcase39.h"
+  void evidence39(int stage){
+    auto& d=window->frame->desk;
+    if(stage==0){
+      d.install(false,{});d.resetLayout();d.addFactory(0);
+      d.expanded.addIfNotAlreadyThere("Crown Instruments");d.previews.addIfNotAlreadyThere(0);d.tree();d.drawPage();
+      snapshot("Browser-expanded");
+    }else if(stage==1){
+      d.resetLayout();d.openView(3);d.roll.zoomCols=16;d.roll.cols=16;d.drawPage();snapshot("Piano-close");
+    }else if(stage==2||stage==3){
+      d.roll.zoomCols=stage==2?64:256;d.roll.cols=d.roll.zoomCols;d.roll.fitDenseGrid();d.drawPage();
+      snapshot(stage==2?"Piano-intermediate":"Piano-distant");
+    }else if(stage==4){
+      d.resetLayout();d.openView(0);d.drawPage();d.mixerMenu(0);
+      if(auto* c=Component::getCurrentlyModalComponent())capture39(*c,"Mixer-menu");
+      PopupMenu::dismissAllActiveMenus();
+    }else if(stage==5||stage==6){
+      if(stage==5){d.openMixerColour(0);
+        if(auto* c=Component::getCurrentlyModalComponent())capture39(*c,"Channel-colour-picker");}
+      else {
+        CallOutBox* box=dynamic_cast<CallOutBox*>(Component::getCurrentlyModalComponent());auto& desktop=Desktop::getInstance();
+        for(int i=0;i<desktop.getNumComponents();++i)if(auto* c=dynamic_cast<CallOutBox*>(desktop.getComponent(i)))box=c;
+        if(box){capture39(*box,"Channel-colour-picker");box->dismiss();}
+      }
+    }else if(stage==7){
+      PopupMenu::dismissAllActiveMenus();d.dragging=true;d.draggingAudio=true;
+      auto files=d.factoryRoot().getChildFile("Kicks").findChildFiles(File::findFiles,false,"*.wav");
+      if(files.isEmpty()){setApplicationReturnValue(7);quit();return;}
+      d.picked=files[0];bool found=false;
+      for(int y=100;y<d.getHeight()&&!found;y+=4)for(int x=d.getWidth()/2;x<d.getWidth()&&!found;x+=8)
+        if(d.audioTarget({x,y})==0){d.badge={x,y};found=true;}
+      if(!found){setApplicationReturnValue(8);quit();return;}
+      d.drawPage();snapshot("Playlist-drop-target");
+      d.dragging=d.draggingAudio=false;
+    }else {quit();return;}
+    Timer::callAfterDelay(350,[this,stage]{evidence39(stage+1);});
+  }
+  void sampleView39(int page){
+    auto& d=window->frame->desk;
+    if(page==3){d.sampleWindow.reset();wrapperView39(0);return;}
+    if(!d.sampleWindow){setApplicationReturnValue(3);quit();return;}
+    auto* view=d.sampleWindow->view();
+    if(!view){setApplicationReturnValue(4);quit();return;}
+    auto* shell=dynamic_cast<kks::Desk::SampleShell*>(d.sampleWindow->getContentComponent());
+    if(shell&&shell->chrome.pageChanged)shell->chrome.pageChanged(page);
+    Timer::callAfterDelay(300,[this,page]{auto& d=window->frame->desk;
+      capture39(*d.sampleWindow,"Sample-"+String(page+1));sampleView39(page+1);});
+  }
+  void wrapperView39(int index){
+    auto& d=window->frame->desk;d.closeEditors();
+    if(index==2){royalView39(0);return;}
+    auto hosted=kks::standard("mda-vst3");
+    auto desc=kks::description(kks::standard("KingKVox"));
+    if(index==1){VST3PluginFormat fmt;OwnedArray<PluginDescription> types;fmt.findAllTypesForFile(types,hosted.getFullPathName());
+      desc={};for(auto* t:types)if(!t->isInstrument&&t->name.containsIgnoreCase("Limiter")){desc=*t;break;}
+      if(desc.name.isEmpty())for(auto* t:types)if(!t->isInstrument){desc=*t;break;}}
+
+    if(!d.installEffect(-100,desc)||d.editors.empty()){wrapperView39(index+1);return;}
+    Timer::callAfterDelay(400,[this,index]{auto& d=window->frame->desk;auto& w=*d.editors.back();
+        if(!captureHosted39(w,index==0?"Wrapper-native":"Wrapper-hosted"))
+          capture39(w,index==0?"Wrapper-native":"Wrapper-hosted");
+      if(index==0){w.chrome.settings.setToggleState(true,sendNotificationSync);w.chrome.expanded=true;w.chrome.syncLayout();
+          capture39(w,"Wrapper-settings");w.chrome.expanded=false;w.chrome.settings.setToggleState(false,dontSendNotification);w.chrome.syncLayout();
+          w.chrome.openMenu();Timer::callAfterDelay(300,[this]{
+            if(auto* menu=Component::getCurrentlyModalComponent())capture39(*menu,"Wrapper-menu");
+            PopupMenu::dismissAllActiveMenus();wrapperView39(1);
+          });return;}
+        wrapperView39(index+1);
+    });
+  }
+  void royalView39(int index){
+    auto& d=window->frame->desk;d.closeEditors();
+    if(index==12){quit();return;}
+    if(index==11)d.openCompressor(-1);
+    else if(!d.installEffect(-100,index<9?kks::RoyalFX::describe(index):kks::SpaceFX::describe(index==10))){
+      setApplicationReturnValue(5);quit();return;
+    }
+    Timer::callAfterDelay(350,[this,index]{
+      String name=index<9?kks::RoyalFX::names[index]:index==9?"Crown Reverb":index==10?"Crown Delay":"Crown Compressor";
+      auto& d=window->frame->desk;
+      if(index==11&&d.compPanel)capture39(*d.compPanel,"Native-"+name);
+      else if(!d.editors.empty())capture39(*d.editors.back(),"Native-"+name);
+      royalView39(index+1);
+    });
+  }
   void systemRequestedQuit() override {
     if (!window) {
       quit();
@@ -962,3 +1342,4 @@ struct StudioApp final : JUCEApplication {
   }
 };
 START_JUCE_APPLICATION(StudioApp)
+

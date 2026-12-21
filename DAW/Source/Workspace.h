@@ -100,12 +100,15 @@ struct Internal : Component {
   bool gainMatch=false;
   int comparing=0;
   Viewport viewer;
+  PluginChrome chrome;
+  R collapsedBounds;
+  static constexpr int frameTop=PluginChrome::height+4;
   float requestedScale = 0, lastScale = -1;
   int preferredW = 0, preferredH = 0;
   std::function<void()> reflow;
   bool audioClip = false;
   int minWidth() const {
-    return effect      ? 130
+    return effect      ? 520
            : id == 6   ? 765
            : id == 5   ? 658
            : audioClip ? 610
@@ -118,7 +121,7 @@ struct Internal : Component {
   int logical() const {
     int w = jmax(1, getWidth() - 4);
     return id == 0   ? jmax(632, int(w * 1.17))
-           : id == 1 ? roundToInt(w / .72f)
+           : id == 1 ? roundToInt(w / .78f)
            : id == 2 ? jmax(572, roundToInt(w / jlimit(.68f, .91f, (getHeight() - 32) / 227.f)))
                      : jmax(814, w);
   }
@@ -129,17 +132,32 @@ struct Internal : Component {
   bool maxim = false, mini = false, closed = false, active = false;
   String title;
   std::function<void()> focus;
-  TextButton minus{"-"}, expand{"+"}, close{"x"};
+  TextButton minus{"-"}, expand{"+"}, close{"x"}, splitKit{"Split KKD to Mixer"};
   ComponentDragger drag;
   Internal() {
     addAndMakeVisible(clip);
     clip.addAndMakeVisible(body);
+    addChildComponent(chrome);
+    chrome.layoutChanged=[this]{
+      if(!effect){resized();return;}
+      ScopedValueSetter<bool> flag(applying,true);
+      if(chrome.expanded){
+        collapsedBounds=getBounds();
+        auto b=getBounds().withHeight(PluginChrome::height+PluginChrome::detailHeight+4);
+        if(getParentComponent())b=b.constrainedWithin(getParentComponent()->getLocalBounds());
+        setBounds(b);
+      }else if(!collapsedBounds.isEmpty()){
+        setBounds(collapsedBounds);collapsedBounds={};
+      }
+      resized();
+    };
     addAndMakeVisible(border);
     border.setBorderThickness(BorderSize<int>(4));
     addAndMakeVisible(corner);
     addChildComponent(viewer);
     for (auto b : {&minus, &expand, &close})
       addAndMakeVisible(b);
+    int captionKind=0;for(auto* b:{&minus,&expand,&close}){b->setComponentID("window-caption");b->getProperties().set("captionKind",captionKind++);}
     minus.setTooltip("Minimize");
     expand.setTooltip("Maximize or restore");
     close.setTooltip("Close view only");
@@ -169,8 +187,10 @@ struct Internal : Component {
     closed = true;
     mini = maxim = false;
     setVisible(false);
-    if (effect)
+    if (effect) {
+      if(auto* ed=viewer.getViewedComponent())ed->removeKeyListener(&chrome);
       viewer.setViewedComponent(nullptr);
+    }
     if (auto *top = getTopLevelComponent(); top->isShowing())
       top->grabKeyboardFocus();
   }
@@ -196,7 +216,7 @@ struct Internal : Component {
   R lastEditor, lastSpace;
   float defaultFraction=.78f;
   bool ownEditor()const{
-    return effect&&(effect->desc.name=="KingKDrums"||effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKVox");
+    return effect&&(effect->desc.name=="KingKDrums"||effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKBass"||effect->desc.name=="KingKVox");
   }
   void rememberWindow(){
     if(!effect||closed||normal.isEmpty()||!viewer.getViewedComponent())return;
@@ -210,9 +230,10 @@ struct Internal : Component {
     lastEditor = {};
     lastSpace = {};
     viewer.setViewedComponent(ed, true);
+    ed->addKeyListener(&chrome);
     viewer.setViewPosition(0, 0);
     if(ownEditor()){
-      const bool drums=effect->desc.name=="KingKDrums", guitar=effect->desc.name=="KingKGuitar";
+      const bool drums=effect->desc.name=="KingKDrums", guitar=effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKBass";
       preferredW=drums?1216:guitar?1200:1180;
       preferredH=drums?795:guitar?760:704;
     }
@@ -221,12 +242,12 @@ struct Internal : Component {
       normal=saved.bounds;
       requestedScale=float(saved.scale);
       maxim=saved.maximized;
-      if(requestedScale<=0 && ed->isResizable())requestedScale=jmin((normal.getWidth()-4.f)/preferredW,(normal.getHeight()-31.f)/preferredH);
+      if(requestedScale<=0 && ed->isResizable())requestedScale=jmin((normal.getWidth()-4.f)/preferredW,(normal.getHeight()-float(frameTop))/preferredH);
     }else{
-      normal.setSize(preferredW+4,preferredH+31);
+      normal.setSize(preferredW+4,preferredH+frameTop);
       if(ownEditor()&&getParentWidth()>0&&getParentHeight()>0){
-        requestedScale=jlimit(.20f,1.f,jmin((getParentWidth()*defaultFraction-4)/preferredW,(getParentHeight()*defaultFraction-31)/preferredH));
-        normal.setSize(roundToInt(preferredW*requestedScale)+4,roundToInt(preferredH*requestedScale)+31);
+        requestedScale=jlimit(.20f,effect->desc.name=="KingKDrums"?1.35f:1.f,jmin((getParentWidth()*defaultFraction-4)/preferredW,(getParentHeight()*defaultFraction-frameTop)/preferredH));
+        normal.setSize(roundToInt(preferredW*requestedScale)+4,roundToInt(preferredH*requestedScale)+frameTop);
       }
     }
   }
@@ -249,7 +270,7 @@ struct Internal : Component {
       preferredH = actual.getHeight();
       requestedScale = 0;
     }
-    double maxFactor = jmin((area.getWidth() - 4.) / preferredW, (area.getHeight() - 31.) / preferredH);
+    double maxFactor = jmin((area.getWidth() - 4.) / preferredW, double(area.getHeight() - frameTop) / preferredH);
     double scale =
         jmin(maxFactor, maxim ? maxFactor : (requestedScale > 0 ? double(requestedScale) : 1.));
     if (!ed->isResizable())
@@ -267,10 +288,10 @@ struct Internal : Component {
         ed->setScaleFactor(user);
       }
     }
-    if (ed->getWidth() > area.getWidth() - 4 || ed->getHeight() > area.getHeight() - 31) {
+    if (ed->getWidth() > area.getWidth() - 4 || ed->getHeight() > area.getHeight() - frameTop) {
       float retry = jlimit(.25f, 1.f,
                            lastScale * jmin((area.getWidth() - 6.f) / ed->getWidth(),
-                                            (area.getHeight() - 33.f) / ed->getHeight()));
+                                            (area.getHeight() - frameTop - 2.f) / ed->getHeight()));
       if (std::abs(lastScale - retry) > .001f) {
         lastScale = retry;
         ed->setScaleFactor(retry);
@@ -280,23 +301,23 @@ struct Internal : Component {
     lastSpace = full;
 
     int w = lastEditor.getWidth(), h = lastEditor.getHeight();
-    bool x = w > area.getWidth() - 4, y = h > area.getHeight() - 31;
+    bool x = w > area.getWidth() - 4, y = h > area.getHeight() - frameTop;
     int bar = viewer.getScrollBarThickness();
     if (y && w + bar > area.getWidth() - 4)
       x = true;
-    if (x && h + bar > area.getHeight() - 31)
+    if (x && h + bar > area.getHeight() - frameTop)
       y = true;
     viewer.setScrollBarsShown(y, x);
     auto r = (maxim ? area : normal)
                  .withSize(jmin(w + 4 + (y ? bar : 0), area.getWidth()),
-                           jmin(h + 31 + (x ? bar : 0), area.getHeight()))
+                           jmin(h + frameTop + (x ? bar : 0), area.getHeight()))
                  .constrainedWithin(area);
     if (!maxim)
       normal = r;
     {
       ScopedValueSetter<bool> flag(applying, true);
       setBounds(r);
-      viewer.setBounds(getLocalBounds().withTrimmedTop(27).reduced(2));
+      viewer.setBounds(getLocalBounds().withTrimmedTop(PluginChrome::height).reduced(2));
     }
     if (!x && !y)
       viewer.setViewPosition(0, 0);
@@ -348,21 +369,25 @@ struct Internal : Component {
     auto bar = getLocalBounds().removeFromTop(27);
     for (auto b : {&close, &expand, &minus})
       b->setBounds(bar.removeFromRight(27).reduced(2));
+    if(splitKit.isVisible())splitKit.setBounds(bar.removeFromRight(jmin(164,bar.getWidth())).reduced(2));
     expand.setButtonText(maxim || mini ? "R" : "+");
     border.setBounds(getLocalBounds());
     border.setVisible(!mini && !maxim);
-    viewer.setVisible(!mini && effect != nullptr);
+    chrome.setVisible(!mini&&effect!=nullptr);
+    chrome.setBounds(0,0,getWidth(),PluginChrome::height+(chrome.expanded?PluginChrome::detailHeight:0));
+    viewer.setVisible(!mini && effect != nullptr && !chrome.expanded);
     clip.setVisible(!mini && !effect);
     corner.setVisible(!mini && !maxim);
     if (mini)
       return;
-    clip.setBounds(getLocalBounds().withTrimmedTop(27).reduced(2));
+    clip.setBounds(getLocalBounds().withTrimmedTop(effect?PluginChrome::height:27).reduced(2));
     corner.setBounds(getWidth() - 15, getHeight() - 15, 15, 15);
     int w = clip.getWidth(), h = clip.getHeight();
     if (w <= 0 || h <= 0)
       return;
     if (effect) {
       viewer.setBounds(clip.getBounds());
+      if(chrome.expanded)return;
       if (!applying && !fitting && !mini && !maxim && preferredW && preferredH) {
         requestedScale = float(w) / preferredW;
         if (std::abs(h - lastEditor.getHeight()) > std::abs(w - lastEditor.getWidth()))
@@ -381,7 +406,7 @@ struct Internal : Component {
         child->setBounds(body.getLocalBounds());
       return;
     }
-    float sx = float(w) / logical(), sy = id == 1 ? jmin(.72f, float(h) / 546) : sx;
+    float sx = float(w) / logical(), sy = id == 1 ? jmin(.78f, float(h) / 546) : sx;
     if (id == 3)
       sy = jmin(sx, float(h) / 330);
 
@@ -390,15 +415,12 @@ struct Internal : Component {
     if (id >= 2)
       for (auto c : body.getChildren())
         if (auto p = dynamic_cast<PatternEditor *>(c))
-          p->setSize(logical(), jmax(112, body.getHeight() - 160));
+          p->setSize(logical(), jmax(112, body.getHeight() - p->getY()));
     if (!applying && reflow)
       reflow();
   }
-  void mouseDown(const MouseEvent &e) override {
-    raise();
-    if (e.eventComponent != this)
-      return;
-    if (effect && e.mods.isPopupMenu()) {
+  void showContextMenu() {
+    if (effect) {
       PopupMenu m;
       int i = 0;
       for (auto label : {"Fit native view", "50%", "67%", "75%", "85%", "100%", "125%"})
@@ -449,6 +471,8 @@ struct Internal : Component {
       });
       return;
     }
+  }
+  void startWindowDrag(const MouseEvent& e) {
     if (e.getNumberOfClicks() == 2) {
       maximize();
       return;
@@ -460,6 +484,12 @@ struct Internal : Component {
     }
     if (!maxim && !mini)
       drag.startDraggingComponent(this, e);
+  }
+  void mouseDown(const MouseEvent &e) override {
+    raise();
+    if(e.eventComponent!=this)return;
+    if(effect&&e.mods.isPopupMenu()){showContextMenu();return;}
+    startWindowDrag(e);
   }
   void mouseDrag(const MouseEvent &e) override {
     if (e.eventComponent == this && !mini && !maxim) {
@@ -537,7 +567,7 @@ struct Internal : Component {
     Graphics::ScopedSaveState saved(g);
     g.reduceClipRegion(edge);
     g.fillAll(Colour(0xff181a23));
-    if(!sampling&&glassAvailable){
+    if(!effect&&!sampling&&glassAvailable){
       g.setImageResamplingQuality(Graphics::mediumResamplingQuality);
       g.setOpacity(float(amount())*.01f);
       g.drawImage(frost,0,0,getWidth(),effect?27:getHeight(),0,0,frost.getWidth(),frost.getHeight());
@@ -648,7 +678,35 @@ void targetInstrument(String id){
     }
   }
 }
+bool requestKitReturns(std::function<bool(void*)> matches,int command){
+  if(!matches||(command!=1&&command!=2)||recording()||job)return false;
+  for(auto& w:editors){
+    auto fx=w->effect;
+    if(!fx||fx->desc.name!="KingKDrums"||!w->splitKit.onClick)continue;
+    bool owns=false;
+    auto visit=[&](auto&& self,Component& c)->void{
+      if(auto* host=dynamic_cast<HWNDComponent*>(&c)){
+        auto peer=host->getHWND();
+        if(peer&&matches(peer))owns=true;
+      }
+      for(auto* sub:c.getChildren())self(self,*sub);
+    };
+    visit(visit,w->viewer);
+    if(!owns)continue;
+    for(int i=0;i<int(song.lanes.size());++i){
+      auto rack=song.lanes[i].rack;
+      if(rack->slots.empty()||rack->slots.front()!=fx)continue;
+      chosen=bound=i;masterSelected=false;
+      if(command==2&&!rack->split)chooseDrumOutputs();
+      else{auto run=w->splitKit.onClick;run();}
+      return true;
+    }
+  }
+  return false;
+}
 void openEditor(Insert fx) {
+  if(!ModifierKeys::getCurrentModifiers().isAltDown())
+    for(auto& old:editors)if(old->effect!=fx&&!old->closed&&old->chrome.autoClose&&!old->chrome.keepFocus)old->hide();
   if(fx&&fx->desc.isInstrument)for(auto& l:song.lanes)if(!l.rack->slots.empty()&&l.rack->slots.front()==fx){targetInstrument(l.rack->id);break;}
   if (!fx || !fx->plugin)
     return;
@@ -755,16 +813,95 @@ void openEditor(Insert fx) {
       chooser->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectFiles,[open](const FileChooser& d){open(d.getResult());});
     };
   }
+  if(fx->desc.name=="KingKDrums"&&fx->plugin->getBusCount(false)==13){
+    // Native KKD owns the button. Keep the command for older editors and routing tests.
+    w.splitKit.setVisible(false);
+    w.splitKit.setTooltip("Send this kit to twelve individual mixer returns");
+    w.splitKit.onClick=[this,fx]{
+      if(recording()||job)return;
+      for(int i=0;i<int(song.lanes.size());++i){
+        auto rack=song.lanes[i].rack;
+        if(rack->slots.empty()||rack->slots.front()!=fx)continue;
+        chosen=bound=i;masterSelected=false;
+        if(rack->split){openView(1);message="This kit is already split.";return;}
+        splitDrums();
+        return;
+      }
+    };
+  }
   if (fx->desc.name == "KingKDrums")
     w.dismiss = [s=SafePointer<Desk>(this),fx] { fx->save();if(s)s->syncRoll(); };
-  w.title = fx->desc.name + "    v" + fx->desc.version;
+  w.title = fx->desc.name + (fx->desc.version.isNotEmpty() ? "    v" + fx->desc.version : String());
   message = w.title;
   workspace.addAndMakeVisible(w);
   wire(w);
   if(fx->desc.isInstrument)w.focus=[this,fx]{
     for(auto& l:song.lanes)if(!l.rack->slots.empty()&&l.rack->slots.front()==fx){targetInstrument(l.rack->id);break;}
   };
-  w.defaultFraction=fx->desc.name=="KingKDrums"?jmax(.96f,editorFraction):editorFraction;
+  w.defaultFraction=fx->desc.name=="KingKDrums"?1.f:editorFraction;
+  w.chrome.bind(fx->desc.name,fx->plugin.get());
+  w.chrome.description=fx->desc;
+  w.chrome.scaleEditor=[safe=Component::SafePointer<Internal>(&w)](float scale){
+    if(safe){safe->chrome.expanded=false;safe->chrome.settings.setToggleState(false,dontSendNotification);safe->requestedScale=scale;safe->adapt();}
+  };
+  auto channelFor=[this,fx]()->ValueTree{
+    for(auto& l:song.lanes)if(!l.rack->slots.empty()&&l.rack->slots.front()==fx){
+      for(auto p:song.patterns)for(auto c:p.getChildWithName("Channels"))
+        if(c["instrument"].toString()==l.rack->id)return c;
+    }
+    return {};
+  };
+  w.chrome.supports=[channelFor](PluginChrome::Field f){
+    return f==PluginChrome::Enabled || (channelFor().isValid()&&(f==PluginChrome::Pan||f==PluginChrome::Volume||f==PluginChrome::Route));
+  };
+  w.chrome.read=[this,fx,channelFor](PluginChrome::Field f)->double{
+    auto c=channelFor();
+    if(f==PluginChrome::Enabled)return c.isValid()?!bool(c.getProperty("mute",false)):!fx->bypass;
+    if(f==PluginChrome::Pan)return double(c.getProperty("pan",0.));
+    if(f==PluginChrome::Volume)return double(c.getProperty("volume",1.));
+    if(f==PluginChrome::Route&&c.isValid())return beat.displayAssignment(c);
+    return f==PluginChrome::Range?2:0;
+  };
+  w.chrome.write=[this,fx,channelFor](PluginChrome::Field f,double v){
+    if(job||recording())return;
+    auto c=channelFor();
+    if(f==PluginChrome::Route&&c.isValid()){setAssignment(c,channelAt(jlimit(0,512,int(v))));return;}
+    remember();
+    if(f==PluginChrome::Enabled){if(c.isValid())c.setProperty("mute",!bool(v),nullptr);else fx->bypass=!bool(v);}
+    else if(c.isValid()&&(f==PluginChrome::Pan||f==PluginChrome::Volume))c.setProperty(f==PluginChrome::Pan?"pan":"volume",v,nullptr);
+    changed();
+  };
+  w.chrome.hostKey=[this](const KeyPress& k){return keyPressed(k);};
+  w.chrome.changed=[this,fx,safe=Component::SafePointer<Internal>(&w)]{
+    if(!safe)return;
+    fx->latencyOffset=safe->chrome.manualLatency;fx->save();changed();
+  };
+  fx->latencyOffset=w.chrome.manualLatency;
+  w.chrome.extraMenu=[safe=Component::SafePointer<Internal>(&w)]{if(safe)safe->showContextMenu();};
+  w.chrome.action=[this,fx,channelFor,safe=Component::SafePointer<Internal>(&w)](int n){
+    if(!safe||job||recording())return;
+    auto c=channelFor();
+    if(n==1&&c.isValid()){targetInstrument(c["instrument"].toString());openView(3);return;}
+    if(n==2&&c.isValid()){channelAction(c,99);return;}
+    if(n==3&&c.isValid()){channelAction(c,2);return;}
+    if(n==20&&c.isValid()){routeToFreeStrip(c);return;}
+    if(n==17){rackMenu();return;}
+    if(safe->presetAction){
+      if(n==11||n==19)safe->presetAction(18);
+      if(n==12||n==18)safe->presetAction(16);
+    }else if((n==11||n==12||n==18||n==19)&&fx->plugin){
+      bool save=n==12||n==18;
+      chooser=std::make_unique<FileChooser>(save?"Save plugin state":"Load plugin state",sub("Plugin states"),"*.kkstate");
+      chooser->launchAsync((save?FileBrowserComponent::saveMode|FileBrowserComponent::warnAboutOverwriting:FileBrowserComponent::openMode)|FileBrowserComponent::canSelectFiles,
+        [this,fx,save](const FileChooser& dialog){
+          auto file=dialog.getResult();if(file==File())return;
+          if(save){MemoryBlock data;fx->plugin->getStateInformation(data);message=file.withFileExtension("kkstate").replaceWithData(data.getData(),data.getSize())?"State saved":"State save failed";}
+          else{MemoryBlock data;if(!file.loadFileAsData(data)||!data.getSize())return;
+            remember();engine.suspend();fx->plugin->setStateInformation(data.getData(),int(data.getSize()));fx->save();engine.resume();changed();}
+        });
+    }
+  };
+  w.chrome.refresh();
   w.attachEditor(e);
   if(fx->windowState.bounds.isEmpty()){
     auto offset=18*(int(editors.size())-1)%110;
@@ -789,6 +926,7 @@ PatternEditor roll{bank,
                    },
                    [this](ValueTree p) { place(p); }};
 void focusView(int i) {
+  if(i==2||i==3){audioSource.clear();placement={};}
   page = i;
   for (int j = 0; j < 4; j++) {
     windows[j].active = i == j;
@@ -832,12 +970,13 @@ void resetLayout() {
 }
 int header = 152;
 File layoutFile() { return root().getChildFile("workspace-04.xml"); }
-void saveLayout() {
+void saveLayout(File destination={}) {
   XmlElement doc("Workspace");
   doc.setAttribute("workspaceWidth", basisX);
   doc.setAttribute("workspaceHeight", basisY);
   doc.setAttribute("density", density);
   doc.setAttribute("snap", int(snapping));
+  doc.setAttribute("velocitySize",roll.velocitySize);
   doc.setAttribute("editorFraction",double(editorFraction));doc.setAttribute("glass",glass);
   doc.setAttribute("zoom", zoom);
   doc.setAttribute("row", row);
@@ -854,18 +993,31 @@ void saveLayout() {
       e->setAttribute("mini", int(w->mini));
       e->setAttribute("max", int(w->maxim));
     }
-  doc.writeTo(layoutFile());
+  doc.setAttribute("front",page);
+  doc.writeTo(destination==File()?layoutFile():destination);
 }
-void readLayout() {
-  auto doc = parseXML(layoutFile());
-  if (!doc || !doc->hasTagName("Workspace"))
-    return;
+bool readLayout(File sourceFile={}) {
+  auto doc=parseXML(sourceFile==File()?layoutFile():sourceFile);
+  if(!doc||!doc->hasTagName("Workspace"))return false;
+  if(sourceFile!=File()){
+    std::bitset<4> seen;
+    for(auto key:{"workspaceWidth","workspaceHeight"})
+      if(!isPositiveAndBelow(doc->getIntAttribute(key)-1,32768))return false;
+    for(auto e:doc->getChildWithTagNameIterator("View")){
+      int index=e->getIntAttribute("id",-1);if(!isPositiveAndBelow(index,4))continue;
+      auto rect=R::fromString(e->getStringAttribute("bounds"));
+      if(rect.isEmpty()||seen[index])return false;
+      seen.set(index);
+    }
+    if(!seen.all())return false;
+  }
   basisX = jmax(1, doc->getIntAttribute("workspaceWidth", 1023));
   basisY = jmax(1, doc->getIntAttribute("workspaceHeight", 548));
   for (auto &b : prior)
     b = R();
   density = jlimit(0, 2, doc->getIntAttribute("density", 1));
   snapping = doc->getBoolAttribute("snap", true);
+  roll.velocitySize=jlimit(4,8192,doc->getIntAttribute("velocitySize",68));
   glass=jlimit(0,36,doc->getIntAttribute("glass",22));editorFraction=float(jlimit(.70,.80,doc->getDoubleAttribute("editorFraction",.78)));
   zoom = jlimit(1., 128., doc->getDoubleAttribute("zoom", 1));
   row = jlimit(36, 130, doc->getIntAttribute("row", 60));
@@ -879,6 +1031,7 @@ void readLayout() {
       continue;
     auto &w = windows[i];
     w.normal = R::fromString(e->getStringAttribute("bounds"));
+    if(sourceFile!=File())w.normal=w.normal.withSize(jlimit(1,basisX,w.normal.getWidth()),jlimit(1,basisY,w.normal.getHeight())).constrainedWithin({0,0,basisX,basisY});
     w.mini = e->getBoolAttribute("mini");
     w.maxim = e->getBoolAttribute("max");
     w.closed = e->getBoolAttribute("closed");
@@ -886,6 +1039,57 @@ void readLayout() {
     if (!w.closed)
       w.raise();
   }
+  if(sourceFile!=File()){
+    int front=doc->getIntAttribute("front",2);
+    if(isPositiveAndBelow(front,4)&&!windows[front].closed)focusView(front);
+  }
+  return true;
+}
+int startupType=0;
+bool preferWorkspace=false,showThumbnails=true;
+File userWorkspace(){return root().getChildFile("user-workspace.xml");}
+File preferencesFile(){return root().getChildFile("workspace-preferences.xml");}
+void readPreferences(){
+  auto doc=parseXML(preferencesFile());
+  if(!doc||!doc->hasTagName("WorkspacePreferences"))return;
+  startupType=jlimit(0,2,doc->getIntAttribute("startup"));
+  preferWorkspace=doc->getBoolAttribute("user");
+  showThumbnails=doc->getBoolAttribute("thumbnails",true);
+}
+bool writePreferences(){
+  XmlElement doc("WorkspacePreferences");
+  doc.setAttribute("startup",startupType);doc.setAttribute("user",int(preferWorkspace));
+  doc.setAttribute("thumbnails",int(showThumbnails));
+  return doc.writeTo(preferencesFile());
+}
+void applyWorkspace(bool custom){
+  if(!custom||!readLayout(userWorkspace())){
+    resetLayout();
+    if(custom)message="No valid saved layout. Using factory layout.";
+  }
+  drawPage();repaint();
+}
+void workspaceOptions(){
+  auto* a=new AlertWindow("Startup & Layout","A saved layout contains window settings only.",MessageBoxIconType::NoIcon,this);
+  a->addComboBox("new",{"(Default)","Empty","User Layout"},"Startup project");
+  a->addComboBox("thumb",{"On","Off"},"Show Plugin Thumbnails");
+  a->getComboBoxComponent("thumb")->setSelectedItemIndex(showThumbnails?0:1);
+  a->addComboBox("layout",{"Factory Layout","User Layout"},"Workspace");
+  a->getComboBoxComponent("new")->setSelectedItemIndex(startupType);
+  a->getComboBoxComponent("layout")->setSelectedItemIndex(preferWorkspace?1:0);
+  a->addButton("Apply Preferences",1,KeyPress(KeyPress::returnKey));
+  a->addButton("Save Current Layout",2);
+  a->addButton("Restore Factory Layout",3);
+  a->addButton("Cancel",0,KeyPress(KeyPress::escapeKey));
+  a->enterModalState(true,ModalCallbackFunction::create([this,a,s=SafePointer<Desk>(this)](int cmd){
+    if(!s||!cmd)return;
+    if(cmd==2){saveLayout(userWorkspace());message="Current workspace saved";return;}
+    if(cmd==1)showThumbnails=a->getComboBoxComponent("thumb")->getSelectedItemIndex()==0;
+    if(cmd==1)startupType=a->getComboBoxComponent("new")->getSelectedItemIndex();
+    preferWorkspace=cmd==1&&a->getComboBoxComponent("layout")->getSelectedItemIndex()==1;
+    if(!writePreferences()){message="Unable to save workspace preferences";return;}
+    applyWorkspace(preferWorkspace);
+  }),true);
 }
 void initWindows() {
   addAndMakeVisible(workspace);
@@ -904,6 +1108,13 @@ void initWindows() {
         paintWindow(g, i);
     };
     if(i==1)w.body.mouse=[this](auto& e,int n){
+      if(n==0&&!e.mods.isMiddleButtonDown()){
+        int stripIndex=mixerStripAt(e.getPosition());
+        if(stripIndex>=-1){
+          if(e.mods.isRightButtonDown()){if(stripIndex<0)masterStripMenu();else mixerMenu(stripIndex);}
+          else if(e.mods.isLeftButtonDown())selectMixerStrip(stripIndex);
+        }
+      }
       if(n==0&&e.mods.isMiddleButtonDown())panScroll=bankStart;
       if(n==1&&e.mods.isMiddleButtonDown()&&e.getDistanceFromDragStart()>=4){
         bankStart=jlimit(0,jmax(0,consoleCount()-visible),panScroll-e.getDistanceFromDragStartX()/jmax(1,strip));refreshPage();}
@@ -964,7 +1175,13 @@ void syncRoll() {
   if (channel != targetChannel || route != routeKey) {
     targetChannel = channel;
     routeKey = route;
-    releaseKeys();
+    // Don't send a channel-wide panic to a playing instrument on idle route selection.
+    bool release=!engine.playing||!notes.empty()||!held.empty()||roll.sounding>=0;
+    if(!release){
+      const ScopedLock guard(engine.devices.getAudioCallbackLock());
+      release=engine.liveHeld.any()||engine.pedalling;
+    }
+    if(release)releaseKeys();
     Lane sample;
     if (File::isAbsolutePath(path)) {
       sample.file = File(path);
@@ -1008,6 +1225,8 @@ void syncRoll() {
       roll.drumNames=slots.front()->drumLabels;
     }
   }
+  windows[3].title="Piano Roll    F7    /    "+roll.pattern["name"].toString()+"    /    "+roll.active()["name"].toString();
+  windows[3].repaint(0,0,windows[3].getWidth(),27);
   roll.velocity = beat.velocity;
 
   roll.repaint();
@@ -1052,14 +1271,14 @@ void drawPage() {
     int index = controls.size();
     w.fit();
     x1 = w.logical();
-    buildPanel(i == 3 ? 2 : i);
+    buildPanel(i == 3 ? 2 : i,i==3);
     for (; index < controls.size(); index++)
       w.body.addAndMakeVisible(controls[index]);
     if (i == 2)
       patName.setBounds(x1 >= 824 ? 661 : 438, 126, x1 - (x1 >= 824 ? 666 : 443), 27);
     w.fit();
   }
-  roll.setBounds(0, 160, 814, 507);
+  roll.setBounds(0, 125, 814, 542);
   windows[2].resized();
   windows[3].resized();
   x1 = windows[0].logical()-rail;
@@ -1078,11 +1297,11 @@ struct Held {
 };
 std::map<int, Held> notes;
 double recStart = 0;
-Slider force;
+ValueControl force;
 TextButton pedal{"Hold"};
 void initKeys() {
   addAndMakeVisible(force);
-  force.setRange(1, 127, 1);
+  force.parameter("Typing velocity"," vel");force.setDoubleClickReturnValue(true,108);force.setRange(1, 127, 1);
   force.setValue(108);
   force.setTextBoxStyle(Slider::TextBoxRight, false, 53, 21);
   force.setTextValueSuffix(" vel");
@@ -1208,12 +1427,15 @@ int musical(int code) {
 void drainKeyboard() {
   std::array<Engine::Incoming, 512> queue;
   int count;
+  std::bitset<128> lights;
   {
     const ScopedLock guard(engine.devices.getAudioCallbackLock());
+    for(auto& source:engine.lights)lights|=source.on;
     count = engine.inputCount;
     std::copy_n(engine.inputEvents.begin(), count, queue.begin());
     engine.inputCount = 0;
   }
+  if(roll.live!=lights){roll.live=lights;roll.repaint(0,60,roll.left(),roll.getHeight()-60);}
   for (int i = 0; i < count; i++) {
     auto e = queue[i];
     if (e.key < 0) {
@@ -1286,6 +1508,7 @@ void releaseKeys() {
   held.clear();
   toggle(pedal, false);
   engine.silenceKeys();
+  roll.live.reset();roll.lit.clear();roll.follow(-1);roll.repaint();
 }
 bool keyStateChanged(bool) override {
   bool any = false;

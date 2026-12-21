@@ -1,10 +1,10 @@
 struct WritePanel final:Component,Timer {
-  Desk& desk;Envelope env;Slider control;TextButton keep{"Keep take"},cancel{"Cancel"};
+  Desk& desk;Envelope env;ValueControl control;TextButton keep{"Keep take"},cancel{"Cancel"};
   double start=0,last=0;bool playing=false;int laneIndex=0;std::vector<Point<double>> take;
   AudioProcessorParameter* hosted=nullptr;float before=0;
   WritePanel(Desk& d,int i,Envelope e,AudioProcessorParameter* param):desk(d),env(e),laneIndex(i),hosted(param){
     setSize(550,158);setOpaque(true);
-    addAndMakeVisible(control);control.setBounds(18,50,512,38);control.setRange(0,100,.01);control.setTextValueSuffix("%");
+    control.parameter(e.name," %");addAndMakeVisible(control);control.setBounds(18,50,512,38);control.setRange(0,100,.01);control.setTextValueSuffix("%");
     before=float(e.points.front().y);control.setValue(before*100,dontSendNotification);
     addAndMakeVisible(keep);addAndMakeVisible(cancel);keep.setBounds(275,101,129,33);cancel.setBounds(412,101,118,33);
     keep.onClick=[this]{finish(true);};cancel.onClick=[this]{finish(false);};control.onValueChange=[this]{sample();};
@@ -64,7 +64,7 @@ void automationMenu(int i,bool write){
   auto& cfg=i<0?song.comp:song.lanes[i].comp;
   for(int j=0;j<Comp::Count;j++){auto s=Comp::spec[j];add(comp,2,"Compressor / "+String(s.label),(cfg.v[j]-s.low)/(s.high-s.low),j);}
   m.addSubMenu("Crown Compressor",comp);
-  if(i>=0)for(auto& fx:song.lanes[i].rack->slots)if(auto* plug=fx->plugin.get()){
+  for(auto& fx:(i>=0?song.lanes[i].rack:song.masterSpace)->slots)if(auto* plug=fx->plugin.get()){
     PopupMenu options;
     for(int j=0;j<plug->getParameters().size();j++){
       auto* p=plug->getHostedParameter(j);if(!p||!p->isAutomatable()||p->isMetaParameter()||p->getParameterID().isEmpty())continue;

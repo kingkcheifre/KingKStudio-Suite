@@ -65,8 +65,98 @@ void chop(bool audio,int index,int style) {
   changed();
 }
 void copyAudioRack(Lane& copy){
-  if(copy.rack->slots.empty()&&!copy.rack->split)copy.rack=std::make_shared<Rack>();
-  else cloneRack(copy);
+  // New clip instances feed the source strip. Existing project routing is untouched.
+  if(copy.kind=="audio"&&copy.data){
+    String sourceId=copy.rack->id;
+    for(auto& existing:song.lanes)if(existing.rack==copy.rack&&existing.data){
+      for(auto& parent:song.lanes)
+        if(parent.rack->id==copy.bus&&sameProjectAudio(parent,copy)){
+          sourceId=parent.rack->id;break;
+        }
+      copy.bus=sourceId;copy.rack=std::make_shared<Rack>();
+      copy.hiddenInstrument=true; // Clip routing node, no numbered mixer insert.
+      copy.send.clear();copy.keySource.clear();copy.alignSamples=0;
+      copy.gain=copy.pan=copy.wet=copy.compression=copy.ramp=0;
+      copy.mute=copy.solo=false;copy.comp={};copy.crown={};copy.eq={};
+      return;
+    }
+  }
+  if(copy.sampleOwner.isNotEmpty()&&number(copy.sampleOwner)>0){
+    // Repeated placements share the unique sample's mixer channel.
+    copy.bus=copy.sampleOwner;copy.rack=std::make_shared<Rack>();copy.hiddenInstrument=true;
+    copy.send.clear();copy.keySource.clear();copy.alignSamples=0;
+    copy.gain=copy.pan=copy.wet=copy.compression=copy.ramp=0;
+    copy.mute=copy.solo=false;copy.comp={};copy.crown={};copy.eq={};
+  }
+  else if(copy.rack->slots.empty()&&!copy.rack->split)copy.rack=std::make_shared<Rack>();
+  else if(copy.kind=="audio"&&!copy.printed&&!copy.rack->split&&
+          std::any_of(copy.rack->slots.begin(),copy.rack->slots.end(),[](auto& f){return f->desc.name=="KingKGuitar";})&&
+          std::any_of(song.lanes.begin(),song.lanes.end(),[&](auto& t){return t.rack==copy.rack;})){
+    // A clip edit is not a mixer-channel clone. Feed its dry audio through
+    // the existing strip, once, with a fresh ID for editing and recall.
+    copy.bus=copy.rack->id;copy.rack=std::make_shared<Rack>();
+    copy.send.clear();copy.keySource.clear();copy.alignSamples=0;
+    copy.gain=copy.pan=copy.wet=copy.compression=copy.ramp=0;
+    copy.mute=copy.solo=false;copy.comp={};copy.crown={};copy.eq={};
+  }else cloneRack(copy);
+}
+int uniqueInstanceCount(bool audio,int index) const {
+  if(audio){
+    if(!isPositiveAndBelow(index,int(song.lanes.size()))||!song.lanes[index].data)return 0;
+    auto& source=song.lanes[index];int count=0;
+    for(auto& l:song.lanes)if(l.data){
+      if(sameProjectAudio(source,l))++count;
+    }
+    return count;
+  }
+  if(!isPositiveAndBelow(index,int(song.clips.size())))return 0;
+  int count=0;for(auto& c:song.clips)if(c.pattern==song.clips[index].pattern)++count;
+  return count;
+}
+void requestUnique(bool audio,int index,bool sample=false){
+  if(recording()||job||uniqueInstanceCount(audio,index)==0)return;
+  String id=audio?song.lanes[index].rack->id:song.clips[index].pattern;
+  double start=audio?song.lanes[index].start:song.clips[index].start;
+  auto go=[w=SafePointer<Desk>(this),audio,index,sample,id,start]{
+    if(!w||w->job||w->recording())return;
+    if(audio){int ix=w->number(id)-1;if(ix>=0)w->uniqueAudio(ix,sample);}
+    else if(isPositiveAndBelow(index,int(w->song.clips.size()))&&w->song.clips[index].pattern==id&&
+            w->song.clips[index].start==start)w->uniqueClip(index);
+  };
+  if(uniqueInstanceCount(audio,index)>1){go();return;}
+  AlertWindow::showAsync(MessageBoxOptions().withTitle("Make unique?")
+    .withMessage("This is the only instance. Making it unique is normally unnecessary. Continue anyway?")
+    .withButton("Continue").withButton("Cancel").withAssociatedComponent(this),
+    [go](int result){if(result==1)go();});
+}
+bool uniqueAudio(int index,bool asSample){
+  if(recording()||job||!isPositiveAndBelow(index,int(song.lanes.size()))||!song.lanes[index].data)return false;
+  if(song.lanes.size()>=512){message="No free mixer channel.";return false;}
+  Lane copy=song.lanes[index];
+  // Source files remain immutable. A sample clone also owns its decoded PCM.
+  if(asSample)copy.data=std::make_shared<Buffer>(*copy.data);
+  remember();
+  if(asSample){
+    // Resolve a clip-only routing node to its actual processing strip before cloning.
+    std::set<String> visited;
+    while(copy.hiddenInstrument&&copy.bus.isNotEmpty()&&visited.insert(copy.bus).second){
+      auto it=std::find_if(song.lanes.begin(),song.lanes.end(),[&](const Lane& l){return l.rack->id==copy.bus;});
+      if(it==song.lanes.end())break;
+      copy.rack=it->rack;copy.bus=it->bus;
+      copy.gain=it->gain;copy.pan=it->pan;copy.wet=it->wet;copy.compression=it->compression;
+      copy.comp=it->comp;copy.crown=it->crown;copy.eq=it->eq;copy.send=it->send;
+      copy.keySource=it->keySource;copy.alignSamples=it->alignSamples;
+    }
+    cloneRack(copy);copy.sampleOwner=copy.rack->id;copy.hiddenInstrument=false;
+  }
+  else copyAudioRack(copy);
+  auto& old=song.lanes[index];
+  old.data.reset();old.file=File();old.peaks.clear();old.trim=0;old.playlistRow=-1;
+  old.printed.reset();old.printPath=File();old.kind="strip";
+  copy.name+=asSample?" (unique sample)":" (unique)";
+  song.lanes.push_back(std::move(copy));chosen=int(song.lanes.size())-1;
+  audioSource=song.lanes[chosen].rack->id;selectedClip=-1;
+  sync();changed();return true;
 }
 Instance placement;
 int brushSource=-1,brushRow=0,brushLeft=0,brushRight=0;
@@ -96,16 +186,16 @@ void paintCell(int cell){
 }
 void beginPaint(int src,int line,double start){
   if(src<0){
-    if(placement.pattern.isEmpty()||!song.patterns.getChildWithProperty("id",placement.pattern).isValid()){
+    if(placement.pattern!=beat.pattern["id"].toString()||placement.pattern.isEmpty()||!song.patterns.getChildWithProperty("id",placement.pattern).isValid()){
       placement={};placement.pattern=beat.pattern["id"].toString();
     }
     if(placement.pattern.isEmpty())return;
     src=-2;
   }
-  double len=src==-2?song.length(placement):song.lanes[src].length(),grid=15./song.bpm;
+  double len=src==-2?song.length(placement):song.lanes[src].length(),grid=snapBeats(arrangeSnap,4.*song.numerator/song.denominator)*60./song.bpm;
   if(len<=0)return;
   dragSpan=span();brushSource=src;brushOrigin=start;brushRow=line;
-  brushStride=beat.snap?jmax(1.,std::ceil(len/grid-1.e-8))*grid:len;
+  brushStride=grid>0?jmax(1.,std::ceil(len/grid-1.e-8))*grid:len;
   brushLeft=brushRight=0;
   paintCell(0);repaint();
 }

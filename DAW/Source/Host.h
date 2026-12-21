@@ -1,5 +1,8 @@
 #pragma once
 #include <JuceHeader.h>
+#include "SpaceFX.h"
+#include "RoyalFX.h"
+#include "PluginChrome.h"
 namespace kks {
 using namespace juce;
 struct Clock : AudioPlayHead {
@@ -14,14 +17,28 @@ struct Clock : AudioPlayHead {
     info.setIsPlaying(play);
   }
 };
-struct Native : DocumentWindow {
+struct Native : DocumentWindow, private Timer {
+  Suite::Style skin;
+  Rectangle<int> restored;
+  bool enlarged=false;
   Native(AudioPluginInstance &p, AudioProcessorEditor *e)
-      : DocumentWindow(p.getName(), Colour(0xff181820), closeButton) {
-    setUsingNativeTitleBar(true);
+      : DocumentWindow(p.getName(), Colour(0xff181820), closeButton|minimiseButton|(e->isResizable()?maximiseButton:0)) {
+    skin.theme(Suite::read("KingKStudio DAW",0));setLookAndFeel(&skin);
+    setUsingNativeTitleBar(false);setTitleBarHeight(30);
     setResizable(e->isResizable(), false);
     setContentOwned(e, true);
     centreWithSize(getWidth(), getHeight());
-    setVisible(true);
+    setVisible(true);startTimerHz(4);
+  }
+  ~Native()override{stopTimer();setLookAndFeel(nullptr);}
+  int theme=0;
+  void timerCallback()override{
+    int t=Suite::read("KingKStudio DAW",0);if(t!=theme){theme=t;skin.theme(t);sendLookAndFeelChange();}
+  }
+  void minimiseButtonPressed()override{setMinimised(true);}
+  void maximiseButtonPressed()override{
+    if(enlarged){setBounds(restored);enlarged=false;}
+    else{restored=getBounds();auto r=Desktop::getInstance().getDisplays().getDisplayForRect(getBounds())->userArea;setBounds(r);enlarged=true;}
   }
   void closeButtonPressed() override { setVisible(false); }
 };
@@ -35,8 +52,11 @@ inline PluginDescription description(File f) {
 }
 inline bool suiteProbe = false;
 inline File standard(String name) {
-  if (suiteProbe)
-    return File::getCurrentWorkingDirectory().getChildFile("VST3/" + name + ".vst3");
+  if (suiteProbe) {
+    auto qa = SystemStats::getEnvironmentVariable("KKS_QA_VST3", "");
+    auto base = File::isAbsolutePath(qa) ? File(qa) : File::getCurrentWorkingDirectory().getChildFile("VST3");
+    return base.getChildFile(name + ".vst3");
+  }
 
   auto bundled = File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory().getChildFile("VST3/" + name + ".vst3");
   if (bundled.exists()) return bundled;
@@ -44,6 +64,9 @@ inline File standard(String name) {
       .getChildFile("Common Files/VST3/" + name + ".vst3");
 }
 struct Slot {
+  // Audio-thread only. Sleep only known zero-input processors, never generators.
+  bool sleepEligible=false,hasSignal=false;
+  int silentInput=0, silentOutput=0;
   String token=Uuid().toString();
   bool crownStrings()const{
     return desc.isInstrument&&((desc.name=="CrownBass"&&desc.uniqueId==-1211434636)||
@@ -89,7 +112,8 @@ struct Slot {
     for(int c=0;c<b.getNumChannels();++c)b.applyGainRamp(c,0,n,previousTrim,v);
     previousTrim=v;
   }
-  bool suiteEffect() const { return desc.name == "Crown Compressor" || desc.name == "KingKVox" || desc.name == "KingKGuitar"; }
+  SpaceFX* space=nullptr;
+  bool suiteEffect() const { return RoyalFX::matches(desc) || SpaceFX::matches(desc) || desc.name == "Crown Compressor" || desc.name == "KingKVox" || desc.name == "KingKGuitar" || desc.name == "KingKBass"; }
   void parameters(bool restoring) {
     if (!suiteEffect() || !plugin)
       return;
@@ -113,6 +137,8 @@ struct Slot {
   }
   Clock clock;
   std::unique_ptr<AudioPluginInstance> plugin;
+  std::atomic<int> latencyOffset{0};
+  int latency()const{return plugin?jlimit(0,384000,plugin->getLatencySamples()+latencyOffset.load()):0;}
   std::unique_ptr<Native> window;
   ~Slot() {
     window.reset();
@@ -122,12 +148,21 @@ struct Slot {
     }
   }
   bool load(double sr, bool multi = false,bool keyed=false) {
+    auto opt=Suite::pref("Plugin wrapper").getParentDirectory().getChildFile(String(desc.name.hashCode64())+".xml");
+    if(auto x=XmlDocument::parse(opt))latencyOffset=jlimit(-384000,384000,x->getIntAttribute("latency"));
     AudioPluginFormatManager fm;
     fm.addFormat(new VST3PluginFormat());
     fm.addFormat(new VSTPluginFormat());
-    plugin = fm.createPluginInstance(desc, sr, 512, error);
+    space=nullptr;
+    if(SpaceFX::matches(desc)){
+      auto effect=std::make_unique<SpaceFX>(desc.name=="Crown Delay");
+      space=effect.get();plugin=std::move(effect);
+    }else if(RoyalFX::matches(desc)) plugin=std::make_unique<RoyalFX>(RoyalFX::Kind(RoyalFX::index(desc.name)));
+    else plugin = fm.createPluginInstance(desc, sr, 512, error);
     if (!plugin)
       return false;
+    sleepEligible=!desc.isInstrument&&(desc.name=="KingKGuitar"||desc.name=="KingKBass"||desc.name=="KingKVox");
+    hasSignal=false;silentInput=silentOutput=0;
     plugin->setPlayHead(&clock);
     if (multi)
       plugin->enableAllBuses();

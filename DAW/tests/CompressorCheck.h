@@ -30,7 +30,9 @@ if(args=="--compressor-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW"
   CompView view(c,crownLogo());view.meter=[&]{return dsp.stats;};
   for(int i=0;i<245;i++){for(int j=0;j<512;j++)for(int k=0;k<2;k++)b.setSample(k,j,float(.8*std::sin(.037*(512*i+j))*std::exp(-.12*(i%25))));
     dsp.process(b,nullptr,512,48000,c,!i);view.timerCallback();}
-  check(snap(view,"Compressor"),"native shared editor");
+  if(SystemStats::getEnvironmentVariable("KKS_NO_CAPTURE","")=="1")
+    check(view.done.isVisible()&&bool(view.done.onClick),"native close control");
+  else check(snap(view,"Compressor"),"native shared editor");
   Slot slot;slot.desc=description(standard("Crown Compressor"));
   if(slot.load(48000)){
     auto& plug=*slot.plugin;auto* threshold=plug.getHostedParameter(0);

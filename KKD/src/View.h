@@ -2,7 +2,13 @@
 #include "../../CrownPresets.h"
 const Colour snow = Suite::white, grey = Suite::muted, dark = Suite::base, panel(0xff1d1d25);
 struct Skin : Suite::Style {
-  Font face(float h, bool big = false) { return font(h, big); }
+  Font face(float h, bool big = false) { return font(h<16.f?jmin(18.f,h+2.5f):h+1.f, big); }
+  Font getTextButtonFont(TextButton&,int height) override {
+    return font(jlimit(14.f,18.f,height*.76f));
+  }
+  Font getComboBoxFont(ComboBox& c) override {
+    return font(jlimit(15.f,18.f,c.getHeight()*.74f));
+  }
   Skin() { theme(Suite::read("KingKDrums", 2)); }
   void drawLinearSlider(Graphics &g, int x, int y, int w, int h, float v, float a, float b,
                         Slider::SliderStyle style, Slider &s) override {
@@ -141,7 +147,7 @@ struct TempoBox final : Component {
   }
   void paint(Graphics &g) override {
     g.setColour(p.hostRate() ? palette.accent : grey);
-    g.setFont(13.f);
+    g.setFont(15.f);
     g.drawText(p.hostRate() ? "DAW" : "BPM", getLocalBounds().removeFromRight(40), Justification::centred);
   }
 };
@@ -159,7 +165,7 @@ struct View : Component, Timer, FileDragAndDropTarget {
   String status = "Ready";
   int prev = -1;
   bool listening = false;
-  ComboBox *kit = nullptr, *selector = nullptr;
+  ComboBox *kit = nullptr, *selector = nullptr, *mixChoice = nullptr;
   const StringArray tabs = {"KIT", "MIXER", "GROOVES", "BUILD", "MAPPING", "LIBRARY", "SETTINGS"};
   const int pos[20][2] = {{278, 254}, {396, 254}, {176, 233}, {172, 275}, {124, 231},
                           {64, 179},  {80, 185},  {58, 165},  {94, 350},  {228, 121},
@@ -289,6 +295,35 @@ struct View : Component, Timer, FileDragAndDropTarget {
     return false;
   }
   Suite::PresetBank bankMenu;
+  void requestOutputs(){
+    bool native=false;
+   #if JUCE_WINDOWS
+    auto child=static_cast<HWND>(getWindowHandle());
+    auto host=GetAncestor(child,GA_ROOT);
+    native=child&&host&&GetPropW(host,L"KingKStudio.KitReturns.1")!=nullptr;
+   #endif
+    const bool standalone=p.wrapperType==AudioProcessor::wrapperType_Standalone;
+    auto options=MessageBoxOptions().withTitle("Split KKD to Mixer")
+      .withMessage(native?"Create twelve separate returns for this kit, or edit mixer destinations.":
+        standalone?"Virtual mixer returns require the VST3 instrument. Load KingKDrums in KingKStudio or a multi-output host.":
+        "Enable the twelve stereo output buses in your DAW and assign each to one return. Confirm sets the kit output map. Edit opens the KKD mixer.");
+    if(standalone){AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon,"Split KKD to Mixer",options.getMessage());return;}
+    AlertWindow::showAsync(options.withButton("Confirm").withButton("Edit").withButton("Cancel"),
+      [safe=SafePointer<View>(this),native](int choice){
+        if(!safe||(choice!=1&&choice!=2))return;
+       #if JUCE_WINDOWS
+        if(native){
+          auto h=static_cast<HWND>(safe->getWindowHandle());auto root=GetAncestor(h,GA_ROOT);
+          if(h&&root&&GetPropW(root,L"KingKStudio.KitReturns.1"))
+            PostMessageW(root,RegisterWindowMessageW(L"KingKStudio.KitReturns.1"),WPARAM(h),choice);
+          return;
+        }
+       #endif
+        if(choice==1)safe->p.outputs(true);
+        else safe->tab=1;
+        safe->later();
+      });
+  }
   View(Engine &e) : p(e), mainTempo(e, skin), detailTempo(e, skin) {
     bankMenu.attach(e,*this,"KingKDrums",{866,644,106,26},[this]{later();});
     setLookAndFeel(&skin);
@@ -340,7 +375,8 @@ struct View : Component, Timer, FileDragAndDropTarget {
   }
   void label(Graphics &g, String s, Rect r, float h = 15, Colour c = snow, bool big = false,
              int just = Justification::centredLeft) {
-    g.setFont(skin.face(h, big));
+    auto face=skin.face(h,big);
+    g.setFont(face.withHeight(jmin(float(r.getHeight()),face.getHeight())));
     g.setColour(c);
     g.drawFittedText(s, r, just, 1, .75f);
   }
@@ -404,8 +440,7 @@ struct View : Component, Timer, FileDragAndDropTarget {
     s->setDoubleClickReturnValue(true, key >= 0 ? defaults.p[key] : 0.f);
     s->setTooltip((key >= 0 ? params[key] : String("Variation")) +
                   " • Shift-drag for fine control, double-click to reset, click value to type");
-    if (key == Gain)
-      s->getProperties().set("strip", channel);
+    if(key>=0&&channel>=0){s->getProperties().set("strip",channel);s->getProperties().set("mixKey",key);}
     s->onValueChange = [this, s, &v] {
       const ScopedLock lock(p.getCallbackLock());
       v = float(s->getValue());
@@ -475,19 +510,27 @@ struct View : Component, Timer, FileDragAndDropTarget {
       pad = nullptr;
     bool focused = hasKeyboardFocus(true);
     items.clear();
+    mixChoice=nullptr;
+    if(tab==0||tab==1||tab==3){
+      mixChoice=combo(mixReadyNames,p.mixReady.load(),tab==1?Rect{365,522,292,34}:Rect{573,606,256,27},
+        [this](int index){p.selectMix(index);later();});
+      mixChoice->setName(tab==1?"Mixer Preset":"Mix Ready Presets");
+      mixChoice->setTextWhenNothingSelected("Current kit mix");
+      mixChoice->setTooltip("Process individual drums before stereo or split output");
+    }
     detailTempo.setVisible(tab == 2 || tab == 6);
     if (tab != 1 && id > 19)
       id = 0;
     prev = p.kit;
     for (int i = 0; i < tabs.size(); i++)
       button(
-          tabs[i], {231 + 89 * i, 16, 85, 34},
+          tabs[i], {231 + 89 * i, 11, 85, 42},
           [this, i] {
             tab = i;
             later();
           },
           tab == i);
-    combo(Suite::themes(), themeIndex, {856, 16, 139, 34}, [this](int i) {
+    combo(Suite::themes(), themeIndex, {856, 11, 139, 42}, [this](int i) {
       themeIndex = i;
       skin.theme(i);
       Suite::save("KingKDrums", i);
@@ -496,8 +539,8 @@ struct View : Component, Timer, FileDragAndDropTarget {
       sendLookAndFeelChange();
       repaint();
     })->setTooltip("Interface theme");
-    button("Open", {1000, 16, 60, 34}, [this] { choose("*.kkd", false, [this](File f) { load(f); }); });
-    button("Save kit", {1065, 16, 82, 34}, [this] {
+    button("Open", {1000, 11, 60, 42}, [this] { choose("*.kkd", false, [this](File f) { load(f); }); });
+    button("Save kit", {1065, 11, 82, 42}, [this] {
       choose("*.kkd", true, [this](File f) {
         auto x = p.state();
         result(x && x->writeTo(f.withFileExtension("kkd")));
@@ -506,6 +549,7 @@ struct View : Component, Timer, FileDragAndDropTarget {
           savePath(f.getParentDirectory());
       });
     });
+    button("Split to Mixer",{387,639,188,36},[this]{requestOutputs();});
     kit = combo(kits, p.kit, {51, 74, 180, 34}, [this](int i) { switchKit(i); });
     button("<", {19, 74, 29, 34}, [this] { switchKit((p.kit + 3) % 4); });
     button(">", {234, 74, 29, 34}, [this] { switchKit((p.kit + 1) % 4); });
@@ -792,7 +836,7 @@ struct View : Component, Timer, FileDragAndDropTarget {
       for (auto *c : items)
         if (auto *s = dynamic_cast<Slider *>(c); s && s->getProperties().contains("strip") &&
                                                  !s->isMouseButtonDown() && !s->hasKeyboardFocus(true))
-          s->setValue(p.mix[int(s->getProperties()["strip"])].p[Gain], dontSendNotification);
+          s->setValue(p.mix[int(s->getProperties()["strip"])].p[int(s->getProperties()["mixKey"])], dontSendNotification);
     for (auto &a : p.flash)
       a = a.load() * .78f;
     for (auto &a : p.meters)
@@ -803,6 +847,8 @@ struct View : Component, Timer, FileDragAndDropTarget {
           int key = 17 + std::array<int, 12>{7, 8, 9, 4, 5, 6, 1, 2, 3, 0, 10, 11}[i];
           pads05[i]->setToggleState(p.flash[p.pads[key]] > .03f, dontSendNotification);
         }
+    if(mixChoice&&mixChoice->getSelectedItemIndex()!=p.mixReady.load())
+      mixChoice->setSelectedItemIndex(p.mixReady.load(),dontSendNotification);
     if (lab.isVisible())
       lab.repaint();
     if (listening && p.learn < 0) {
@@ -892,8 +938,10 @@ struct View : Component, Timer, FileDragAndDropTarget {
       label(g, "  PERFORMANCE   /   Click a drum to audition", {28, 127, 493, 22}, 13, grey);
       label(g,drums[under>=0?under:id].toUpperCase(),{536,127,282,22},14,under>=0?snow:red,true);
       g.setColour(snow.withAlpha(.22f));g.drawRoundedRectangle(18.f,149.f,813.f,457.f,4.f,1.f);
-      label(g, "  CC4    HI-HAT      /      AFTERTOUCH    CHOKE", {28, 606, 595, 22}, 13, grey);
+      label(g, "  CC4    HI-HAT      /      AFTERTOUCH    CHOKE", {28, 606, 359, 22}, 13, grey);
     }
+    if(tab==1)label(g,"Mixer Preset",{207,522,150,34},16,snow,true);
+    if(tab==0||tab==3)label(g,"Mix Ready Presets",{389,606,181,27},15,snow,true);
     if (tab == 0 || tab == 1 || tab == 3) {
       box(g, {847, 127, 298, 502});
       label(g, drums[id].toUpperCase(), {868, 138, 254, 36}, 24, snow, true);
@@ -972,9 +1020,8 @@ struct View : Component, Timer, FileDragAndDropTarget {
     skin.footer(g, "KKD     1.0.4", 646);
     label(g, p.lib->count == 360 ? "FACTORY ONLINE" : "CHECK FACTORY BANK", {224, 639, 154, 36}, 14,
           p.lib->count == 360 ? Colour(0xff79d1b4) : red);
-    label(g, maps[p.mode] + "    /    " + String(p.sr / 1000, 1) + " kHz", {381, 639, 240, 36}, 14,
-          grey);
-    label(g, status, {625, 639, 235, 36}, 14, snow);
+    label(g, maps[p.mode] + " / " + String(p.sr / 1000, 1) + " kHz", {580, 639, 142, 36}, 14, grey);
+    label(g, status, {726, 639, 135, 36}, 14, snow);
     label(g, "MASTER", {987, 639, 75, 36}, 14, grey);
     g.setColour(panel);
     g.fillRect(1064, 653, 79, 8);
@@ -1035,7 +1082,7 @@ struct Editor : Component, KeyListener, private Timer {
   Console console;
   Wizard wizard;
   Shelf shelf;
-  int side = 196, height = 202, grab = 0;
+  int side = 168, height = 186, grab = 0;
   Editor(Engine &e) : view(e), console(view), wizard(e), shelf(view, wizard) {
     addKeyListener(this);
     startTimerHz(40);

@@ -1,0 +1,25 @@
+KingKGuitar 0.2.1 • Suite edition
+Original code-drawn enclosures and cabinet. Legacy JPEG artwork excluded. See COPYRIGHT.md and TRADEMARKS.md.
+Font binaries are embedded under the SIL Open Font License. See individual notices. No NAM captures are included.
+
+AlfaSlabOne  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/alfaslabone  AlfaSlabOne.txt  SHA256 28664AFA698A3393BD5A29EEC750230A0645C5301D62200E5F2D3A027FB2299D
+Audiowide  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/audiowide  Audiowide.txt  SHA256 C7C0F2B0F6FAD8C623E31772CE79F94A4EDB9321FFCE9FCE978EA892D20AE730
+BlackOpsOne  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/blackopsone  BlackOpsOne.txt  SHA256 282A825B5F294377387E3969F765408157DBEA8DA0F5D0AAE68C6BC704B145B3
+BowlbyOneSC  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/bowlbyonesc  BowlbyOneSC.txt  SHA256 DC9F2325FB6BAB327C26619A752B274B8F0F4022756D896450911E885609F071
+Bungee  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/bungee  Bungee.txt  SHA256 C4F5361CE120AF3E6B9156D0BF379FA19CDA2EA0CD18AC01FD99596C6BF66E3F
+ChakraPetch  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/chakrapetch  ChakraPetch.txt  SHA256 65FBF76D95651697275E19DB4D717C0E95A789DDD3476478B05292104DB278A0
+CinzelDecorative  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/cinzeldecorative  CinzelDecorative.txt  SHA256 E854E68A388AA50D742A4415C1AE5C17A617EF7956C95A70021D0A4A44F20518
+FasterOne  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/fasterone  FasterOne.txt  SHA256 382877A3A497C42BFEADFBB6E1B939D5B0F3F5CFD6C1A566C0C0D3D1F9B4BCB5
+GreatVibes  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/greatvibes  GreatVibes.txt  SHA256 8D509802186F1B51572531ECF313E8098F9A5BFDFACA93F0C9B34467F9982D15
+KaushanScript  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/kaushanscript  KaushanScript.txt  SHA256 6D8D379D9BBA98178BEE476D68114C8F83812C18005ECCCF679E70F60E03D8F6
+Limelight  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/limelight  Limelight.txt  SHA256 F5BF8A9159ADFC5B9C756C85D812A4FD1299B8916FEFDF39AD4B24ADE6D8D0CF
+Lobster  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/lobster  Lobster.txt  SHA256 D6568E697FD50CEDC0BE04D8AAE4127FE95ADD607E7BFF954CA88604BE80C205
+MetalMania  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/metalmania  MetalMania.txt  SHA256 4B95F0E55B291990C26A7B68818B20C1B728A8BE05A34982B7BB4736C46C19EA
+Monoton  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/monoton  Monoton.txt  SHA256 951C4CEA65FFEDE784A7C9672FEEC5D329A7E1E12216C42D53ECF36C90D04DEA
+Pacifico  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/pacifico  Pacifico.txt  SHA256 5B6C0D5334A7BF77DEA52B975C5A0C408878C0F7115ED5B6FB151F634B7BF701
+Righteous  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/righteous  Righteous.txt  SHA256 2FFB3FE5C27D7E6571210B800448C4E234E651B46C6B4426C1BB567E5341348A
+RussoOne  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/russoone  RussoOne.txt  SHA256 BC0ABCC660BD8B7AD3000ECB2898A27C58A29A50F7EC81652FA12E75148D09DF
+Rye  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/rye  Rye.txt  SHA256 B7EDEE5E615AE1B6B07E9D030C1309152BF3672A0E8A2A46293E273730F5ADBA
+SairaStencilOne  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/sairastencilone  SairaStencilOne.txt  SHA256 781496FDAF8E04CF6741B31025F6B4BA84F66021B097A8E0D85CBEA2180CF223
+Shrikhand  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/shrikhand  Shrikhand.txt  SHA256 8BA32F6D6A96FB8DBC92FC1ACFBC4D2123D5348063D89B2C3DD784E7AFCB81AF
+UnicaOne  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/unicaone  UnicaOne.txt  SHA256 5D5861AE199CB69049E77E7CD08A8FFD6C14E90DA19C8DB8DF0F4004CA93BD8F

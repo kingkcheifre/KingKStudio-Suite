@@ -58,6 +58,19 @@ if (args == "--device-flow" && SystemStats::getEnvironmentVariable("KKS_PREVIEW"
     cfg.useDefaultInputChannels=cfg.useDefaultOutputChannels=false;
     cfg.sampleRate=44100; cfg.bufferSize=192;
     dm.setAudioDeviceSetup(cfg,true);
+    for(int size : {192,512}) {
+      auto selected=cfg;selected.bufferSize=size;
+      auto err=dm.setAudioDeviceSetup(selected,true);
+      auto saved=dm.createStateXml();
+      AudioDeviceManager reopened;
+      reopened.addAudioDeviceType(std::make_unique<Driver>("Test A"));
+      auto restored=saved?reopened.initialise(2,2,saved.get(),false):String("Missing state");
+      auto actual=reopened.getAudioDeviceSetup();
+      check(err.isEmpty()&&restored.isEmpty()&&actual.outputDeviceName==selected.outputDeviceName
+        &&actual.sampleRate==selected.sampleRate&&actual.bufferSize==size,
+        "device settings round trip "+String(size));
+    }
+    dm.setAudioDeviceSetup(cfg,true);
     dm.addAudioCallback(&e);
     auto block=[&](bool mic) {
       auto* dev=dynamic_cast<Port*>(dm.getCurrentAudioDevice());

@@ -1,6 +1,15 @@
 #pragma once
 #include <JuceHeader.h>
 namespace kks {
+// Grid intervals are expressed in quarter-note beats.
+inline const juce::StringArray& snapNames(){
+  static const juce::StringArray names{"Free","1/16","1/8","1/6","1/4","1/2","Bar"};
+  return names;
+}
+inline double snapBeats(int choice,double bar){
+  const double values[]={0,.25,.5,2./3.,1,2,bar};
+  return values[juce::jlimit(0,6,choice)];
+}
 class Session {
 public:
   juce::ValueTree root{"KKSProject"};

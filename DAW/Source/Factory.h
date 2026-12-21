@@ -36,7 +36,7 @@ inline constexpr Patch patches[] = {{"Keys", "Acoustic Grand Piano", 0},
                                     {"Synthesizers", "808", -2},
                                     {"Additional Instruments", "Acoustic Guitar", 25},
                                     {"Additional Instruments", "Electric Bass", 33},
-                                    {"Additional Instruments", "Choir", 52}, {"Crown Strings","Virtual Guitar",-3}, {"Crown Strings","Virtual Bass",-4}, {"Crown Strings","Double-Tracked Guitar",-5}};
+                                    {"Additional Instruments", "Choir", 52}, {"Crown Strings","Crown Guitar",-3}, {"Crown Strings","Crown Bass",-4}, {"Crown Strings","Double-Tracked Guitar",-5}};
 constexpr int patchCount = int(std::size(patches));
 #include "Strings.h"
 struct Sound {

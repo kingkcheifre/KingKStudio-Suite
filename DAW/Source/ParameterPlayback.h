@@ -1,5 +1,8 @@
 
 void releaseAutomation(){
+  if(masterSpace)for(auto& link:masterSpace->links)if(link.applied){
+    link.parameter->setValue(link.original);link.applied=false;
+  }
   for(auto& ch:channels)for(auto& link:ch->links)if(link.applied){
     link.parameter->setValue(link.original);link.applied=false;
   }

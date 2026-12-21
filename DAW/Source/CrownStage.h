@@ -97,7 +97,7 @@ struct CrownStage final:Component, SettableTooltipClient {
   }
   CrownStage(){
     addAndMakeVisible(legend);legend.onClick=[this]{showKeys();};
-    legend.setTooltip("Show colour groups and select a technique for subsequent notes.");
+    legend.setTooltip("Show color groups and select a technique for subsequent notes.");
     addAndMakeVisible(count);addAndMakeVisible(bank);addAndMakeVisible(reset);addAndMakeVisible(save);addAndMakeVisible(edit);
     addChildComponent(compose);addChildComponent(transfer);
     compose.onClick=[this]{if(timeline)timeline(false);};transfer.onClick=[this]{if(timeline)timeline(true);};

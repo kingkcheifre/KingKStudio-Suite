@@ -1,6 +1,6 @@
 // K-weighted stereo energy in 100 ms hops. Integrated gates use 400 ms
 // overlapping blocks; short-term uses the last 30 hops.
-#include "Objectives.h"
+
 struct Loudness {
   TonePlot plot;
   float frame[2][4096]{};
@@ -33,10 +33,13 @@ struct Loudness {
     for(int c=0;c<2;c++){
       auto& history=u.history[c];history[u.pos]=c?r:l;
       peak=jmax(peak,std::abs(double(history[u.pos])));
-      for(auto& phase:u.taps){
-        double p=0;for(int j=0;j<32;j++)p+=phase[j]*history[(u.pos+512-j)&511];
-        peak=jmax(peak,std::abs(p));
+      // Read history once for all three inter-sample phases. Preserve tap order.
+      double a=0,b=0,d=0;
+      for(int j=0;j<32;j++){
+        float v=history[(u.pos+512-j)&511];
+        a+=u.taps[0][j]*v;b+=u.taps[1][j]*v;d+=u.taps[2][j]*v;
       }
+      peak=jmax(peak,std::abs(a),std::abs(b),std::abs(d));
     }
     u.pos=(u.pos+1)&511;
   }
@@ -84,34 +87,101 @@ struct MasterPass:Export {
   int style=0;
   double intensity=.7,target=-14,width=1,match=0;
   bool ready=false;
-  MasterPass(const Song& s,int rate):Export(s,File(),false,rate,32,0),proposed(s){}
+  MasterPass(const Song& s,int rate,bool deferred=false):Export(s,File(),false,rate,32,0,deferred),proposed(s){}
   virtual void observe(int){}
-  bool measure(const Song& mix,Loudness& stats,int pass){
+  std::function<Song(const Song&)> insertPlan;
+  int insertStem=-1;
+  bool insertSolo=false;
+  bool cacheStereo=false;
+  bool nativeChanged=false;
+  std::shared_ptr<AnalysisAudio> renders;
+  double renderMs=0,meterMs=0;
+  Buffer beforeOutput;
+  bool checkOutput=false;
+  float progressStart=-1,progressSpan=.5f;
+  bool measure(const Song& proposedMix,Loudness& stats,int pass){
+    std::unique_ptr<Song> applied;
+    if(insertPlan){
+      applied=std::make_unique<Song>(insertPlan(proposedMix));
+      graph.channels[insertStem]->lane.rack=applied->lanes[insertStem].rack;
+      graph.timing();
+    }
+    const Song& mix=applied?*applied:proposedMix;
     graph.reset=true;graph.comp=mix.comp;graph.crown=mix.crown;
     for(size_t i=0;i<mix.lanes.size();i++){
       auto& c=*graph.channels[i];c.meter={};auto& t=c.lane;auto& s=mix.lanes[i];
-      t.gain=s.gain;t.pan=s.pan;t.eq=s.eq;t.compression=s.compression;t.comp=s.comp;t.crown=s.crown;
+      if(nativeChanged&&t.rack!=s.rack){t.rack=s.rack;c.links.clear();MixGraph::linkParameters(c);}
+      t.gain=s.gain;t.pan=s.pan;t.eq=s.eq;t.compression=s.compression;t.comp=s.comp;t.crown=s.crown;c.room.prepare(sr,t.crown.room);
     }
+    if(nativeChanged)graph.timing();
     graph.masterEQ=mix.eq;graph.width=mix.width;graph.glue=mix.glue;
+    if(graph.masterSpace)for(auto& slot:graph.masterSpace->lane.rack->slots){
+      if(slot->plugin)slot->plugin->reset();
+      else if(!slot->bypass){result="Relink the missing master insert before analysis.";return false;}
+    }
     for(auto& c:graph.channels)for(auto& slot:c->lane.rack->slots){
       if(slot->plugin)slot->plugin->reset();
       else if(!slot->bypass){result="Missing plug-in. Relink before analysis.";return false;}
     }
-    OutputGuard limiter;limiter.setup(mix.guard,sr);
-    int delay=graph.pdc+limiter.delay;
+    graph.setupGuard(mix,sr);
+    OutputGuard limiter;limiter.setup(insertPlan&&insertSolo?GuardSettings{}:mix.finalGuard(),sr);
+    int delay=graph.pdc-(insertSolo?graph.masterDelay:0)+limiter.delay;
+    const bool sampled=renders&&!renders->spans.empty();
     int64 total=int64(std::round(mix.end()*sr))+delay;
-    Buffer b(2,512);
-    for(int64 i=0;i<total;i+=512){
-      if(threadShouldExit())return false;
-      int n=int(jmin<int64>(512,total-i));
-      graph.render(b,double(i)/sr,sr,mix.bpm,n,true,-1,nullptr,nullptr,false);
-      if(graph.measure)observe(n);
-      b.applyGain(0,n,Decibels::decibelsToGain(mix.master,-60.f));
-      for(int j=0;j<n;j++)limiter.tick(b.getWritePointer(0)[j],b.getWritePointer(1)[j]);
-      int skip=int(jlimit<int64>(0,n,delay-i));
-      if(skip<n){Buffer portion(b.getArrayOfWritePointers(),2,skip,n-skip);stats.add(portion,n-skip);}
-      progress=float((pass+double(i)/total)/2.);
+    if(sampled){
+      total=0;
+      for(auto& s:renders->spans)total+=s.frames+s.warm+delay;
     }
+    // Only the gain and final limiter change on the correction pass. Keep the actual
+    // stereo output of B, including all earlier inserts, before those two operations.
+    bool replay=!nativeChanged&&checkOutput&&beforeOutput.getNumSamples()==total;
+    bool retain=!nativeChanged&&pass==1&&!checkOutput&&renders&&!insertPlan&&graph.guardIndex<0&&total<=int64(48000)*100;
+    if(retain)beforeOutput.setSize(2,int(total));
+    graph.offline=renders&&!insertPlan&&!replay&&!nativeChanged?renders.get():nullptr;
+    struct DetachCache{MixGraph& g;~DetachCache(){g.offline=nullptr;}} detach{graph};
+    if(graph.offline)graph.offline->begin(graph,total,cacheStereo);
+    Buffer b(2,512);
+    int64 base=0;
+    auto section=[&](AnalysisAudio::Span span){
+      if(threadShouldExit())return false;
+      if(sampled){
+        graph.reset=true;graph.chase=true;limiter.clear();
+        if(!replay){
+          if(graph.masterSpace)for(auto& fx:graph.masterSpace->lane.rack->slots)if(fx->plugin)fx->plugin->reset();
+          if(!graph.offline||!graph.offline->stereo.read)for(size_t ci=0;ci<graph.channels.size();ci++){
+            auto& c=graph.channels[ci];
+            if(graph.offline&&(graph.offline->source[ci].read||graph.offline->output[ci].read))continue;
+            if(c->player)c->player->panic();
+            for(auto& fx:c->lane.rack->slots)if(fx->plugin)fx->plugin->reset();
+          }
+        }
+      }
+      int64 size=span.frames+span.warm+delay;
+      for(int64 local=0;local<size;local+=512){
+      int64 i=base+local;
+      if(threadShouldExit())return false;
+      int n=int(jmin<int64>(512,size-local));
+      if(graph.offline)graph.offline->offset=int(i);
+      auto clock=Time::getMillisecondCounterHiRes();
+      if(replay)for(int c=0;c<2;c++)b.copyFrom(c,0,beforeOutput,c,int(i),n);
+      else{
+        graph.render(b,double(span.start+local)/sr,sr,mix.bpm,n,true,-1,nullptr,nullptr,false,insertSolo?insertStem:-1);
+        if(retain)for(int c=0;c<2;c++)beforeOutput.copyFrom(c,int(i),b,c,0,n);
+      }
+      auto mid=Time::getMillisecondCounterHiRes();renderMs+=mid-clock;
+      if(graph.measure)observe(n);
+      if(!insertSolo)b.applyGain(0,n,Decibels::decibelsToGain(mix.master,-60.f));
+      for(int j=0;j<n;j++)limiter.tick(b.getWritePointer(0)[j],b.getWritePointer(1)[j]);
+      int skip=int(jlimit<int64>(0,n,delay+span.warm-local));
+      if(skip<n){Buffer portion(b.getArrayOfWritePointers(),2,skip,n-skip);stats.add(portion,n-skip);}
+      meterMs+=Time::getMillisecondCounterHiRes()-mid;
+      if((local&8191)==0)progress.store(jmax(progress.load(),(progressStart<0?pass*.5f:progressStart)+progressSpan*float(double(i)/total)));
+    }
+      base+=size;return true;
+    };
+    if(sampled){for(auto span:renders->spans)if(!section(span))return false;}
+    else if(!section({0,total-delay,0}))return false;
+    if(graph.offline)graph.offline->finish();
     stats.finish();return true;
   }
   void run()override{

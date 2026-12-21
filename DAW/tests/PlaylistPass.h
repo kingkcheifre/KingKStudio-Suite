@@ -1,13 +1,55 @@
-if(args=="--playlist-pass" && SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"
+if((args=="--marquee217"||args=="--roll216"||args=="--transport207"||args=="--playlist-pass"||args=="--workflow-local") && SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"
    && File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
   kks::suiteProbe=true;launch(false);
-  Timer::callAfterDelay(1000,[this]{
+  Timer::callAfterDelay(1000,[this,marquee217=args=="--marquee217",roll216=args=="--roll216",local=args=="--workflow-local",transport=args=="--transport207"]{
     auto& u=window->frame->desk;auto& s=u.song;auto& e=u.engine;
     auto dir=kks::root().getChildFile(Uuid().toString());dir.createDirectory();
-    auto log=kks::root().getChildFile("Playlist.txt");log.replaceWithText("");
+    auto log=kks::root().getChildFile(local?"Workflow.txt":"Playlist.txt");log.replaceWithText("");
     int failures=0;
     auto test=[&](bool ok,String name){log.appendText(String(ok?"PASS ":"FAIL ")+name+"\n");if(!ok)++failures;};
+#include "Workspace226.h"
+#include "Stems222.h"
     u.install(false,{});u.setMode(false);s.bpm=120;s.master=0;s.guard.enabled=false;
+    if(marquee217){
+      auto& r=u.roll;auto pat=u.beat.pattern;auto ch=u.beat.active();
+      ch.removeAllChildren(nullptr);pat.setProperty("steps",256,nullptr);
+      for(int step:{26,38,42,54})u.bank.addNote(ch,60,step*.25,.25,90);
+      u.bank.addNote(ch,64,10.5,.25,90);
+      u.activatePattern(pat);u.openView(3);
+      // Wait for the queued workspace layout before sampling grid coordinates.
+      Timer::callAfterDelay(300,[this,&r,ch,log]{
+      r.low=54;r.cols=16;r.first=32;r.ranges();
+      int x0=r.px(10),y0=r.py(61),y1=r.py(58);
+      auto grid=[&r,x0,y0](int x,int y,bool ctrl=false){
+        auto t=Time::getCurrentTime();
+        return MouseEvent(Desktop::getInstance().getMainMouseSource(),Point<float>(x,y),
+          ModifierKeys(ModifierKeys::leftButtonModifier|(ctrl?ModifierKeys::ctrlModifier:0)),
+          1,0,0,0,0,&r,&r,t,Point<float>(x0,y0),t,1,x!=x0);
+      };
+      int right=r.left()+r.cols*r.width(),left=r.left();
+      r.mouseDown(grid(x0,y0));r.mouseDrag(grid(right,y1));
+      // Only one drag event per edge. The real message loop drives the held selection.
+      Timer::callAfterDelay(1100,[this,&r,log,grid,x0,y0,y1,right,left,ch]{
+        bool forward=r.first>42&&r.marquee.getX()==r.px(10)&&r.group.size()==2&&
+          r.group.contains(ch.getChild(2))&&r.group.contains(ch.getChild(3));
+        log.appendText(String(forward?"PASS ":"FAIL ")+"held right, first "+String(r.first)+" notes "+String(r.group.size())+"\n");
+        r.mouseUp(grid(right,y1));r.first=32;r.ranges();
+        r.mouseDown(grid(x0,y0,true));r.mouseDrag(grid(left,y1,true));
+        Timer::callAfterDelay(1100,[this,&r,log,grid,left,y1,ch,forward]{
+          int at=r.first;r.mouseUp(grid(left,y1,true));
+          bool back=at<26&&r.marquee.getRight()==r.px(10)&&r.group.size()==2&&
+            r.group.contains(ch.getChild(0))&&r.group.contains(ch.getChild(1));
+          log.appendText(String(back?"PASS ":"FAIL ")+"held left, first "+String(at)+" notes "+String(r.group.size())+"\n");
+          Timer::callAfterDelay(160,[this,&r,log,at,forward,back]{
+            bool released=r.first==at&&r.drag==0&&r.group.size()==2;
+            log.appendText(String(released?"PASS ":"FAIL ")+"release stops scroll and keeps notes\n");
+            setApplicationReturnValue(forward&&back&&released?0:1);quit();
+          });
+        });
+      });
+      });
+      return;
+    }
     e.sr=48000;e.route(0,0);
     if(!e.begin(dir,"Signal",false,0)){setApplicationReturnValue(2);quit();return;}
     AudioBuffer<float> in(2,480),out(2,480);
@@ -25,6 +67,56 @@ if(args=="--playlist-pass" && SystemStats::getEnvironmentVariable("KKS_PREVIEW",
       return MouseEvent(Desktop::getInstance().getMainMouseSource(),Point<float>(px,py),ModifierKeys(ModifierKeys::leftButtonModifier),
           1,0,0,0,0,&u,&u,t,Point<float>(start,py),t,1,start!=px);
     };
+    if(SystemStats::getEnvironmentVariable("KKS_DRAG227","")=="1"){
+      auto shoot=[&](Component& c,String name){
+        auto im=c.createComponentSnapshot(c.getLocalBounds());
+        FileOutputStream stream(kks::root().getChildFile(name+".png"));
+        stream.setPosition(0);stream.truncate();
+        test(im.isValid()&&PNGImageFormat().writeImageToStream(im,stream),name);
+      };
+      auto gestureEvent=[&](int ax,int ay,int bx,int by){
+        auto t=Time::getCurrentTime();
+        return MouseEvent(Desktop::getInstance().getMainMouseSource(),Point<float>(bx,by),ModifierKeys(ModifierKeys::leftButtonModifier),
+          1,0,0,0,0,&u,&u,t,Point<float>(ax,ay),t,1,ax!=bx||ay!=by);
+      };
+      auto& r=u.roll;auto pat=u.beat.pattern;auto ch=u.beat.active();
+      ch.removeAllChildren(nullptr);pat.setProperty("steps",64,nullptr);
+      u.bank.addNote(ch,60,2,.5,95);u.activatePattern(pat);
+      if(SystemStats::getEnvironmentVariable("KKS_CLIPS_ONLY","")!="1"){
+      u.openView(3);u.drawPage();
+      r.first=4;r.low=60-r.rows()/2;r.cols=16;r.snap=true;r.quantum=.25;r.ranges();
+      int gx=r.px(2)+r.width()+4,gy=r.py(60)+r.rowHeight/2;
+      auto ev=[&](int px,int py){return gestureEvent(gx,gy,px,py);};
+      shoot(r,"Note-before");r.mouseDown(ev(gx,gy));
+      r.first+=2;r.low++;r.ranges();
+      auto last=ev(gx+r.width()*3,gy-r.rowHeight*2);
+      r.mouseDrag(last);shoot(r,"Note-held");r.mouseUp(last);shoot(r,"Note-release");
+      test(std::abs(double(ch.getChild(0)["beat"])-3.25)<1.e-6&&int(ch.getChild(0)["pitch"])==63,"note grab after scroll");
+      }
+      u.openView(0);u.windows[0].maximize();u.drawPage();
+      u.first=0;u.origin=1;u.zoom=2;u.setTool(0);u.row=60;u.beat.snap=true;
+      s.clips={{pat["id"].toString(),0,1.5,.75,false}};
+      s.lanes[1].playlistRow=2;s.lanes[1].start=2;u.changed();
+      auto& body=u.windows[0].body;
+      for(int pass=0;pass<2;++pass){
+        String name=pass?"Audio":"Pattern";int py=u.top+pass*120+32;
+        // x() maps elapsed visible time. The viewport advances another 250 ms during the gesture.
+        int a=x((pass?2.25:1.875)-u.origin),b=x((pass?3.25:2.625)-u.origin);
+        u.beat.snap=!pass;
+        shoot(body,name+"-before");
+        u.arrDown(gestureEvent(a,py,a,py));
+        test(!u.boxing&&!u.trimming&&(pass?u.dragLane==1:u.dragClip==0),name+" hit clip body");
+        u.origin+=.25;
+        auto drop=gestureEvent(a,py,b,py+60);
+        u.arrDrag(drop);shoot(body,name+"-held");
+        double held=pass?s.lanes[1].start:s.clips[0].start;
+        u.arrUp(drop);shoot(body,name+"-release");
+        double t=pass?s.lanes[1].start:s.clips[0].start;
+        test(std::abs(held-t)<1.e-8&&std::abs(t-(pass?3.25:2.5))<.01&&
+          (pass?s.lanes[1].playlistRow:s.clips[0].track)==pass*2+1,name+" grab and release "+String(t,5));
+      }
+      setApplicationReturnValue(failures);quit();return;
+    }
     auto gesture=[&](int from,int to,int y,bool back=false){
       u.arrDown(mouse(from,y,from));
       if(from!=to)u.arrDrag(mouse(to,y,from));
@@ -32,6 +124,41 @@ if(args=="--playlist-pass" && SystemStats::getEnvironmentVariable("KKS_PREVIEW",
       u.arrUp(mouse(to,y,from));
     };
     int y=u.top+23;
+    if(roll216){
+      auto& r=u.roll;auto pat=u.beat.pattern;auto ch=u.beat.active();
+      ch.removeAllChildren(nullptr);pat.setProperty("steps",256,nullptr);
+      u.bank.addNote(ch,60,0,4,100);u.activatePattern(pat);
+      e.seek(.2);e.play(true);
+      auto pumpRoll=[&]{e.audioDeviceIOCallbackWithContext(nullptr,0,out.getArrayOfWritePointers(),2,480,{});};
+      pumpRoll();auto start=e.cursor.load();auto* node=e.graph.channels[0].get();
+      u.activatePattern(pat,true);u.openView(3);r.setSize(800,410);r.first=32;r.cols=16;r.ranges();
+      int mid=r.left()+8*r.width(),right=r.left()+16*r.width();
+      r.mouseDown(mouse(mid,45,mid));
+      for(int i=0;i<10;++i){r.edgeTime-=60;r.mouseDrag(mouse(right,45,mid));pumpRoll();}
+      test(r.first>32&&r.highlight.from==10&&r.highlight.to==(r.first+16)*.25,"forward held ruler drag");
+      for(int i=0;i<24;++i){r.edgeTime-=60;r.mouseDrag(mouse(r.left(),45,mid));pumpRoll();}
+      test(r.first<32&&r.highlight.to==10&&r.highlight.from==r.first*.25,"reverse held ruler drag");
+      r.prepareRollNotes();auto n=ch.getChild(0);n.setProperty("beat",r.first*.25,nullptr);r.prepareRollNotes();
+      test(r.visibleNotes[1].size()==1&&r.spans[1][0].start==r.first*.25,"cached note invalidation");
+      r.follow(r.first+1,true);test(r.playingNote(n),"active note follows cursor");
+      u.windows[3].hide();pumpRoll();
+      test(e.playing&&e.cursor.load()>start+.34&&node==e.graph.channels[0].get()&&out.getMagnitude(0,480)>.001f,"song audio advances without graph swap");
+      e.play(false);r.mouseUp(mouse(r.left(),45,mid));
+      auto cue=u.patternCue();
+      test(cue.rangeOnly&&cue.inPoint==r.highlight.from*.5&&cue.outPoint==5,"released range reaches pattern cue");
+      setApplicationReturnValue(failures);quit();return;
+    }
+#include "Workflow225.h"
+#include "Workflow224.h"
+#include "Workflow223.h"
+#include "Workflow220.h"
+    if(transport){
+#include "Transport207.h"
+    }
+    if(local){
+#include "WorkflowLocal.h"
+      setApplicationReturnValue(failures);quit();return;
+    }
     u.setTool(0);gesture(x(.3),x(.3),y+10);
     test(u.sourceLane()==1,"audio selected");
     gesture(x(.125)+4,x(.25)+4,y);gesture(x(.625)-4,x(.5)-4,y);

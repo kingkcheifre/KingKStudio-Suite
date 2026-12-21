@@ -50,6 +50,16 @@ if(args=="--engineering-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW
     delay(t[0],571);delay(t[1],11);delay(t[2],79);delay(t[3],37);
     int latency=0;auto out=render(parallel,1536,&latency);
     check(latency==687&&std::abs(out.getSample(0,704)-.3125f)<1.e-6&&out.getMagnitude(0,704)<1.e-6,"parallel send and cascaded bus alignment at "+String(latency)+" samples");
+    {
+      Song aligned;aligned.lanes.resize(2);
+      for(int i=0;i<2;i++){
+        auto& l=aligned.lanes[i];signal(l,0);
+        for(int c=0;c<2;c++)l.data->setSample(c,10+27*i,.25f);
+      }
+      aligned.lanes[0].alignSamples=27;aligned.lanes[1].crown.flip=true;
+      auto nullPair=render(aligned,512);
+      check(nullPair.getMagnitude(0,512)<.000001,"27 sample phase alignment and polarity null");
+    }
     Song keyed;keyed.lanes.resize(2);auto& src=keyed.lanes[1];auto& dst=keyed.lanes[0];
     signal(src,.8f);signal(dst,.05f);src.pan=1;dst.pan=-1;dst.keySource=src.rack->id;
     dst.comp=Comp::factory(0);dst.comp.v[Comp::External]=1;dst.comp.v[Comp::Threshold]=-24;

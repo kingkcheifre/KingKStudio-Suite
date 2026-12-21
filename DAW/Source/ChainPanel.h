@@ -2,7 +2,7 @@ TextButton compressorButton{"Compressor"},chainButton{"Presets"};
 std::unique_ptr<CompView> compEditor;
 Comp& compression(){return master()?draft.comp:draft.lanes[index].comp;}
 void editComp(){
-  if(d.job)return;
+  if(d.job||work)return;
   checkpoint();listen(true);
   auto& panel=*(compEditor=std::make_unique<CompView>(compression(),crownLogo()));
   auto engineComp=[this](auto edit){
@@ -22,7 +22,7 @@ void editComp(){
   addAndMakeVisible(panel);panel.centreWithSize(panel.W,panel.H);panel.enterModalState(true);
 }
 String product()const{return master()?"Master":"Engineer";}
-bool storeChain(String name){
+bool storeChain(String name,File destination={}){
   XmlElement x("CrownPreset");eq().save(x);bands().save(x);compression().save(x);
   if(master()){
     auto g=draft.guard;x.setAttribute("enabled",g.enabled);x.setAttribute("input",g.input);
@@ -31,22 +31,27 @@ bool storeChain(String name){
   }else{
     auto& l=draft.lanes[index];x.setAttribute("gain",l.gain);x.setAttribute("pan",l.pan);x.setAttribute("compress",l.compression);
   }
+  if(destination!=File()){
+    x.setAttribute("product",product());TemporaryFile temp(destination);
+    return x.writeTo(temp.getFile())&&temp.overwriteTargetFileWithTemporary();
+  }
   return CrownStore::save(product(),name,x);
 }
-void recallChain(File f){
+bool recallChain(File f){
   auto x=XmlDocument::parse(f);
-  if(!x||!x->hasTagName("CrownPreset")||x->getStringAttribute("product")!=product()){status="Incompatible preset";return;}
+  if(!x||!x->hasTagName("CrownPreset")||x->getStringAttribute("product")!=product()){status="Incompatible preset";return false;}
   checkpoint();eq().read(*x);bands().read(*x);compression().read(*x);
   auto value=[&](String key,float lo,float hi,float def){auto v=float(x->getDoubleAttribute(key,def));return std::isfinite(v)?jlimit(lo,hi,v):def;};
   if(master()){
-    draft.guard={x->getBoolAttribute("enabled"),value("input",-18,18,0),value("threshold",-24,0,-1),value("ceiling",-12,0,-1),value("attack",.1f,4,.6f),value("release",10,1000,110)};
+    draft.guard={draft.guard.enabled&&x->getBoolAttribute("enabled"),value("input",-18,18,0),value("threshold",-24,0,-1),value("ceiling",-12,0,-1),value("attack",.1f,4,.6f),value("release",10,1000,110)};
     draft.glue=value("glue",0,1,0);draft.width=value("width",0,2,1);
   }else{
     auto& l=draft.lanes[index];l.gain=value("gain",-60,12,0);l.pan=value("pan",-1,1,0);l.compression=value("compress",0,1,0);
   }
-  modified();refresh();
+  modified();refresh();return true;
 }
 void presets(){
+  if(master()){browseMaster();return;}
   PopupMenu m;m.addItem(1,master()?"Save mastering chain...":"Save channel chain...");
   auto files=CrownStore::files(product());
   for(int i=0;i<files.size();i++)m.addItem(i+2,files[i].getFileNameWithoutExtension());

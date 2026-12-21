@@ -25,20 +25,17 @@ try {
   else {
    Copy-Item "$art/Standalone/$project.exe" "$stage/Standalone"
    Copy-Item "$art/VST3/$project.vst3" "$stage/VST3" -Recurse
+   if($key -eq "KKG"){Copy-Item "$art/VST3/KingKBass.vst3" "$stage/VST3" -Recurse}
   }
  }
- cmake -S Compressor -B ../build/Compressor -G Ninja -DCMAKE_BUILD_TYPE=Release
- if($LASTEXITCODE){throw "Configure integrated compressor"}
- cmake --build ../build/Compressor --target CrownCompressor_VST3 --parallel 2
- if($LASTEXITCODE){throw "Build integrated compressor"}
- Copy-Item "../build/Compressor/CrownCompressor_artefacts/Release/VST3/Crown Compressor.vst3" "$stage/VST3" -Recurse
  Push-Location mda
  try {
   & ./BuildMda.ps1
   if($LASTEXITCODE){throw "mda build"}
   Copy-Item ../../mb/VST3/Release/mda-vst3.vst3 "$stage/VST3" -Recurse
  }finally{Pop-Location}
- & "$PSScriptRoot/Updates/Check.ps1" -OutputDirectory $stage
+ & "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo /target:winexe /optimize+ "/win32icon:$PSScriptRoot/branding/KKS.ico" "/out:$stage/CrownUpdates.exe" /r:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,System.Drawing.dll,System.Windows.Forms.dll "$PSScriptRoot/Updates/CrownUpdates.cs"
+ if($LASTEXITCODE){throw "Offline tool compile failed"}
  & $ISCC Suite.iss
  if($LASTEXITCODE){throw "Installer failed"}
 }finally{Pop-Location}

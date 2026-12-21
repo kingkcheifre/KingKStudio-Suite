@@ -1,33 +1,50 @@
-# KingKStudio v2.0.30 — The Crown Suite
+# KingKStudio v2.0.39 — The Crown Update
 
-This Windows x64 release brings together the workspace, plugin browser and editing changes since v2.0.25.
+The Windows x64 release brings the Royal Suite, a complete Learning Center and expanded editing workflows together. This update builds on public v2.0.30.
 
-## v2.0.26 — Workspace and plugin browser
+![Workspace](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Workspace.png)
 
-- Choose a four-drum project, an empty Beat Map or your saved workspace from File → New Project. Applying a layout keeps the current song intact.
-- Save your workspace, restore the factory layout and choose startup behavior in Settings → Startup & Layout.
-- Browse native plugins by category. Expand the arrow beside a name to see its preview. The 12 built-in previews work offline and scale with the browser. Turn off Show Plugin Thumbnails for a text-only list.
-- Double-click a name or preview to load it. Drag instruments to the Beat Rack and effects to a mixer strip or specific insert. Occupied slots ask before replacement. Escape cancels the drag. Crown Engineer and Crown Master retain their dedicated master rows.
-- Packs and third-party plugin management remain available from the browser header.
+## Royal and Crown FX
 
-## v2.0.27 — Moving notes and clips
+![All twelve effects](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Royal-and-Crown-FX.png)
 
-Moving a Piano Roll note, Playlist pattern or audio clip accounts for where you grabbed it, the visible timeline and the snap grid when you drop it.
+Nine Royal processors join Crown Compressor, Reverb and Delay. Each has its own dark color identity, controls and visual feedback. Individual views are included below.
 
-## v2.0.28 — Cursor tracking
+![Royal Suite](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Royal-Suite.png)
 
-Held notes and clips follow the live pointer in editor coordinates. Playlist moves account for different track heights and suspend automatic playhead following during the drag.
+## Mixing and mastering
 
-## v2.0.29 — Continuous edge scrolling
+![Engineer review](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Crown-Engineer-Review.png)
 
-Hold a note, pattern or audio clip at an editor edge to keep scrolling. Drag toward a corner to scroll horizontally and vertically together without releasing the mouse.
+Crown Engineer reviews channel-level recommendations with A/B preview and approval. Crown Master provides a separate finishing workflow after Engineer approval. Both can share reference audio.
 
-## v2.0.30 — Beat Rack step toggle
+![Master preview](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Crown-Master-Preview.png)
 
-Click a step to turn it on or off. Notes at the channel’s default pitch keep the step grid available, even after timing or length edits. Changing pitch in the Piano Roll shows the miniature note preview. Returning all notes to their default pitch restores the grid.
+## Editing and hosting
 
-## Installation
+Piano Roll tools provide Quantize, Randomize, Arpeggiate, Legato and Chop previews. Playlist tools open the Crown workflows. Clip automation, unique patterns and unique samples are available from clip menus. Repeated placements share the underlying Project Audio asset.
 
-Back up projects and close audio hosts. Use the full Windows x64 installer for a new installation or an upgrade. Verify its SHA-256 before running it. The installer is unsigned. The two installer filenames contain identical bytes for updater compatibility. Download only one.
+![Piano Roll](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Piano-Roll.png)
 
-For builds, use the named KingKStudio-Suite-V2.0.30-Source.zip asset. It includes dependency sources, build instructions, factory content and licensing notices. GitHub’s automatic repository archives do not contain the complete build inputs.
+Snap supports Free, 1/16, 1/8, 1/6, 1/4, 1/2 and Bar. The sample editor includes waveform, envelope, LFO, filter and stretch controls. Beat Rack samples can be dragged to the Playlist. Mixer strips support color selection and unassigned channels route to Master.
+
+![Sample editor](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Sample-1.png)
+
+The universal wrapper includes plugin menus, preset navigation, channel controls and detailed settings. Native and third-party VST hosting remain available.
+
+![Hosted effect](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Wrapper-hosted.png)
+
+## Learning Center
+
+![Learning Center](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Learning-Center.png)
+
+Fifteen chapters and 127 lessons cover recording, MIDI, mixing, native processors and finishing a song. Search, progress and isolated interactive demonstrations are included. Expand Your Studio remains available for resource discovery.
+
+## Downloads
+
+- [Windows installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/KingKStudio-Suite-V2.0.39.exe)
+- [Matching source and licensed dependencies](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/KingKStudio-Suite-V2.0.39-Source.zip)
+- [SHA-256 checksums](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/SHA256SUMS.txt)
+- [Full feature gallery](https://github.com/kingkcheifre/KingKStudio-Suite/blob/main/GALLERY.md)
+
+Save projects and close audio hosts before installing. The installer is unsigned. Keep security protection enabled. See LIMITATIONS.md for known limitations and THIRD-PARTY-NOTICES.md for licensing.

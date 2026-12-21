@@ -10,7 +10,21 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   Library samples;
   std::atomic<int> armed{-1},monitorStrip{-1};
   std::atomic<bool> suspended{false};
+  std::unique_ptr<StemWorkers> stemWorkers;
   MixGraph graph;
+  uint64 publishedGraph=0; // Message-thread publications, including temporary auditions.
+  struct MeterFeed {
+    struct Sample {float a,b,l,r,gr;};
+    static constexpr unsigned size=65536;
+    std::unique_ptr<Sample[]> data{new Sample[size]};
+    std::atomic<unsigned> read{0},write{0};
+    std::atomic<bool> active{false};
+    void push(Sample x){
+      auto i=write.load(std::memory_order_relaxed);
+      if(i-read.load(std::memory_order_acquire)>=size)return;
+      data[i%size]=x;write.store(i+1,std::memory_order_release);
+    }
+  } feed;
   OutputGuard guardFX;
   GuardSettings guardConfig;
   std::atomic<float> reduction{0};
@@ -23,7 +37,16 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   std::unique_ptr<Capture> rec;
   double loopIn = 0, end = 0, sr = 48000, bpm = 110, position = 0;
   std::atomic<float> clickLevel{1.f};
+  std::atomic<bool> auditionEditor{false};
+  int quietSamples=0;
   bool running = false, click = false, loop = false;
+  float comparisonLast[2]{},comparisonFrom[2]{};
+  int smoothLeft=0,smoothLength=1;
+  void smoothComparison(bool starting=false){
+    if(!running&&!starting)return;
+    smoothLeft=smoothLength=jmax(1,roundToInt(sr*.003));
+    for(int c=0;c<2;c++)comparisonFrom[c]=comparisonLast[c];
+  }
   std::atomic<float> compareLevel{1.f};
   float master = 1;
   int numerator = 4, denominator = 4;
@@ -47,6 +70,21 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   int sampleStrip = -1;
   std::bitset<128> liveHeld;
   bool pedalling = false;
+  // Written under the MIDI callback lock. Keep independent sources for coincident pitches.
+  struct Lights {
+    std::array<uint16_t,128> held{};
+    std::bitset<128> on;
+    bool sustain=false;
+    void note(int k,bool down){
+      if(down){if(held[k]<65535)++held[k];on.set(k);}
+      else if(held[k]&&!--held[k]&&!sustain)on.reset(k);
+    }
+    void pedal(bool down){
+      sustain=down;
+      if(!down)for(int k=0;k<128;++k)if(!held[k])on.reset(k);
+    }
+  };
+  std::array<Lights,17> lights{};
   // Coalesce high-rate controller input until the next GUI tick.
   std::array<int,2048> ccPending{};
   std::bitset<2048> ccChanged,ccPressed;
@@ -60,10 +98,11 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     if (msg.isNoteOnOrOff()) {
       int key = msg.getNoteNumber();
       int vel = msg.isNoteOn() ? msg.getVelocity() : 0;
+      lights[msg.getChannel()].note(key,vel!=0);
       if (inputCount < 512)
         inputEvents[inputCount++] = {key, vel, Time::getMillisecondCounterHiRes()};
       if (sampleTarget.data) {
-        pianoKey(key, vel != 0, sampleTarget, -1, vel);
+        pianoKey(key, vel != 0, sampleTarget, -1, vel,true);
         return;
       }
       liveHeld.set(key, vel > 0);
@@ -82,6 +121,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     }
     if (msg.isControllerOfType(64)) {
       pedalling = msg.getControllerValue() >= 64;
+      lights[msg.getChannel()].pedal(pedalling);lights[0].pedal(pedalling);
       if (!pedalling)
         for (auto &v : voices)
           if (v.sustained)
@@ -119,8 +159,9 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   Buffer sampleBus{2, 512};
   MidiBuffer pending;
   int live = -1, tail = 0;
-  void pianoKey(int note, bool down, const Lane &sample, int target, int velocity = 108) {
+  void pianoKey(int note, bool down, const Lane &sample, int target, int velocity = 108,bool incoming=false) {
     const ScopedLock guard(devices.getAudioCallbackLock());
+    if(!incoming)lights[0].note(note,down);
     auto &v = voices[note];
     liveHeld.set(note, down);
     liveVel[note] = uint8(velocity);
@@ -146,7 +187,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   void silenceKeys() {
     const ScopedLock guard(devices.getAudioCallbackLock());
     liveHeld.reset();
-    pedalling = false;
+    lights={};pedalling = false;
     inputCount = 0;
     if (isPositiveAndBelow(live, int(graph.channels.size())) && graph.channels[live]->player)
       graph.channels[live]->player->panic();
@@ -193,14 +234,51 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     auditionAt = 0;
     ratio = t.rate / sr;
   }
+  // A plain cut adds one source, never a new destination. Prepare its buffers
+  // off-lock and retain the running graph, voices, effect tails and MIDI schedule.
+  bool appendSlice(const Song& song,int source){
+    const int index=int(song.lanes.size())-1;
+    const int count=int(graph.channels.size());
+    if(!isPositiveAndBelow(source,index)||count!=index+int(!song.clips.empty()))return false;
+    const auto& l=song.lanes.back();
+    auto& original=*graph.channels[source];
+    if(l.bus!=original.lane.bus||l.send!=original.lane.send||!l.data||original.lane.data!=l.data||original.lane.rack!=song.lanes[source].rack||
+       l.pattern.isNotEmpty()||l.sound.valid()||l.printed||l.kind!="audio"||
+       l.rack->split||!l.rack->slots.empty()||l.keySource.isNotEmpty()||
+       l.parent.isNotEmpty()||original.key>=0||original.parent>=0||
+       !original.curves.empty()||original.time.arrival!=0||original.time.own!=0)return false;
+    auto extra=std::make_unique<MixGraph::Channel>();
+    extra->lane=l;extra->lane.peaks.clear();extra->work.setSize(2,512);extra->midi.ensureSize(65536);
+    extra->audible=original.audible;extra->bus=original.bus;extra->send=original.send;
+    extra->room.prepare(sr,l.crown.room);
+    auto& t=extra->time;t.arrivals.setSize(2,512);t.key.setSize(2,512);
+    t.phase.setup(l.alignSamples);t.master.setup(graph.pdc-graph.masterDelay);
+    if(extra->bus>=0)t.direct.setup(graph.channels[extra->bus]->time.arrival);
+    if(extra->send>=0)t.send.setup(graph.channels[extra->send]->time.arrival);
+    // The optional shared pattern return always follows the last user lane.
+    std::vector<std::unique_ptr<MixGraph::Channel>> next(count+1);
+    auto order=graph.order;
+    for(int& i:order)if(i==index)++i;
+    order.insert(order.begin(),index);
+    next[index]=std::move(extra);
+    const ScopedLock lock(devices.getAudioCallbackLock());
+    original.lane.trim=song.lanes[source].trim;
+    original.lane.fadeTrail=song.lanes[source].fadeTrail;
+    original.lane.cutTail=song.lanes[source].cutTail;
+    for(int i=0;i<count;i++)next[i+(i==index)]=std::move(graph.channels[i]);
+    graph.channels.swap(next);graph.order.swap(order);++publishedGraph;
+    return true;
+  }
   void publish(const Song &s) {
     MixGraph next;
-    next.build(s, samples);
+    next.build(s, samples,&graph);
+    if(next.stems.size()>=3&&!stemWorkers)stemWorkers=std::make_unique<StemWorkers>();
+    next.workers=stemWorkers.get();
+    for(auto& c:next.channels)c->room.prepare(sr,c->lane.crown.room);
     double duration = s.end();
     const ScopedLock guard(devices.getAudioCallbackLock());
     bool same = graph.channels.size() == next.channels.size();
-    if (same)
-      for (int i = 0; i < int(next.channels.size()); i++) {
+    for (int i = 0; i < int(jmin(graph.channels.size(),next.channels.size())); i++) {
         auto &a = *graph.channels[i];
         auto &b = *next.channels[i];
         if (a.lane.rack->id != b.lane.rack->id) {
@@ -208,8 +286,9 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
             same = false;
           continue;
         }
-        if (a.player && b.player && a.lane.sound.id == b.lane.sound.id &&
-            a.lane.sound.custom==b.lane.sound.custom && a.lane.sound.external==b.lane.sound.external && a.lane.sound.sfPreset==b.lane.sound.sfPreset) {
+        if(a.lane.crown.room==b.lane.crown.room&&!graph.reset)
+          a.room.fx.swap(b.room.fx);
+        if (b.keepPlayer && b.lane.sound.valid() && !b.lane.printed) {
           a.player->sound = b.lane.sound;
           a.player.swap(b.player);
         }
@@ -218,12 +297,18 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       next.channels[j]->releaseLayer=graph.channels[j]->releaseLayer;
     if (same && !graph.reset)
       next.reset = false;
-    graph.releaseAutomation();std::swap(graph, next);
-    end = duration;
+    if(next.masterSpace)next.masterSpace->lane.rack->prepare(sr);
+    next.setupGuard(s,sr);
+    next.spaceTail=graph.spaceTail;
+    quietSamples=0;
+    graph.releaseAutomation();std::swap(graph, next);++publishedGraph;
+    if(naturalEnd!=duration||s.loop||s.rangeOnly)seekThrough=0;
+    naturalEnd=duration;
+    end=jmax(duration,seekThrough);
     bpm = s.bpm;
     numerator = s.numerator;
     denominator = s.denominator;
-    guardConfig=s.guard;guardFX.setup(guardConfig,sr);
+    guardConfig=s.finalGuard();guardFX.setup(guardConfig,sr);
     master = Decibels::decibelsToGain(s.master, -60.f);
     click = s.click;
     loop = s.loop;
@@ -241,11 +326,25 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     mode = format;
     monitor = false;
   }
-  void seek(double t) {
+  float lastTransport[2]{},seekFrom[2]{};
+  int seekRamp=0,seekLength=1;
+  double naturalEnd=0,seekThrough=0;
+  void seek(double t,double extent=0) {
     const ScopedLock guard(devices.getAudioCallbackLock());
     if (!rec) {
+      if(seekThrough>0){end=naturalEnd;seekThrough=0;}
+      if(extent>0&&end>0&&end==naturalEnd&&!loop&&t>=end){
+        // Permit audition in the silent part of a measure without lengthening the project.
+        const double bar=240.*numerator/(bpm*denominator);
+        end=seekThrough=jmax(extent,(std::floor(t/bar)+1)*bar);
+      }
+      if(running){
+        seekFrom[0]=lastTransport[0];seekFrom[1]=lastTransport[1];
+        seekRamp=seekLength=jmax(1,int(sr*.003));
+      }else seekRamp=0;
       guardFX.clear();
       cursor = position = jmax(0., t);
+      graph.chase=running;
       graph.reset = true;
     }
   }
@@ -255,8 +354,13 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       return;
     if (on && (position >= end||position<loopIn) && end > 0)
       position = loopIn;
-    graph.reset = true;
-    if(!on)graph.releaseAutomation();
+    // Bridge the last output to the live graph (including its tails) on either edge.
+    if(on!=running)smoothComparison(on);
+    graph.reset = true;graph.chase=on;
+    if(!on){
+      if(running)tail=jmax(tail,512);
+      seekRamp=0;graph.releaseAutomation();
+    }
     playing = running = on;
     cursor = position;
   }
@@ -408,7 +512,11 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     }
     float li = 0, ri = 0, ip = 0;
     const bool listen = monitor.load();
-    bool liveKeys = tail > 0 || liveHeld.any() || pedalling;
+    // Instrument editors can initiate their own notes and grooves without MIDI or transport.
+    bool liveKeys = graph.spaceTail || tail > 0 || liveHeld.any() || pedalling;
+    if(running||listen||liveKeys||graph.reset||!pending.isEmpty()||auditionEditor.load()||panicStrip>=0)
+      quietSamples=0;
+    liveKeys |= graph.runInstruments && (!graph.canSleep||quietSamples<sr*5);
     tail = jmax(0, tail - n);
     int active[128], voiceCount = 0;
     for (int i = 0; i < 128; i++)
@@ -434,6 +542,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
         previewSeconds.compare_exchange_strong(expected, t >= a.length() ? -1. : t);
     }
     int at = 0, next = 0;
+    bool loopWrapped = false;
     for (int i = 0; i < n; i++) {
       float a = mono ? mono[i] : 0, b = other ? other[i] : 0;
       ip = jmax(ip, std::abs(a), std::abs(b));
@@ -447,9 +556,10 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
         met += pulse;
       } else if (running || listen || liveKeys) {
         double renderEnd=end+(loop||rec?0.:(graph.pdc+guardFX.delay)/sr);
-        if (!rec && position >= renderEnd - 1.e-10 && end > 0) {
+        if (running && !rec && position >= renderEnd - 1.e-10 && end > 0) {
           if (loop) {
             position = loopIn;
+            loopWrapped = !graph.reset;
             graph.reset = true;
           } else
             running = false;
@@ -487,16 +597,29 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
                 pending.addEvent(MidiMessage::noteOn(1, k, liveVel[k]), 0);
           }
           graph.releaseAtEnd=!loop&&!rec&&end>0&&std::abs(position-end)<1./sr;
+          graph.tap=feed.active.load(std::memory_order_relaxed);
           graph.render(sum, position, sr, bpm, len, running&&(rec||end<=0||position<end-1.e-10), arm, mono ? mono + i : nullptr,
                        other ? other + i : nullptr, listen, -1, live, &pending,
-                       voiceCount ? &sampleBus : nullptr, sampleStrip, panicStrip,live==-2?&layerParts:nullptr);
+                       voiceCount ? &sampleBus : nullptr, sampleStrip, panicStrip,live==-2?&layerParts:nullptr,
+                       loopWrapped);
+          loopWrapped = false;
+          liveKeys |= graph.spaceTail;
+          if(!running&&!listen&&graph.canSleep&&graph.runInstruments){
+            bool silent=sum.getMagnitude(0,len)<1.e-8f&&!graph.spaceTail;
+            for(auto& c:graph.channels)if(c->work.getMagnitude(0,len)>=1.e-8f){silent=false;break;}
+            quietSamples=silent?quietSamples+len:0;
+          }
           panicStrip = -1;
           pending.clear();
           next = i + len;
         }
         if (running || listen || liveKeys) {
-          l += sum.getSample(0, i - at);
-          r += sum.getSample(1, i - at);
+          float a=sum.getSample(0,i-at),b=sum.getSample(1,i-at);
+          if(seekRamp>0){
+            float weight=float(seekRamp--)/seekLength;
+            a+=(seekFrom[0]-a)*weight;b+=(seekFrom[1]-b)*weight;
+          }
+          l+=(lastTransport[0]=a);r+=(lastTransport[1]=b);
         }
         if (running) {
           if (click&&(rec||end<=0||position<end)) {
@@ -524,7 +647,14 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       l *= master;
       r *= master;
       guardFX.tick(l,r);
+      if(graph.tap&&i<next&&feed.active.load(std::memory_order_relaxed))
+        feed.push({graph.tapInput[0][i-at],graph.tapInput[1][i-at],l,r,guardFX.gain*graph.movedGuard.gain});
       float compare=compareLevel.load();l*=compare;r*=compare;
+      if(smoothLeft>0){
+        float u=float(smoothLeft--)/smoothLength;u=u*u*(3-2*u);
+        l+=u*(comparisonFrom[0]-l);r+=u*(comparisonFrom[1]-r);
+      }
+      comparisonLast[0]=l;comparisonLast[1]=r;
       float cue=met*clickLevel.load();l+=cue;r+=cue;
       li = jmax(li, std::abs(l));
       ri = jmax(ri, std::abs(r));
@@ -540,7 +670,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     if(playing&&!running)graph.releaseAutomation();
     cursor = position;
     playing = running;
-    reduction=-Decibels::gainToDecibels(guardFX.gain,-90.f);
+    reduction=-Decibels::gainToDecibels(guardFX.gain*graph.movedGuard.gain,-90.f);
     peak(left, li);
     peak(right, ri);
     peak(inPeak, ip);

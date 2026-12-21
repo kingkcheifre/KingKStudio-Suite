@@ -14,8 +14,62 @@ struct Export : Thread {
   double begin=0,finish=0;
   float peak=0;
   int quality=5;
+  bool mp3=false;
+  int kbps=320;
+  String tags[8];
+  static File encoder(){return File::getSpecialLocation(File::currentExecutableFile).getSiblingFile("LAME-3.100-x64").getChildFile("lame.exe");}
+  static String safeName(String name){
+    name=name.trim().replaceCharacters("\\/:*?\"<>|","_________");
+    String clean;
+    for(auto ch:name)if(ch>=32&&ch!=127)clean+=ch;
+    clean=clean.substring(0,120).trimCharactersAtEnd(" .");
+    for(auto ext:{".mp3",".ogg",".wav"})if(clean.endsWithIgnoreCase(ext))clean=clean.dropLastCharacters(4).trimCharactersAtEnd(" .");
+    auto base=clean.upToFirstOccurrenceOf(".",false,false).trim().toUpperCase();
+    if(StringArray{"CON","PRN","AUX","NUL","CONIN$","CONOUT$"}.contains(base)||
+       ((base.startsWith("COM")||base.startsWith("LPT"))&&base.length()==4&&base.substring(3).containsOnly("0123456789")))
+      clean="_"+clean;
+    return clean;
+  }
+  static String tagError(int i,String v,bool vorbis){
+    if(v.isEmpty())return {};
+    if(v.length()>255||v.containsAnyOf("\r\n\t"))return "Metadata must be single-line, maximum 255 characters.";
+    if(i==3&&(!v.containsOnly("0123456789")||v.length()>4||v.getIntValue()<1))return "Track must be 1-9999 or empty.";
+    if(i==5&&(v.length()!=4||!v.containsOnly("0123456789")||!v.getIntValue()))return "Enter a four-digit year or leave blank.";
+    if(i==7&&vorbis)return "OGG writer does not support Copyright. Clear it or choose WAV / MP3.";
+    return {};
+  }
+  bool encode(const File& wav,const File& target){
+    TemporaryFile encoded(".mp3");
+    ChildProcess child;
+    if(!child.start(StringArray{encoder().getFullPathName(),"--silent","--cbr","-b",String(kbps),wav.getFullPathName(),encoded.getFile().getFullPathName()},0)){
+      result="Cannot start LAME. Check the bundled encoder.";return false;
+    }
+    while(!child.waitForProcessToFinish(80)){
+      if(threadShouldExit()){child.kill();child.waitForProcessToFinish(2000);result="MP3 cancelled.";return false;}
+    }
+    if(child.getExitCode()!=0||encoded.getFile().getSize()<4){result="LAME failed. Check disk space and sample rate.";return false;}
+    // ID3v2.4 UTF-8. Never pass user metadata to a command interpreter.
+    MemoryOutputStream frames;
+    auto size=[](OutputStream& o,int n){for(int shift:{21,14,7,0})o.writeByte(char((n>>shift)&127));};
+    const char* keys[]={"TIT2","TPE1","TALB","TRCK","TCON","TDRC","COMM","TCOP"};
+    for(int i=0;i<8;++i)if(tags[i].isNotEmpty()){
+      auto bytes=tags[i].getNumBytesAsUTF8();
+      frames.write(keys[i],4);size(frames,int(bytes)+(i==6?5:1));frames.writeShort(0);
+      frames.writeByte(3);if(i==6)frames.write("eng",4);
+      frames.write(tags[i].toRawUTF8(),bytes);
+    }
+    FileOutputStream out(target);FileInputStream in(encoded.getFile());
+    result="Cannot finalize MP3. Check disk space and permissions.";
+    if(!out.openedOk()||!in.openedOk())return false;
+    if(frames.getDataSize()){
+      out.write("ID3\x04\x00\x00",6);size(out,int(frames.getDataSize()));out.write(frames.getData(),frames.getDataSize());
+    }
+    auto bytes=out.writeFromInputStream(in,-1);out.flush();
+    return bytes==in.getTotalLength()&&out.getStatus().wasOk();
+  }
   StringPairArray metadata;
   void tag(int i,String value){
+    tags[i]=value;
     using V=OggVorbisAudioFormat;
     const char* wav[]={"INAM","IART","IPRD","TRCK","GENR","YEAR","CMNT","ICOP"};
     const char* vorbis[]={V::id3title,V::id3artist,V::id3album,V::id3trackNumber,V::id3genre,V::id3date,V::id3comment};
@@ -23,8 +77,9 @@ struct Export : Thread {
   }
   Library lib;
   MixGraph graph;
-  Export(const Song &s, File f, bool all, int rate, int depth, double seconds)
+  Export(const Song &s, File f, bool all, int rate, int depth, double seconds, bool deferGraph=false)
       : Thread("WAV mixdown"), song(s), dir(f), sr(rate), bits(depth), stems(all), tail(seconds) {
+    if(deferGraph)return;
     graph.build(song, lib);
     graph.prepare(sr);
   }
@@ -34,6 +89,10 @@ struct Export : Thread {
     graph.releaseAutomation();
   }
   void run() override {
+    for(int i=0;i<8;i++){result=tagError(i,tags[i],ogg);if(result.isNotEmpty())return;}
+    if(mp3&&(!encoder().existsAsFile()||sr>48000)){result="MP3 needs the bundled LAME encoder and 44.1 or 48 kHz.";return;}
+    filename=safeName(filename);
+    if(filename.isEmpty()){result="Provide a valid output name.";return;}
     if (graph.missing || song.end() <= 0) {
       result = "No playable project or media missing. Relink before export.";
       return;
@@ -54,7 +113,7 @@ struct Export : Thread {
     int64 first=int64(std::round(begin*sr));
     int64 cutoff=int64(std::round((finish>0?finish:song.end())*sr));
     int64 target=cutoff+int64(std::round(tail*sr));
-    if(first<0||first>=target){result="Invalid range";return;}
+    if(first<0||first>=cutoff||cutoff>int64(std::round(song.end()*sr))+1){result="Invalid range";return;}
     if (target * 2 * (bits / 8) > 4100000000LL) {
       result = "Mix exceeds standard WAV capacity.";
       return;
@@ -67,23 +126,23 @@ struct Export : Thread {
             f->plugin->reset();
       auto baseName = stem < 0 ? filename
                                : String(stem + 1).paddedLeft('0', 2) + " " +
-                                     File::createLegalFileName(song.lanes[stem].name);
-      File dest = dir.getChildFile(baseName + (ogg?".ogg":".wav"));
+                                     safeName(song.lanes[stem].name);
+      File dest = dir.getChildFile(baseName + (mp3?".mp3":ogg?".ogg":".wav"));
       if(one>=0)printFile=dest;
       if(dest.exists()){result="Output name conflict";return;}
       TemporaryFile tmp(dest);
-      TemporaryFile stage(".wav");
+      TemporaryFile stage(".wav"),pcm(".wav");
       float maximum=0;
       for(int pass=normalize?0:1;pass<=1;++pass){
-      auto stream = (pass?tmp:stage).getFile().createOutputStream();
+      auto stream = (pass?(mp3?pcm:tmp):stage).getFile().createOutputStream();
       if (!stream || stream->failedToOpen()) {
         result = "Cannot write " + baseName;
         return;
       }
       std::unique_ptr<AudioFormatWriter> w(
-          pass&&ogg?OggVorbisAudioFormat().createWriterFor(stream.get(),sr,channels,16,metadata,quality):WavAudioFormat().createWriterFor(stream.get(),sr,channels,pass?bits:32,metadata,0));
+          pass&&ogg?OggVorbisAudioFormat().createWriterFor(stream.get(),sr,channels,16,metadata,quality):WavAudioFormat().createWriterFor(stream.get(),sr,channels,pass?(mp3?24:bits):32,metadata,0));
       if (!w) {
-        result = "WAV writer failed.";
+        result = "Cannot create encoder. Check format and sample rate.";
         return;
       }
       stream.release();
@@ -93,8 +152,8 @@ struct Export : Thread {
         if(!input||input->lengthInSamples!=target-first){result="Temporary WAV failed";return;}
       }
       OutputGuard guardFX;
-      if(stem<0&&(!normalize||pass))guardFX.setup(song.guard,sr);
-      int totalDelay=(input?0:graph.pdc)+guardFX.delay;
+      if(stem<0&&(!normalize||pass))guardFX.setup(song.finalGuard(),sr);
+      int totalDelay=(input?0:graph.pdc-(stem>=0?graph.masterDelay:0))+guardFX.delay;
       int n=0;
       for (int64 i = input?first:0; i < target + totalDelay; i += n) {
         if (threadShouldExit()) {
@@ -119,20 +178,23 @@ struct Export : Thread {
           if(pass)peak=jmax(peak,p);else maximum=jmax(maximum,p);
         }
         if (n > skip && !w->writeFromAudioSampleBuffer(sum, skip, n - skip)) {
-          result = "WAV write failed. Check disk space.";
+          result = "Audio write failed. Check disk space.";
           return;
         }
-        progress = float(((one>=0?0:stem + 1) + (normalize?(pass+double(i)/target)*.5:double(i)/target)) / count);
+        double fraction=jlimit(0.,1.,double(i-(input?first:0))/(target-(input?first:0)));
+        progress=float(((one>=0?0:stem+1)+(mp3?.9:1.)*(normalize?(pass+fraction)*.5:fraction))/count);
       }
       w.reset();
       }
+      if(mp3&&!encode(pcm.getFile(),tmp.getFile()))return;
+      if(threadShouldExit()){result="Cancelled.";return;}
       if (!tmp.overwriteTargetFileWithTemporary()) {
-        result = "Cannot complete WAV.";
+        result = "Cannot finalize "+dest.getFullPathName();
         return;
       }
     }
     progress = 1;
-    result = "Exported "+String(count)+(ogg?" OGG":" WAV")+" / peak "+Decibels::toString(Decibels::gainToDecibels(peak))+(peak>1?" / OVER":"")+"\n"+dir.getFullPathName();
+    result = "Exported "+String(count)+(mp3?" MP3":ogg?" OGG":" WAV")+" / peak "+Decibels::toString(Decibels::gainToDecibels(peak))+(peak>1?" / OVER":"")+"\n"+dir.getFullPathName();
   }
 };
 inline PluginDescription isolate(File path, std::vector<PluginDescription> *found = nullptr) {

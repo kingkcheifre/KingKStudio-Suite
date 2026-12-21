@@ -7,10 +7,10 @@ using System.Windows.Forms;
 using System.Security.Cryptography;
 using System.Collections.Generic;
 
-[assembly: System.Reflection.AssemblyFileVersion(SuiteRelease.Version + ".0")]
-[assembly: System.Reflection.AssemblyInformationalVersion(SuiteRelease.Version)]
+[assembly: System.Reflection.AssemblyVersion("2.0.39.0")]
+[assembly: System.Reflection.AssemblyFileVersion("2.0.39.0")]
 class Patcher {
- const string Version=SuiteRelease.Version;
+ const string Version="2.0.39";
  // Only public RSA material may be provisioned here. An empty pin intentionally fails closed.
  static string Publisher="";
  static System.Version Parse(string value){
@@ -46,31 +46,12 @@ class Patcher {
  static void Validate(){
   string marker=Path.Combine(root,"Crown.channel");
   Safe(marker);Safe(vault);Safe(journal);
-  Directory.CreateDirectory(vault);
-  if(!File.Exists(journal))Require(File.ReadAllText(marker).Trim()=="KingKStudio.Crown|"+Current(),"Not a compatible isolated Crown installation.");
+  Require(File.ReadAllText(marker).Trim()=="KingKStudio.Crown|"+Version,"Not a compatible isolated Crown installation.");
   foreach(var s in targets){
    string p=Path.Combine(root,s);Safe(p);
    if(File.Exists(p))using(var f=File.Open(p,FileMode.Open,FileAccess.ReadWrite,FileShare.None)){}
   }
- }
- static void SetInstalled(string version){
-  Parse(version);
-#if !TEST
-  var info=System.Diagnostics.FileVersionInfo.GetVersionInfo(Path.Combine(root,targets[2]));
-  Require(info.FileVersion==version&&info.ProductVersion==version,"DAW version mismatch.");
-  string installed=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),@"KingKStudio\Suite2");
-  if(String.Equals(installed,root,StringComparison.OrdinalIgnoreCase)){
-   using(var hive=Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.CurrentUser,Microsoft.Win32.RegistryView.Registry64))
-   using(var key=hive.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\KingKStudio.Suite.Crown.2_is1",true)){
-    Require(key!=null&&String.Equals(Convert.ToString(key.GetValue("InstallLocation")).TrimEnd('\\'),root,StringComparison.OrdinalIgnoreCase),"Incorrect installation.");
-    key.SetValue("DisplayName","KingKStudio Suite v"+version+" \u2014 The Crown Update");
-    key.SetValue("DisplayVersion",version);
-   }
-  }
-#endif
-  string marker=Path.Combine(root,"Crown.channel"),tmp=marker+"."+Guid.NewGuid().ToString("N");
-  try{File.WriteAllText(tmp,"KingKStudio.Crown|"+version+"\n");File.Replace(tmp,marker,null);}
-  finally{if(File.Exists(tmp))File.Delete(tmp);}
+  Directory.CreateDirectory(vault);
  }
  static string Local(string id){Guid g;Require(Guid.TryParseExact(id,"N",out g),"Invalid backup reference");string p=Path.Combine(vault,id);Safe(p);return p;}
  static string[][] Read(string text){
@@ -80,7 +61,6 @@ class Patcher {
   Require(header.Length==4&&header[0]=="KingKStudio.Crown"&&Parse(header[2])>Parse(header[1])&&Parse(header[1])>=Parse(Version),"Invalid channel or downgrade.");
   var rows=lines.Skip(1).Select(x=>x.Split('|')).ToArray();
   foreach(var r in rows)Require(r.Length==3&&targets.Contains(r[0])&&r[1].Length==64&&r[2].Length==64&&r[1]!=r[2],"Unsupported component or invalid digest");
-  Require(rows.Any(x=>x[0]==targets[2]),"A release must include its versioned DAW.");
   Require(rows.Select(x=>x[0]).Distinct().Count()==rows.Length,"Duplicate component");return rows;
  }
  static void Replace(string src,string dest,string hash){
@@ -98,7 +78,6 @@ class Patcher {
   }
   if(!recovery)File.WriteAllText(journal,id);
   foreach(var r in rows){string p=Path.Combine(root,r[0]);if(Hash(p)!=r[1])Replace(Path.Combine(dir,Path.GetFileName(p)),p,r[1]);}
-  SetInstalled(text.Split('|')[1]);
   File.Delete(Path.Combine(dir,"active"));File.Delete(journal);
  }
  static volatile bool cancel;
@@ -162,7 +141,6 @@ class Patcher {
        string dst=Path.Combine(root,r[0]);Require(Hash(dst)==r[1],"Component changed during patch");
        Replace(Path.Combine(dir,Path.GetFileName(dst)+".new"),dst,r[2]);
       }
-      SetInstalled(header[2]);
       File.WriteAllText(Path.Combine(dir,"active"),header[2]);File.Delete(journal);
     }catch{Restore(id,true);throw;}
     foreach(var r in rows)File.Delete(Path.Combine(dir,Path.GetFileName(r[0])+".new"));
@@ -179,19 +157,6 @@ class Patcher {
   return Apply(file)?"Patch installed and verified.":"Cancelled.";
  }
  [STAThread] static int Main(string[] args){
-  if(args.Length>0&&args[0]=="--discover")return Stable.Discover(args);
-#if TEST
-  if(args.Length==2&&args[0]=="--fixture"){Console.WriteLine(Stable.Upgrade(File.ReadAllText(args[1]),Version)??"Current "+Version);return 0;}
-  if(args.Length==1&&args[0]=="--online"){Console.WriteLine(Stable.Upgrade(Stable.Query(),Version)??"Current "+Version);return 0;}
-#endif
-  string startupJson=null;
-  if(args.Length==1 && args[0]=="--startup"){
-   try{
-    startupJson=Stable.Query();
-    if(Stable.Upgrade(startupJson,Version)==null)return 0;
-   }catch{return 0;}
-   args=new string[0];
-  }
   using(var m=new System.Threading.Mutex(false,"Local\\KingKStudioCrownUpdate")){
    if(!m.WaitOne(0))return 2;
    Application.EnableVisualStyles();
@@ -200,27 +165,9 @@ class Patcher {
     if(args.Length==2&&Path.GetFileName(args[0])=="cancel.kkpatch")report=delegate(int pc,string message){if(pc>0&&pc<=90)cancel=true;};
     if(args.Length==2){Publisher=File.ReadAllText(args[1]);Console.WriteLine(Run(args[0]));return 0;}
 #endif
-    if(args.Length==0){
-      var check=new Form{Text="KingKStudio / Updates",ClientSize=new Size(510,204),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen,BackColor=Color.FromArgb(27,29,34),ForeColor=Color.Gainsboro,Font=new Font("Segoe UI",10)};
-      var information=new Label{Text="Checking stable releases on GitHub...",Bounds=new Rectangle(20,52,475,30)};
-      var install=new Button{Text="Update Now",Enabled=false,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(20,92,220,40)};
-      var local=new Button{Text="Offline packages...",FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(260,92,220,40)};
-      bool offline=false;
-      local.Click+=delegate{offline=true;check.Close();};
-      check.Controls.AddRange(new Control[]{new Label{Text="KINGK STUDIO    /    CROWN v"+Version,ForeColor=Color.FromArgb(232,190,120),AutoSize=true,Location=new Point(20,15),Font=new Font("Segoe UI",13,FontStyle.Bold)},information,install,local});
-      Stable.Bind(check,information,install,local,delegate{
-        var installed=File.ReadAllText(Path.Combine(root,"Crown.channel")).Trim();
-        Require(installed.StartsWith("KingKStudio.Crown|"),"Unknown channel");
-        var v=Parse(installed.Split('|')[1]).ToString();
-        Require(System.Diagnostics.FileVersionInfo.GetVersionInfo(Path.Combine(root,targets[2])).FileVersion==v,"Version mismatch");
-        return v;
-      },startupJson);
-      Application.Run(check);
-      if(!offline)return 0;
-    }
     var window=new Form{Text="KingKStudio   /   Offline updates",ClientSize=new Size(510,231),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen,Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),BackColor=Color.FromArgb(27,29,34),ForeColor=Color.Gainsboro,Font=new Font("Segoe UI",10)};
     window.Controls.Add(new Label{Text="KINGKSTUDIO    /    CROWN   /   OFFLINE",ForeColor=Color.FromArgb(232,190,120),AutoSize=true,Location=new Point(22,16),Font=new Font("Segoe UI",13,FontStyle.Bold)});
-    window.Controls.Add(new Label{Text="Close the DAW and hosts before applying changes.\\nSigned local packages only.".Replace("\\n","\n"),AutoSize=true,Location=new Point(22,54)});
+    window.Controls.Add(new Label{Text="Close the DAW and hosts before applying changes.\\nOnline checks are disabled for private review.".Replace("\\n","\n"),AutoSize=true,Location=new Point(22,54)});
     owner=window;
     bool running=false;
     var status=new Label{Text="Local packages only",Bounds=new Rectangle(22,161,345,24)};
@@ -257,4 +204,3 @@ class Patcher {
   }
  }
 }
-

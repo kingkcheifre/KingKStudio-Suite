@@ -135,10 +135,7 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
       persist();
     };
     catalogButton.setTooltip("Expand Your Studio / Cabinet IRs, kits, plugins and developer resources");
-    catalogButton.onClick=[this]{
-      auto file=File::getSpecialLocation(File::currentExecutableFile).getSiblingFile("Catalog.html");
-      if(file.existsAsFile())file.startAsProcess();else d.message="Catalog.html missing from DAW installation";
-    };
+    catalogButton.onClick=[this]{d.showStudioGuide();};
     addFileButton.onClick=[this]{
       if(d.scan||d.job)return;
       picker=std::make_unique<FileChooser>("Choose a trusted x64 VST2 DLL or VST3 bundle",File{},"*.dll;*.vst3");

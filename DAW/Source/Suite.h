@@ -28,6 +28,32 @@ inline void save(String name, int index) {
 }
 const Colour white(0xfff3f2fa), muted(0xffb8b7c6), base(0xff101015), well(0xff0b0c11), steel(0xff34343f);
 struct Style : LookAndFeel_V4 {
+  void drawButtonText(Graphics& g,TextButton& b,bool hot,bool down) override {
+    auto s=b.getButtonText();
+    if(b.getComponentID()=="window-caption"){
+      auto r=b.getLocalBounds().toFloat().reduced(7,5);float x=r.getCentreX(),y=r.getCentreY();
+      g.setColour(b.isMouseOver()?accent:white);Path p;int k=int(b.getProperties()["captionKind"]);
+      if(k==0){p.startNewSubPath(x-4,y+2);p.lineTo(x+4,y+2);}
+      else if(k==1){g.drawRect(Rectangle<float>(x-4,y-4,8.f,8.f),1.4f);return;}
+      else{p.startNewSubPath(x-4,y-4);p.lineTo(x+4,y+4);p.startNewSubPath(x+4,y-4);p.lineTo(x-4,y+4);}
+      g.strokePath(p,PathStrokeType(1.5f));return;
+    }
+    if(!s.endsWith("  >")){LookAndFeel_V4::drawButtonText(g,b,hot,down);return;}
+    s=s.dropLastCharacters(3);
+    auto r=b.getLocalBounds();g.setColour(b.findColour(b.getToggleState()?TextButton::textColourOnId:TextButton::textColourOffId));
+    g.setFont(getTextButtonFont(b,b.getHeight()));
+    g.drawFittedText(s,r.withTrimmedRight(17).reduced(3,0),Justification::centred,1,.8f);
+    float x=float(r.getRight()-11),y=r.getCentreY()-1.f;
+    Path p;p.startNewSubPath(x-4,y-1);p.lineTo(x,y+3);p.lineTo(x+4,y-1);
+    g.strokePath(p,PathStrokeType(1.6f,PathStrokeType::curved,PathStrokeType::rounded));
+  }
+  void drawDocumentWindowTitleBar(DocumentWindow& w,Graphics& g,int width,int height,int titleX,int titleW,const Image*,bool) override {
+    auto r=Rectangle<float>(0,0,float(width),float(height));
+    finish(g,r,Colour(0xff292b35),4);
+    g.setColour(accent);g.fillRect(0,height-2,width,1);
+    g.setFont(font(16,true));g.setColour(white);
+    g.drawFittedText(w.getName(),titleX,0,titleW,height,Justification::centredLeft,1,.8f);
+  }
   // Opaque hardware finish. No window or screen sampling in plug-ins.
   static void finish(Graphics& g, Rectangle<float> r, Colour body, float radius, bool pushed=false) {
     if(r.getWidth()<3||r.getHeight()<3)return;
@@ -95,9 +121,9 @@ struct Style : LookAndFeel_V4 {
                                                          BinaryData::ChakraPetch_ttfSize);
   Colour accent{0xffb78aff};
   Font font(float n, bool title = false) { return Font(FontOptions(title ? main : text).withHeight(n)); }
-  void theme(int i) {
+  void theme(int i, Colour overrideAccent = {}) {
     const uint32 hues[] = {0xffe8be78, 0xff6dcaff, 0xffff637d, 0xffba8aff, 0xff62dcba, 0xffc6d2ea};
-    accent = Colour(hues[i]);
+    accent = overrideAccent.isTransparent() ? Colour(hues[jlimit(0,5,i)]) : overrideAccent;
     setColour(Slider::trackColourId, accent);
     setColour(Slider::rotarySliderFillColourId, accent);
     setColour(Slider::thumbColourId, white);
@@ -195,6 +221,54 @@ struct Style : LookAndFeel_V4 {
     g.setFont(font(13));
     g.setColour(muted);
     g.drawText("KINGKSTUDIO    /    " + code, 20, y, 204, 21, Justification::centredLeft, false);
+  }
+};
+// Used only by the Royal and Crown effect editors, independently of host chrome.
+struct FxStyle : Style {
+  int identity;
+  explicit FxStyle(int id):identity(id){}
+  void theme(int dawTheme) {
+    // Variations of the established violet, blue, crimson and emerald palettes.
+    static constexpr uint32 palette[]={0xffb78aff,0xffef86ac,0xff62dcba,0xff6dcaff,
+      0xffba8aff,0xff64d6c6,0xff79aaff,0xffdc86cc,0xff6dcaff,
+      0xffa492ef,0xff62c6a5,0xff829fff};
+    auto local=Colour(palette[jlimit(0,11,identity)]);
+    Style::theme(dawTheme);
+    Style::theme(dawTheme,local.interpolatedWith(accent,.06f));
+    setColour(ComboBox::backgroundColourId,panelBody());
+    setColour(TextButton::buttonColourId,panelBody());
+  }
+  Colour tint() const {
+    return Colour::fromHSV(accent.getHue(),.52f,.36f,1.f);
+  }
+  Colour panelBody() const {
+    return Colour(0xff25272f).interpolatedWith(tint(),.32f);
+  }
+  void fillUnder(Graphics& g,const Path& line,float baseline,Rectangle<float> plot,float opacity=.30f) const {
+    if(line.isEmpty()||plot.isEmpty())return;
+    Graphics::ScopedSaveState state(g);g.reduceClipRegion(plot.toNearestInt());
+    Path fill(line);auto end=line.getCurrentPosition();
+    fill.lineTo(end.x,baseline);fill.lineTo(line.getBounds().getX(),baseline);fill.closeSubPath();
+    g.setGradientFill(ColourGradient(accent.withAlpha(opacity),0,plot.getY(),
+                                     accent.withAlpha(.025f),0,plot.getBottom(),false));
+    g.fillPath(fill);
+  }
+  void surface(Graphics& g,Rectangle<float> r,float radius=0,bool panel=false) const {
+    if(r.isEmpty())return;
+    Graphics::ScopedSaveState state(g);
+    auto charcoal=panel?Colour(0xff24262e):Colour(0xff181a20);
+    auto deep=charcoal.interpolatedWith(tint(),panel?.43f:.48f).darker(.10f);
+    ColourGradient gradient(charcoal,r.getX(),r.getY(),deep,r.getRight(),r.getBottom(),false);
+    gradient.addColour(.48,charcoal.interpolatedWith(tint(),.20f));
+    g.setGradientFill(gradient);g.fillRoundedRectangle(r,radius);
+  }
+  void drawButtonBackground(Graphics& g,Button& b,const Colour& c,bool hot,bool down) override {
+    Style::drawButtonBackground(g,b,c,hot,down);
+    Graphics::ScopedSaveState state(g);auto r=b.getLocalBounds().toFloat().reduced(2);
+    if(r.isEmpty())return;
+    g.setGradientFill(ColourGradient(tint().withAlpha(.10f),r.getX(),r.getY(),
+                                    tint().withAlpha(.22f),r.getRight(),r.getBottom(),false));
+    g.fillRoundedRectangle(r,3);
   }
 };
 } // namespace Suite

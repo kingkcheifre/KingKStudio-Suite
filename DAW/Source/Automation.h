@@ -16,15 +16,99 @@ void makeCurve(int dest,int kind){
   a.row=jmin(511,a.row);first=jmax(0,a.row-1);origin=a.start;
   song.envelopes.push_back(a);changed();openView(0);
 }
+// Audio clips expose their own pre-insert gain; patterns expose their
+// instrument channel volume because a pattern instance has no audio gain.
+bool createClipAutomation(bool audio,int index,int target=-1){
+  if(recording()||job)return false;
+  double start=0,duration=0;int row=-1;
+  if(audio){
+    if(!isPositiveAndBelow(index,int(song.lanes.size()))||!song.lanes[index].data)return false;
+    auto& l=song.lanes[index];target=index;start=l.start;duration=l.length();row=l.playlistRow;
+  }else{
+    if(!isPositiveAndBelow(index,int(song.clips.size())))return false;
+    auto& c=song.clips[index];auto sources=clipSources(false,index);
+    if(sources.empty()){message="Assign an instrument to the pattern first.";return false;}
+    if(target<0)target=sources.front();
+    if(std::find(sources.begin(),sources.end(),target)==sources.end())return false;
+    start=c.start;duration=song.length(c);row=c.track;
+  }
+  if(!isPositiveAndBelow(target,int(song.lanes.size()))||duration<.001)return false;
+  auto occupied=[&](int r){
+    for(auto& c:song.clips)if(c.track==r)return true;
+    for(auto& l:song.lanes)if(l.data&&l.playlistRow==r)return true;
+    for(auto& a:song.envelopes)if(a.row==r)return true;
+    return false;
+  };
+  int next=jmax(0,row+1);while(next<512&&occupied(next))++next;
+  if(next>=512){message="No free Playlist track for automation.";return false;}
+  remember();Envelope a;a.start=start;a.duration=duration;a.row=next;a.kind=audio?4:0;
+  bindCurve(a,target);
+  if(audio){
+    a.name=song.lanes[target].name+" / Clip volume";
+    double value=jlimit(0.,1.,(song.lanes[target].clipGain+60.)/84.);
+    a.points={{0,value},{1,value}};
+  }
+  song.envelopes.push_back(a);
+  first=jmax(0,next-1);origin=start;changed();openView(0);return true;
+}
+void clipAutomationMenu(PopupMenu& m,bool audio,int index){
+  auto sources=clipSources(audio,index);
+  if(sources.size()<=1){m.addItem(31,"Create Automation Clip",!sources.empty());return;}
+  PopupMenu choices;
+  for(int i:sources)choices.addItem(30000+i,song.lanes[i].name+" / Volume");
+  m.addSubMenu("Create Automation Clip",choices);
+}
+struct CurveTarget { Envelope target; String label; };
+std::vector<CurveTarget> curveTargets(){
+  std::vector<CurveTarget> out;
+  for(int i=-1;i<int(song.lanes.size());++i){
+    String channel=i<0?"Master":String(i+1)+"  "+song.lanes[i].name;
+    auto add=[&](int kind,String label,int native=-1,Slot* fx=nullptr,HostedAudioProcessorParameter* p=nullptr){
+      Envelope a;a.kind=kind;bindCurve(a,i);a.native=native;
+      a.name=channel+" / "+label;
+      if(fx&&p){a.plugin=fx->token;a.parameter=p->getParameterID();}
+      out.push_back({a,a.name});
+    };
+    add(0,"Volume");add(1,"Pan");
+    if(i>=0&&song.lanes[i].data)add(4,"Clip volume");
+    for(int j=0;j<Comp::Count;++j)add(2,"Compressor / "+String(Comp::spec[j].label),j);
+    for(auto& fx:(i<0?song.masterSpace:song.lanes[i].rack)->slots)if(auto* plug=fx->plugin.get())
+      for(int j=0;j<plug->getParameters().size();++j){
+        auto* p=plug->getHostedParameter(j);
+        if(p&&p->isAutomatable()&&!p->isMetaParameter()&&p->getParameterID().isNotEmpty())
+          add(3,fx->desc.name+" / "+p->getName(52),-1,fx.get(),p);
+      }
+  }
+  return out;
+}
+bool reassignCurve(int index,const Envelope& target){
+  if(recording()||job||!isPositiveAndBelow(index,int(song.envelopes.size())))return false;
+  if(target.rack!="MASTER"&&number(target.rack)==0)return false;
+  remember();auto& e=song.envelopes[index];
+  // All curves are normalized. Keep their shape while mapping into the new
+  // parameter's own range in the existing automation DSP.
+  e.kind=target.kind;e.rack=target.rack;e.name=target.name;e.native=target.native;
+  e.plugin=target.plugin;e.parameter=target.parameter;
+  changed();return true;
+}
 void curveMenu(int ix){
-  auto& a=song.envelopes[ix];PopupMenu m,targets;
+  auto& a=song.envelopes[ix];PopupMenu m;
   m.addItem(1,"Mute",true,a.mute);m.addItem(2,"Duplicate independently");
   m.addItem(3,"Invert");m.addItem(4,"Reset");m.addItem(5,"Delete");
   for(int k=0;k<3;k++)m.addItem(6+k,StringArray{"Linear","Smooth","Stepped"}[k],true,a.curve==k);
-  targets.addItem(100,"0   Master",true,a.rack=="MASTER");
-  int id=101;for(auto& l:song.lanes){targets.addItem(id,String(id-100)+"   "+l.name,true,l.rack->id==a.rack);id++;}
-  if(a.kind<3)m.addSubMenu("Mixer destination",targets);editActions(m,2,ix);
-  menu(m,[this,ix](int op){
+  auto choices=curveTargets();
+  PopupMenu destinations,group;String last,groupName;
+  for(int j=0;j<int(choices.size());++j){
+    auto& t=choices[j];auto channel=t.target.rack;
+    if(channel!=last&&last.isNotEmpty()){destinations.addSubMenu(groupName,group);group=PopupMenu();}
+    if(channel!=last){last=channel;int n=number(channel);groupName=n?String(n)+"  "+song.lanes[n-1].name:"Master";}
+    group.addItem(40000+j,t.label.fromFirstOccurrenceOf(" / ",false,false),true,
+      a.rack==t.target.rack&&a.kind==t.target.kind&&a.native==t.target.native&&a.plugin==t.target.plugin&&a.parameter==t.target.parameter);
+  }
+  if(last.isNotEmpty())destinations.addSubMenu(groupName,group);
+  m.addSubMenu("Change controlled parameter",destinations);editActions(m,2,ix);
+  menu(m,[this,ix,choices](int op){
+    if(op>=40000&&op<40000+int(choices.size())){reassignCurve(ix,choices[op-40000].target);return;}
     if(op>=700){arrangeCommand(op);return;}
     if(!op||!isPositiveAndBelow(ix,int(song.envelopes.size())))return;
     remember();auto& e=song.envelopes[ix];
@@ -32,7 +116,6 @@ void curveMenu(int ix){
     if(op==3)for(auto& p:e.points)p.y=1-p.y;
     if(op==4)e.points={{0,.5},{1,.5}};
     if(op>=6&&op<=8)e.curve=op-6;
-    if(op>=100&&op-101<int(song.lanes.size()))bindCurve(e,op-101);
     if(op==2){auto copy=e;copy.start+=copy.duration;song.envelopes.push_back(copy);}
     if(op==5)song.envelopes.erase(song.envelopes.begin()+ix);
     changed();
@@ -70,6 +153,7 @@ bool curveDown(const MouseEvent& e,int rowIndex,double at){
   for(int i=int(song.envelopes.size());--i>=0;){
     auto& a=song.envelopes[i];
     if(a.row!=rowIndex||at<a.start||at>a.start+a.duration)continue;
+    if(e.mods.isRightButtonDown()){curveMenu(i);return true;}
     int y=curveY(rowIndex);
     if(e.y<y+18&&(e.x<curveX(a.start)+18||e.mods.isRightButtonDown())){curveMenu(i);return true;}
     remember();automationDrag=i;automationStart=a.start;

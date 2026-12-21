@@ -15,6 +15,96 @@ int checks() {
       errors++;
     fflush(stdout);
   };
+  if(SystemStats::getEnvironmentVariable("KKD_MIX213","")=="1"){
+    p.enableAllBuses();p.prepareToPlay(48000,512);p.outputs(true);p.human=0;
+    Buf out(26,512);
+    auto render=[&](int id,int preset){
+      p.reset();p.selectMix(preset);double energy=0;
+      for(int block=0;block<8;block++){
+        MidiBuffer events;if(!block)p.preview=id|(115<<8);p.processBlock(out,events);
+        for(int c=0;c<2;c++)energy+=out.getRMSLevel(2*destination04(id)+c,0,512);
+      }
+      return energy;
+    };
+    auto verify=[&](int id){
+      auto dry=render(id,0);bool ok=dry>0;
+      for(int j=1;j<=7;j++){
+        auto v=render(id,j);ok&=std::isfinite(v)&&v>0&&std::abs(v-dry)>1.e-6;
+      }
+      check(ok&&std::abs(render(id,0)-dry)<1.e-6,"split dry and seven profiles "+String(id));
+    };
+    check(p.lib->count==360,"factory content");
+    {
+      View view(p);view.tab=1;view.id=9;view.page=1;view.refresh();
+      auto* choice=view.mixChoice;
+      bool ok=choice&&choice->getNumItems()==8&&choice->getName()=="Mixer Preset";
+      if(ok){
+        for(auto* item:view.items)if(item!=choice&&item->getBounds().intersects(choice->getBounds()))ok=false;
+        choice->setSelectedItemIndex(1,sendNotificationSync);view.refresh();
+        int controls=0;
+        for(auto* item:view.items)if(auto* s=dynamic_cast<Slider*>(item);s&&s->getProperties().contains("mixKey")){
+          auto& props=s->getProperties();int i=props["strip"],k=props["mixKey"];
+          ok&=std::abs(s->getValue()-p.mix[i].p[k])<.001;
+          if(i==9)controls|=1<<k;
+        }
+        ok&=controls==127&&p.mix[9].p[Gain]==-3&&p.mix[9].p[Pan]<-.4f;
+      }
+      check(ok,"Mixer dropdown and seven actual strip controls");
+    }
+    for(int id:{0,2,9,14}){
+      p.selectMix(1);p.reset();double total=0,early=0,body=0,low=0,air=0,lf=0,hf=0,pk=0;
+      std::array<double,300> decay{};
+      for(int n=0;n<300;n++){
+        MidiBuffer events;if(!n)p.preview=id|(115<<8);p.processBlock(out,events);
+        for(int j=0;j<512;j++){
+          double v=out.getSample(2*destination04(id),j);
+          lf+=.025842*(v-lf);hf+=.466512*(v-hf);
+          low+=lf*lf;air+=(v-hf)*(v-hf);total+=v*v;decay[n]+=v*v;pk=jmax(pk,std::abs(v));
+          if(n*512+j<960)early+=v*v;else if(n*512+j<5760)body+=v*v;
+        }
+      }
+      int last=300;double tail=0;while(last&&tail<.01*total)tail+=decay[--last];
+      printf("Modern %d peak %.3f low/total %.3f air/total %.3f attack/body %.2f dB decay %.0f ms\n",id,pk,low/total,air/total,10*log10(5*early/body),last*512/48.);
+      check(pk>0&&pk<1&&std::isfinite(total),"modern return headroom "+String(id));
+    }
+    for(int id:{0,2,9,14})verify(id);
+    auto imported=std::make_shared<Sample>();
+    if(imported->read(p.lib->s[2][0][0]->file)){
+      p.zones[2].push_back({imported,1,127,false,0,1,0});verify(2);
+    }else check(false,"sample import");
+    p.selectMix(5);p.mix[2].p[Gain]=-4.5f;p.mix[2].p[Drive]=.19f;MemoryBlock state;p.getStateInformation(state);
+    p.selectMix(1);p.setStateInformation(state.getData(),int(state.getSize()));
+    check(p.mixReady==5&&p.mix[2].bus==2&&!p.zones[2].empty(),"recall mix, import and routing");
+    check(p.mix[2].p[Gain]==-4.5f&&p.mix[2].p[Drive]==.19f,"manual controls survive preset recall");
+    p.factory(0);auto xml=p.state();xml->removeAttribute("mixReady");p.recall(*xml);
+    auto old=p.state();old->setAttribute("mixReady",1);float original=p.mix[0].p[Gain];p.recall(*old);
+    auto saved=p.state();p.recall(*saved);
+    check(std::abs(p.mix[0].p[Gain]-original+2)<.001,"old preset offset applied exactly once");
+    p.recall(*xml);
+    check(p.mixReady==-1,"legacy mix unchanged");
+    p.outputs(false);p.reset();p.preview=2;MidiBuffer midi;p.processBlock(out,midi);
+    check(out.getMagnitude(0,0,512)>0,"stereo output");
+    return errors;
+  }
+  if(SystemStats::getEnvironmentVariable("KKD_FIRST_HIT","")=="1"){
+    p.prepareToPlay(48000,512);p.outputs(false);
+    for(int size:{192,480,1024}){
+      Buf buf(2,size);float floor=1;
+      for(int i=0;i<16;++i){
+        p.silence();MidiBuffer midi;
+        if(i%2==0)midi.addEvent(MidiMessage::allNotesOff(1),0);
+        if(i%3==0)midi.addEvent(MidiMessage::allSoundOff(1),0);
+        p.preview=2|(100<<8);
+        p.processBlock(buf,midi);
+        float level=buf.getMagnitude(0,size);
+        midi.clear();
+        for(int j=0;j<8;++j){p.processBlock(buf,midi);level=jmax(level,buf.getMagnitude(0,size));}
+        floor=jmin(floor,level);
+      }
+      check(floor>.0001f,"snare minimum across 16 stopped resets "+String(size)+" samples "+String(floor));
+    }
+    return errors;
+  }
   auto local=SystemStats::getEnvironmentVariable("KKD_TEST_KIT","");
   if(local.isNotEmpty()){
     auto plan=scanFolder(File(local));

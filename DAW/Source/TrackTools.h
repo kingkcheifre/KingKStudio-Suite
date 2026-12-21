@@ -18,8 +18,7 @@ void trackPrint(int i,bool freeze,bool range){
   job=std::make_unique<Export>(copy,folder,false,roundToInt(engine.sr),32,0.);
   job->one=i;job->cache=freeze;
   if(range){job->begin=song.inPoint;job->finish=song.outPoint;}
-  for(auto* c:getChildren())c->setVisible(false);
-  cancelJob.setVisible(true);job->startThread();
+  startRender();
 }
 void printDone(){
   auto& task=*job;int i=task.one;Lane audio;audio.file=task.printFile;

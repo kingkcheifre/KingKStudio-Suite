@@ -48,12 +48,14 @@ struct ChannelEQ {
 };
 struct ClipParams {
   double speed = 1, stretch = 1, pitch = 0, width = 1, balance = 0, trem = 0, autoPan = 0, hz = 4;
-  bool invert = false, normal = false, sync = false, bypass = false;
+  bool invert = false, normal = false, sync = false, bypass = false, rateStretch = false;
 };
 #include "MixReading.h"
 #include "Comp.h"
 #include "CrownBands.h"
 struct Lane {
+  bool hiddenInstrument=false;
+  bool kitMainMuted=false; // Legacy split: mute applied only to VST output pair zero.
   int alignSamples=0;
   String keySource;
   File printPath; Audio printed; double printRate=0;
@@ -68,7 +70,7 @@ struct Lane {
   double duration() const { return data ? data->getNumSamples() / rate : 0.; }
   int playlistRow = -1;
   String autoLabel;
-  String name, kind = "audio", pattern, bus, send, parent;
+  String name, kind = "audio", pattern, bus, send, parent, sampleOwner;
   int pair = 0;
   double offset = 0, trim = 0, fadeIn = 0, fadeOut = 0;
   // Preserve the source clock and any ramps crossing a non-destructive cut.
@@ -77,10 +79,20 @@ struct Lane {
     if (edit.bypass) return 1;
     double a = fadeIn > 0 ? jlimit(0., 1., (t + fadeLead) / fadeIn) : 1.;
     double b = fadeOut > 0 ? jlimit(0., 1., (length() - t + fadeTrail) / fadeOut) : 1.;
+    if(sampleAdsr){
+      double t0=t,env=attack>0?jmin(1.,t0/attack):1.;
+      if(t0>attack&&decay>0)env=1.-(1.-sustain)*jmin(1.,(t0-attack)/decay);
+      else if(t0>attack&&decay==0)env=sustain;
+      if(release>0)env*=jlimit(0.,1.,(length()-t0)/release);
+      return a*b*env;
+    }
     return a*b;
   }
   float ramp = 0, wet = 0, clipGain = 0;
   bool reverse = false;
+  bool sampleAdsr=false;
+  double attack=0,decay=0,sustain=1,release=0,sampleFilterHz=0,sampleResonance=.707;
+  int sampleFilterType=-1;
   std::shared_ptr<Rack> rack = std::make_shared<Rack>();
   File file;
   Audio data;
@@ -88,6 +100,7 @@ struct Lane {
   float gain = 0, pan = 0;
   bool mute = false, solo = false;
   int height = 0, colour = 0, mixerColour = -1;
+  uint32_t mixerTint = 0;
   std::vector<float> peaks;
   double length() const { return trim > 0 ? trim : data ? jmax(0., duration() - offset) / ratio() : 0.; }
   void analyse() {
@@ -103,17 +116,91 @@ struct Lane {
     }
   }
 };
+// A source can have many independently edited clips. Explicit sample copies
+// retain their own identity even when they reference the same file.
+inline bool sameProjectAudio(const Lane& a,const Lane& b) {
+  if(!a.data||!b.data)return false;
+  if(a.sampleOwner.isNotEmpty()||b.sampleOwner.isNotEmpty())
+    return a.sampleOwner.isNotEmpty()&&a.sampleOwner==b.sampleOwner;
+  if(a.file!=File()||b.file!=File())return a.file!=File()&&a.file==b.file;
+  return a.data==b.data;
+}
+inline std::vector<int> projectAudioAssets(const std::vector<Lane>& lanes) {
+  std::vector<int> result;
+  for(int i=0;i<int(lanes.size());++i)if(lanes[i].data&&lanes[i].playlistRow>=0){
+    if(std::none_of(result.begin(),result.end(),[&](int j){return sameProjectAudio(lanes[i],lanes[j]);}))result.push_back(i);
+  }
+  return result;
+}
+// Beat Map sample edits are stored on the channel, never in the source file.
+inline void prepareSampleFilter(Lane& l){
+  if(!l.data||l.sampleFilterHz<=0)return;
+  auto filtered=std::make_shared<Buffer>(*l.data);
+  float alpha=float(1.-std::exp(-MathConstants<double>::twoPi*l.sampleFilterHz/l.rate));
+  for(int ch=0;ch<filtered->getNumChannels();++ch){
+    auto* data=filtered->getWritePointer(ch);
+    if(l.sampleFilterType<0){float state=0;
+      for(int i=0;i<filtered->getNumSamples();++i){state+=alpha*(data[i]-state);data[i]=state;}
+    }else{
+      double w=MathConstants<double>::twoPi*jmin(l.sampleFilterHz,l.rate*.47)/l.rate,c=std::cos(w),a=std::sin(w)/(2*jlimit(.5,10.,l.sampleResonance));
+      double b0,b1,b2;
+      if(l.sampleFilterType==1){b0=(1+c)/2;b1=-(1+c);b2=b0;}
+      else if(l.sampleFilterType==2){b0=a;b1=0;b2=-a;}
+      else{b0=(1-c)/2;b1=1-c;b2=b0;}
+      double a1=-2*c/(1+a),a2=(1-a)/(1+a);b0/=1+a;b1/=1+a;b2/=1+a;
+      double z1=0,z2=0;for(int i=0;i<filtered->getNumSamples();++i){double x=data[i],y=b0*x+z1;
+        z1=b1*x-a1*y+z2;z2=b2*x-a2*y;data[i]=float(y);}
+    }
+  }
+  l.data=filtered;l.analyse();
+}
+inline void applyBeatSample(ValueTree c, Lane& l) {
+  if(!c.getProperty("sampleEdited",false)||!l.data)return;
+  l.offset=jlimit(0.,l.duration(),double(c.getProperty("sampleStart",0.)));
+  double end=double(c.getProperty("sampleEnd",0.));
+  l.reverse=bool(c.getProperty("sampleReverse",false));
+  l.edit.normal=bool(c.getProperty("sampleNormal",false));
+  l.edit.pitch=jlimit(-24.,24.,double(c.getProperty("samplePitch",0.)));
+  l.fadeIn=jmax(0.,double(c.getProperty("sampleFadeIn",0.)));
+  l.fadeOut=jmax(0.,double(c.getProperty("sampleFadeOut",0.)));
+  // Short declick fades are independent of the user-drawn fades.
+  int declick=jlimit(0,3,int(c.getProperty("sampleDeclick",0)));
+  const double declickTimes[]={0.,.002,.005,.010};
+  l.fadeIn=jmax(l.fadeIn,declickTimes[declick]);
+  l.fadeOut=jmax(l.fadeOut,declickTimes[declick]);
+  l.sampleAdsr=bool(c.getProperty("sampleEnv",false));
+  l.attack=jmax(0.,double(c.getProperty("sampleAttack",0.)));
+  l.decay=jmax(0.,double(c.getProperty("sampleDecay",0.)));
+  l.sustain=jlimit(0.,1.,double(c.getProperty("sampleSustain",1.)));
+  l.release=jmax(0.,double(c.getProperty("sampleRelease",0.)));
+  l.edit.trem=jlimit(0.,1.,double(c.getProperty("sampleLfo",0.)));
+  if(int(c.getProperty("sampleLfoDestination",0))==1){
+    l.edit.autoPan=l.edit.trem;l.edit.trem=0;
+  }
+  l.edit.hz=jlimit(.1,20.,double(c.getProperty("sampleRate",4.)));
+  l.edit.stretch=jlimit(.25,4.,double(c.getProperty("sampleStretch",1.)));
+  l.edit.rateStretch=bool(c.getProperty("sampleRateStretch",false));
+  if(end>0)l.trim=jmax(1./l.rate,(jmin(end,l.duration())-l.offset)/l.ratio());
+  if(bool(c.getProperty("sampleFilter",false))){
+    l.sampleFilterHz=jlimit(20.,20000.,double(c.getProperty("sampleCutoff",12000.)));
+    l.sampleFilterType=int(c.getProperty("sampleFilterType",-1));
+    l.sampleResonance=double(c.getProperty("sampleResonance",.707));
+    prepareSampleFilter(l);
+  }
+  if(l.edit.normal)l.analyse();
+}
 struct Instance {
   String pattern;
   int track = 0;
   double start = 0, duration = 0;
   bool muted = false;
   double phaseBeats = 0;
-  String cutGroup;
+  String cutGroup,output;
 };
 struct PlaylistRow {
   String name;
   int colour = -1, height = 0;
+  bool mute=false,solo=false;
 };
 struct Envelope {
   String plugin,parameter;int native=-1;
@@ -133,7 +220,82 @@ struct Envelope {
     return a->y+(b->y-a->y)*u;
   }
 };
+#include "MixRecall.h"
 struct Song {
+  MixRecall suite;
+  bool switchNative(bool on){
+    if(suite.nativeMoves.empty())return true;
+    std::map<String,std::shared_ptr<Rack>> copies;
+    std::map<String,Insert> slots;
+    auto moves=suite.nativeMoves;
+    for(auto& move:moves){
+      auto lane=std::find_if(lanes.begin(),lanes.end(),[&](auto& l){return l.rack->id==move.rack;});
+      if(lane==lanes.end())continue;
+      auto& rack=copies[move.rack];
+      if(!rack){rack=std::make_shared<Rack>();rack->id=lane->rack->id;rack->rate=lane->rack->rate;
+        rack->split=lane->rack->split;rack->slots=lane->rack->slots;}
+      auto it=std::find_if(rack->slots.begin(),rack->slots.end(),[&](auto& f){return f->token==move.slot;});
+      if(it==rack->slots.end())continue;
+      auto key=move.rack+"/"+move.slot;
+      auto& copy=slots[key];
+      if(!copy){
+        copy=NativeControl::copy(*it,rack->rate>0?rack->rate:44100,rack->split,lane->keySource.isNotEmpty());
+        if(!copy)return false;
+        *it=copy;
+      }
+      auto* p=NativeControl::findParameter(*copy,move.parameter);if(!p)continue;
+      float current=p->getValue();
+      if(std::abs(current-move.value[!on])<1.e-5f)p->setValueNotifyingHost(move.value[on]);
+      else move.value[0]=move.value[1]=current; // Preserve subsequent manual edits.
+    }
+    for(auto& l:lanes)if(auto it=copies.find(l.rack->id);it!=copies.end())l.rack=it->second;
+    suite.nativeMoves=std::move(moves);return true;
+  }
+  void engage(bool on){
+    if(suite.engineerOn==on)return;
+    if(!switchNative(on))return;
+    for(auto& l:lanes)if(auto it=suite.moves.find(l.rack->id);it!=suite.moves.end())
+      it->second[!on].switchTo(l,it->second[on]);
+    MixPoint::exchange(master,suite.level[!on],suite.level[on]);suite.engineerOn=on;
+  }
+  void captureMix(Song before){
+    before.engage(false);suite.moves.clear();suite.engineerOn=true;
+    suite.level[0]=before.master;suite.level[1]=master;
+    auto point=[](const Lane& l){return MixPoint{l.gain,l.pan,l.compression,l.eq,l.comp,l.crown};};
+    for(size_t j=0;j<lanes.size()&&j<before.lanes.size();++j)
+      suite.moves[lanes[j].rack->id]={point(before.lanes[j]),point(lanes[j])};
+  }
+  int studioBefore()const{
+    if(suite.centralMaster)return int(masterSpace->slots.size());
+    int count=0;for(int i=0;i<int(masterSpace->slots.size());i++)if(suite.studioRow<0||masterRow(i)<suite.studioRow)count++;
+    return count;
+  }
+  std::shared_ptr<Rack> masterSpace=std::make_shared<Rack>();
+  // Keep empty rack positions without putting dummy audio processors into the graph.
+  int limiterRow=8;
+  std::map<String,int> masterRows;
+  int masterRow(int i)const{
+    auto it=masterRows.find(masterSpace->slots[i]->token);
+    return it==masterRows.end()?i:it->second;
+  }
+  int rowIndex(int row)const{
+    for(int i=0;i<int(masterSpace->slots.size());++i)if(masterRow(i)==row)return i;
+    return -1;
+  }
+  int guardRow()const{
+    if(limiterRow>=0)return limiterRow;
+    if(guard.enabled){for(int i=8;i>=0;--i)if(rowIndex(i)<0)return i;return 9;}
+    return -1;
+  }
+  int guardBefore()const{
+    if(suite.centralMaster)return -1;
+    int row=guardRow();
+    if(row>=0&&guard.enabled)
+      for(int i=0;i<int(masterSpace->slots.size());++i)if(masterRow(i)>row)return i;
+    if(guard.enabled&&suite.studioOn&&suite.studioRow>row)return int(masterSpace->slots.size());
+    return -1;
+  }
+  GuardSettings finalGuard()const{return guardBefore()<0?guard:GuardSettings{};}
   CrownBands crown;
   Comp comp;
   float width=1,glue=0;
@@ -167,6 +329,7 @@ struct Song {
   bool preRoll = false;
   GuardSettings guard;
   float master = -3;
+  uint32_t masterMixerTint = 0;
   double inPoint = 0, outPoint = 0;
   std::vector<double> markers;
   bool rangeOnly=false;
@@ -187,6 +350,15 @@ struct Library {
   std::map<String, std::weak_ptr<Buffer>> cache;
   std::map<String, double> rates;
   Library() { formats.registerBasicFormats(); }
+  static File resolveMedia(File project,String media,String absolute) {
+    File relative=File::isAbsolutePath(media)?File(media):project.getParentDirectory().getChildFile(media);
+    if(relative.existsAsFile())return relative;
+    if(File::isAbsolutePath(absolute)){
+      File original(absolute);if(original.existsAsFile())return original;
+      return original; // Retain the recorded location for explicit relinking.
+    }
+    return relative;
+  }
   bool read(Lane &l) {
     auto key =
         l.file.getFullPathName() + "@" + String(l.file.getLastModificationTime().toMilliseconds());
@@ -211,8 +383,9 @@ struct Library {
     return true;
   }
   // Write beside the destination, keep a separate copy of every displaced version.
-  bool save(const Song &song, File path) {
-    XmlElement doc("KINGK_SESSION");
+  std::unique_ptr<XmlElement> snapshot(const Song &song, File path) {
+    auto snapshotDoc=std::make_unique<XmlElement>("KINGK_SESSION");
+    auto& doc=*snapshotDoc;
     doc.setAttribute("schema", 4);
     for (auto &[index, r] : song.playlist) {
       auto e = doc.createNewChildElement("PlaylistRow");
@@ -220,6 +393,7 @@ struct Library {
       e->setAttribute("name", r.name);
       e->setAttribute("colour", r.colour);
       e->setAttribute("height", r.height);
+      e->setAttribute("mute",r.mute);e->setAttribute("solo",r.solo);
     }
     for(auto& a:song.envelopes){
       auto* e=doc.createNewChildElement("Envelope");
@@ -234,11 +408,12 @@ struct Library {
     for (auto &c : song.clips) {
       auto e = doc.createNewChildElement("Instance");
       e->setAttribute("pattern", c.pattern);
+      if(c.output.isNotEmpty())e->setAttribute("output",c.output);
       e->setAttribute("track", c.track);
       e->setAttribute("start", c.start);
       e->setAttribute("duration", c.duration);
       e->setAttribute("mute", int(c.muted));
-      if (c.cutGroup.isNotEmpty()) {
+      if (c.cutGroup.isNotEmpty()||c.phaseBeats!=0.) {
         e->setAttribute("phaseBeats", c.phaseBeats);
         e->setAttribute("cutGroup", c.cutGroup);
       }
@@ -247,6 +422,11 @@ struct Library {
     doc.setAttribute("numerator", song.numerator);
     doc.setAttribute("denominator", song.denominator);
     doc.setAttribute("preRoll", int(song.preRoll));
+    song.suite.save(doc);doc.setAttribute("limiterRow",song.guardRow());
+    if(!song.masterSpace->slots.empty()){
+      auto& rack=*doc.createNewChildElement("MasterSpace");song.masterSpace->serialize(rack);
+      int i=0;for(auto* e:rack.getChildWithTagNameIterator("Insert"))e->setAttribute("row",song.masterRow(i++));
+    }
     song.comp.save(doc);song.crown.save(doc);song.eq.save(doc);doc.setAttribute("stereoWidth",song.width);doc.setAttribute("glue",song.glue);
     doc.setAttribute("title", song.title);
     doc.setAttribute("bpm", song.bpm);
@@ -256,6 +436,7 @@ struct Library {
       doc.createNewChildElement("Marker")->setAttribute("time", t);
     doc.setAttribute("mixerOrder",song.mixerOrder.joinIntoString(","));
     doc.setAttribute("master", song.master);
+    if(song.masterMixerTint)doc.setAttribute("masterMixerTint",String(int64(song.masterMixerTint)));
     doc.setAttribute("limiter",song.guard.enabled);
     doc.setAttribute("limInput",song.guard.input);
     doc.setAttribute("limThreshold",song.guard.threshold);
@@ -272,6 +453,7 @@ struct Library {
       if(l.printed)t->setAttribute("freeze",l.printPath.getFullPathName());
       t->setAttribute("align",l.alignSamples);t->setAttribute("keySource",l.keySource);l.comp.save(*t);l.crown.save(*t);l.eq.save(*t);t->setAttribute("compression",l.compression);
       t->setAttribute("kind", l.kind);
+      if(l.hiddenInstrument)t->setAttribute("hiddenInstrument",1);
       t->setAttribute("pattern", l.pattern);
       t->setAttribute("bus", l.bus);
       t->setAttribute("send", l.send);
@@ -279,8 +461,15 @@ struct Library {
       t->setAttribute("wet", l.wet);
       t->setAttribute("parent", l.parent);
       t->setAttribute("pair", l.pair);
+      if(l.sampleAdsr||l.sampleFilterHz>0){
+        t->setAttribute("sampleEnv",int(l.sampleAdsr));t->setAttribute("sampleFilterHz",l.sampleFilterHz);
+        t->setAttribute("sampleFilterType",l.sampleFilterType);t->setAttribute("sampleResonance",l.sampleResonance);
+        t->setAttribute("sampleAttack",l.attack);t->setAttribute("sampleDecay",l.decay);
+        t->setAttribute("sampleSustain",l.sustain);t->setAttribute("sampleRelease",l.release);
+      }
       t->setAttribute("clip_speed", l.edit.speed);
       t->setAttribute("clip_stretch", l.edit.stretch);
+      t->setAttribute("clip_rateStretch", l.edit.rateStretch);
       t->setAttribute("clip_pitch", l.edit.pitch);
       t->setAttribute("clip_width", l.edit.width);
       t->setAttribute("clip_balance", l.edit.balance);
@@ -309,12 +498,20 @@ struct Library {
       t->setAttribute("gain", l.gain);
       t->setAttribute("pan", l.pan);
       t->setAttribute("playlistRow", l.playlistRow);
+      if(l.sampleOwner.isNotEmpty())t->setAttribute("sampleOwner",l.sampleOwner);
       t->setAttribute("mute", int(l.mute));
+      if(l.rack->split)t->setAttribute("kitMainMuted",l.kitMainMuted);
       t->setAttribute("solo", int(l.solo));
       t->setAttribute("height", l.height);
       t->setAttribute("colour", l.colour);
       t->setAttribute("mixColour",l.mixerColour);
+      if(l.mixerTint)t->setAttribute("mixTint",String(int64(l.mixerTint)));
     }
+    return snapshotDoc;
+  }
+  bool save(const Song &song, File path) {
+    auto state=snapshot(song,path);
+    auto& doc=*state;
     TemporaryFile tmp(path);
     if (!doc.writeTo(tmp.getFile()) || !parseXML(tmp.getFile()))
       return false;
@@ -328,7 +525,7 @@ struct Library {
     }
     return tmp.overwriteTargetFileWithTemporary();
   }
-  bool load(File f, Song &result) {
+  bool load(File f, Song &result,std::function<void(int,int)> progress={}) {
     auto doc = parseXML(f);
     if (!doc)
       return false;
@@ -378,7 +575,7 @@ struct Library {
     };
     for(auto e:doc->getChildWithTagNameIterator("Envelope")){
       Envelope a;a.rack=e->getStringAttribute("rack");a.name=e->getStringAttribute("label");
-      a.row=jlimit(0,511,e->getIntAttribute("row"));a.kind=jlimit(0,3,e->getIntAttribute("kind"));a.plugin=e->getStringAttribute("insert");a.parameter=e->getStringAttribute("parameter");a.native=e->getIntAttribute("native",-1);
+      a.row=jlimit(0,511,e->getIntAttribute("row"));a.kind=jlimit(0,4,e->getIntAttribute("kind"));a.plugin=e->getStringAttribute("insert");a.parameter=e->getStringAttribute("parameter");a.native=e->getIntAttribute("native",-1);
       a.mute=e->getBoolAttribute("mute");a.curve=jlimit(0,2,e->getIntAttribute("curve"));
       a.start=num(*e,"start",0,864000,0);a.duration=num(*e,"duration",.001,864000,4);
       a.points.clear();
@@ -387,6 +584,27 @@ struct Library {
         if(a.points.empty()||x>a.points.back().x)a.points.emplace_back(x,num(*p,"y",0,1,.5));
       }
       if(a.points.size()>=2)song.envelopes.push_back(a);
+    }
+    song.masterSpace=std::make_shared<Rack>();song.masterRows.clear();
+    song.suite.read(*doc);song.limiterRow=jlimit(-1,9,doc->getIntAttribute("limiterRow",8));
+    if(auto* rack=doc->getChildByName("MasterSpace")){
+      song.masterSpace->restore(*rack);
+      auto& slots=song.masterSpace->slots;
+      std::erase_if(slots,[](auto& s){return s->desc.isInstrument;});
+      if(slots.size()>9)slots.resize(9);
+      if(!doc->hasAttribute("limiterRow")&&slots.size()==9&&song.limiterRow==8)song.limiterRow=9;
+      std::map<String,int> saved;
+      for(auto* e:rack->getChildWithTagNameIterator("Insert"))
+        saved[e->getStringAttribute("token")]=e->getIntAttribute("row",-1);
+      int row=0;
+      for(auto& fx:slots){
+        int pos=saved[fx->token];
+        if(pos>=row&&pos<=9&&pos!=song.limiterRow)row=pos;
+        if(row==song.limiterRow)++row;
+        song.masterRows[fx->token]=row++;
+        // External modules must pass Desk's existing trust and quarantine checks first.
+        if(SpaceFX::matches(fx->desc)||RoyalFX::matches(fx->desc))fx->load(44100);
+      }
     }
     song.comp.read(*doc);song.crown.read(*doc);song.eq.read(*doc);song.width=float(num(*doc,"stereoWidth",0,2,1));song.glue=float(num(*doc,"glue",0,1,0));
     song.guard={doc->getBoolAttribute("limiter",false),float(num(*doc,"limInput",-18,18,0)),float(num(*doc,"limThreshold",-24,0,-1)),float(num(*doc,"limCeiling",-12,0,-1)),float(num(*doc,"limAttack",.1,4,.6)),float(num(*doc,"limRelease",10,1000,110))};
@@ -397,6 +615,11 @@ struct Library {
     song.bpm = num(*doc, "bpm", 30, 300, 110);
     song.mixerOrder=StringArray::fromTokens(doc->getStringAttribute("mixerOrder"),",","");
     song.master = float(num(*doc, "master", -60, 6, -3));
+    auto readTint=[](const String& s)->uint32_t {
+      auto n=s.getLargeIntValue();
+      return n>=0xff000000LL&&n<=0xffffffffLL?uint32_t(n):0;
+    };
+    song.masterMixerTint=readTint(doc->getStringAttribute("masterMixerTint"));
     song.numerator = jlimit(1, 16, doc->getIntAttribute("numerator", 4));
     song.denominator = doc->getIntAttribute("denominator", 4);
     if (!isPowerOfTwo(song.denominator) || song.denominator < 2 || song.denominator > 16)
@@ -406,7 +629,10 @@ struct Library {
     song.click = doc->getBoolAttribute("click");
     if (auto *bank = doc->getChildByName("Patterns"))
       song.patterns = ValueTree::fromXml(*bank);
+    int totalTracks=0;
+    if(progress)for(auto* t:doc->getChildWithTagNameIterator("Track")){(void)t;++totalTracks;}
     for (auto *t : doc->getChildWithTagNameIterator("Track")) {
+      if(progress)progress(int(song.lanes.size()),totalTracks);
       Lane l;
       l.autoLabel=t->getStringAttribute("autoLabel");
       l.name = t->getStringAttribute("name", "Audio");
@@ -421,20 +647,29 @@ struct Library {
       l.solo = t->getBoolAttribute("solo");
       l.height = t->getIntAttribute("height") ? jlimit(36, 220, t->getIntAttribute("height")) : 0;
       l.mixerColour=jlimit(-1,5,t->getIntAttribute("mixColour",-1));
+      l.mixerTint=readTint(t->getStringAttribute("mixTint"));
       l.colour = jlimit(0, 5, t->getIntAttribute("colour"));
       l.sound.read(*t);
       l.alignSamples=jlimit(0,8192,t->getIntAttribute("align"));l.keySource=t->getStringAttribute("keySource");l.comp.read(*t);l.crown.read(*t);l.eq.read(*t);l.compression=float(num(*t,"compression",0,1,0));
       l.kind = t->getStringAttribute("kind", "audio");
+      l.hiddenInstrument=t->getBoolAttribute("hiddenInstrument");
       l.pattern = t->getStringAttribute("pattern");
       l.bus = t->getStringAttribute("bus");
+      l.sampleOwner=t->getStringAttribute("sampleOwner");
       l.send = t->getStringAttribute("send");
       l.ramp = float(num(*t, "ramp", -48, 12, 0));
       l.wet = float(num(*t, "wet", 0, 1, 0));
       l.parent = t->getStringAttribute("parent");
       l.pair = t->getIntAttribute("pair");
+      l.sampleAdsr=t->getBoolAttribute("sampleEnv");
+      l.sampleFilterHz=num(*t,"sampleFilterHz",0,20000,0);
+      l.sampleFilterType=t->getIntAttribute("sampleFilterType",-1);l.sampleResonance=num(*t,"sampleResonance",.5,10,.707);
+      l.attack=num(*t,"sampleAttack",0,5,0);l.decay=num(*t,"sampleDecay",0,5,0);
+      l.sustain=num(*t,"sampleSustain",0,1,1);l.release=num(*t,"sampleRelease",0,5,0);
       l.edit.speed = num(*t, "clip_speed", 0.25, 4, 1);
-      l.edit.stretch = num(*t, "clip_stretch", 0.5, 2, 1);
-      l.edit.pitch = num(*t, "clip_pitch", -12, 12, 0);
+      l.edit.stretch = num(*t, "clip_stretch", 0.25, 4, 1);
+      l.edit.rateStretch = t->getBoolAttribute("clip_rateStretch");
+      l.edit.pitch = num(*t, "clip_pitch", -24, 24, 0);
       l.edit.width = num(*t, "clip_width", 0, 2, 1);
       l.edit.balance = num(*t, "clip_balance", -1, 1, 0);
       l.edit.trem = num(*t, "clip_trem", 0, 1, 0);
@@ -453,27 +688,39 @@ struct Library {
       l.fadeOut = num(*t, "release", 0, 864000, 0);
       l.reverse = t->getBoolAttribute("reverse");
       l.rack->restore(*t);
+      if(l.rack->split&&!l.rack->slots.empty()&&l.rack->slots.front()->desc.name=="KingKDrums"){
+        l.kitMainMuted=t->getBoolAttribute("kitMainMuted");
+        if(!t->hasAttribute("kitMainMuted")&&l.mute){
+          for(auto* child:doc->getChildWithTagNameIterator("Track"))
+            if(child->getStringAttribute("parent")==l.rack->id&&child->getStringAttribute("bus").isEmpty()){
+              l.kitMainMuted=true;l.mute=false;break;
+            }
+        }
+      }
       auto freeze=t->getStringAttribute("freeze");
       if(File::isAbsolutePath(freeze)){
         Lane cached;cached.file=File(freeze);
         if(read(cached)){l.printed=cached.data;l.printRate=cached.rate;l.printPath=cached.file;}
       }
       auto path = t->getStringAttribute("media");
-      if (path.isEmpty()) {
+      auto source=t->getStringAttribute("source");
+      if (path.isEmpty()&&!File::isAbsolutePath(source)) {
         song.lanes.push_back(l);
         continue;
       }
-      l.file = f.getParentDirectory().getChildFile(path);
-      auto absolute = t->getStringAttribute("source");
-      if (!l.file.existsAsFile() && File::isAbsolutePath(absolute))
-        l.file = File(absolute);
+      l.file = path.isEmpty()?File(source):resolveMedia(f,path,source);
       read(l);
+      prepareSampleFilter(l);
       song.lanes.push_back(std::move(l));
     }
+    for(auto& l:song.lanes)if(l.kind=="return"&&l.bus.isEmpty()&&l.parent.isNotEmpty())
+      for(auto& host:song.lanes)if(host.rack->id==l.parent&&host.rack->split&&!host.rack->slots.empty()&&
+         host.rack->slots.front()->desc.name=="KingKDrums"){l.bus=l.parent;break;}
     for (auto e : doc->getChildWithTagNameIterator("PlaylistRow")) {
       auto &r = song.playlist[jlimit(0, 511, e->getIntAttribute("index"))];
       r.name = e->getStringAttribute("name");
       r.colour = jlimit(-1, 5, e->getIntAttribute("colour", -1));
+      r.mute=e->getBoolAttribute("mute");r.solo=e->getBoolAttribute("solo");
       int h = e->getIntAttribute("height");
       r.height = h ? jlimit(36, 220, h) : 0;
     }
@@ -488,7 +735,7 @@ struct Library {
         return false;
       song.clips.push_back({id, jlimit(0, 511, e->getIntAttribute("track")),
                             num(*e, "start", 0, 864000, 0), num(*e, "duration", 0, 864000, 0),
-                            e->getBoolAttribute("mute"), num(*e,"phaseBeats",0,4320000,0), e->getStringAttribute("cutGroup")});
+                            e->getBoolAttribute("mute"), num(*e,"phaseBeats",0,4320000,0), e->getStringAttribute("cutGroup"),e->getStringAttribute("output")});
     }
     result = std::move(song);
     return true;
@@ -505,13 +752,51 @@ inline File root() {
     return app;
   return File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("KingKStudio/Crown 2/DAW");
 }
+// Portable review builds keep device/layout preferences private. User content
+// uses the same location as the registered DAW, regardless of executable.
+inline File sharedContentRoot() {
+  auto env=SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","");
+  if(File::isAbsolutePath(env))return File(env);
+  return File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("KingKStudio/Crown 2/DAW");
+}
+inline std::vector<File> contentRoots() {
+  std::vector<File> roots;
+  auto add=[&](File f){if(f.isDirectory()&&std::find(roots.begin(),roots.end(),f)==roots.end())roots.push_back(f);};
+  add(sharedContentRoot());add(root());
+  if(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","").isEmpty()){
+    auto docs=File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("KingKStudio");
+    for(auto name:{"DAW","Crown Review","Crown Review 3","Crown Review 4"})add(docs.getChildFile(name));
+    auto app=File::getSpecialLocation(File::currentExecutableFile).getParentDirectory();
+    auto qa=app.getParentDirectory().getParentDirectory();
+    // Only recognize the established isolated review folder structure.
+    if(qa.getFileName()=="QA")
+      for(auto r:qa.findChildFiles(File::findDirectories,false,"R*")){
+        if(r.getFileName().length()<2||!r.getFileName().substring(1).containsOnly("0123456789"))continue;
+        add(r.getChildFile("KingKStudio DAW"));add(r.getChildFile("Suite2/KingKStudio DAW"));
+      }
+  }
+  return roots;
+}
 inline File sub(String name) {
-  auto f = root().getChildFile(name);
+  static const StringArray shared{"Projects","Recordings","Recovery","Mixer Rack Presets",
+                                  "Crown presets","Exports","Freeze","Renders","Demo"};
+  auto first=name.upToFirstOccurrenceOf("/",false,false);
+  auto f = (shared.contains(first)?sharedContentRoot():root()).getChildFile(name);
   f.createDirectory();
   return f;
 }
 inline File packRoot() {
-  return root().getFileName() == "DAW" ? root().getSiblingFile("USER PACKS") : sub("USER PACKS");
+  auto r=sharedContentRoot();
+  return r.getFileName() == "DAW" ? r.getSiblingFile("USER PACKS") : r.getChildFile("USER PACKS");
+}
+inline std::vector<File> packRoots() {
+  std::vector<File> result;
+  auto add=[&](File f){if(f.isDirectory()&&std::find(result.begin(),result.end(),f)==result.end())result.push_back(f);};
+  add(packRoot());
+  if(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","").isEmpty())
+    add(File::getSpecialLocation(File::userDocumentsDirectory).getChildFile("KingKStudio/USER PACKS"));
+  for(auto r:contentRoots())add(r.getChildFile("USER PACKS"));
+  return result;
 }
 inline void packs() {
   for (auto name :

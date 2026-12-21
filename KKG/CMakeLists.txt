@@ -49,16 +49,32 @@ if(MSVC)
  target_link_options(KingKGuitar INTERFACE "/WHOLEARCHIVE:$<TARGET_FILE:kkg_nam>")
 endif()
 
+# Bass insert shares the editor, cabinet library, audio chain and NAM kernels.
+juce_add_plugin(KingKBass VERSION 1.0.1 COMPANY_NAME "KingK Audio"
+ BUNDLE_ID "com.kingkstudio.kingkbass" PLUGIN_MANUFACTURER_CODE KKVX PLUGIN_CODE KKB1
+ FORMATS VST3 PRODUCT_NAME "KingKBass" IS_SYNTH FALSE
+ NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE COPY_PLUGIN_AFTER_BUILD FALSE)
+juce_generate_juce_header(KingKBass)
+target_sources(KingKBass PRIVATE Source/PluginProcessor.cpp)
+target_compile_definitions(KingKBass PRIVATE KINGK_BASS=1 PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(KingKBass PRIVATE KKGArt kkg_nam juce::juce_audio_utils juce::juce_dsp PUBLIC juce::juce_recommended_config_flags)
+if(MSVC)
+ target_link_options(KingKBass INTERFACE "/WHOLEARCHIVE:$<TARGET_FILE:kkg_nam>")
+endif()
+
 # Optional native standalone ASIO: supply licensed SDK locally.
 set(KKG_ASIO_SDK "" CACHE PATH "Licensed Steinberg ASIO SDK root")
 if(WIN32 AND EXISTS "${KKG_ASIO_SDK}/common/iasiodrv.h")
-  target_include_directories(KingKGuitar PUBLIC "${KKG_ASIO_SDK}/common" "${KKG_ASIO_SDK}/host" "${KKG_ASIO_SDK}/host/pc")
+
   target_compile_definitions(KingKGuitar PUBLIC JUCE_ASIO=1)
 endif()
 
 option(KKG_CHECKS "Build offline acceptance harness" OFF)
 if(KKG_CHECKS)
  target_compile_definitions(KingKGuitar PRIVATE KKG_CHECKS=1)
+ target_compile_definitions(KingKBass PRIVATE KKB_CHECKS=1)
+ add_executable(KKBChecks tools/check.cpp)
+ target_link_libraries(KKBChecks PRIVATE KingKBass)
  add_executable(KKGChecks tools/check.cpp)
  target_link_libraries(KKGChecks PRIVATE KingKGuitar)
  enable_testing()

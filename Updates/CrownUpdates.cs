@@ -7,10 +7,10 @@ using System.Windows.Forms;
 using System.Security.Cryptography;
 using System.Collections.Generic;
 
-[assembly: System.Reflection.AssemblyVersion("3.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("3.0.1.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.0.1.0")]
 class Patcher {
- const string Version="3.0.0";
+ const string Version="3.0.1";
  // Only public RSA material may be provisioned here. An empty pin intentionally fails closed.
  static string Publisher="";
  static System.Version Parse(string value){

@@ -197,6 +197,14 @@ struct Internal : Component {
   void raise() {
     scene=0;
     toFront(false);
+    if (!effect && getParentComponent()) {
+      // Workspace panes may be selected while editors remain open. Keep the
+      // editor layer above them, preserving the editors' existing z-order.
+      auto siblings=getParentComponent()->getChildren();
+      for(auto* child:siblings)
+        if(auto* pane=dynamic_cast<Internal*>(child);pane&&pane->effect&&pane->isVisible())
+          pane->toFront(false);
+    }
     if (focus)
       focus();
   }
@@ -272,8 +280,12 @@ struct Internal : Component {
     }else{
       normal.setSize(preferredW+4,preferredH+frameTop());
       if(getParentWidth()>0&&getParentHeight()>0){
-        float previous=ownEditor()?jlimit(.20f,effect->desc.name=="KingKDrums"?1.35f:1.f,jmin((getParentWidth()*defaultFraction-4)/preferredW,(getParentHeight()*defaultFraction-frameTop())/preferredH)):1.f;
-        requestedScale=jmax(.20f,previous*(2.f/3.f));
+        const bool royal=dynamic_cast<RoyalReferenceView*>(ed)!=nullptr||dynamic_cast<SpaceView*>(ed)!=nullptr;
+        float fit=jmin((getParentWidth()*defaultFraction-4)/preferredW,(getParentHeight()*defaultFraction-frameTop())/preferredH);
+        // Royal faceplates start at half their artwork size. Do not apply a
+        // second two-thirds shrink to that already reduced logical size.
+        requestedScale=royal?jlimit(.85f,1.40f,fit):
+          jmax(.20f,(ownEditor()?jlimit(.20f,effect->desc.name=="KingKDrums"?1.35f:1.f,fit):jmin(1.f,fit)));
         normal.setSize(roundToInt(preferredW*requestedScale)+4,roundToInt(preferredH*requestedScale)+frameTop());
       }
     }
@@ -297,7 +309,8 @@ struct Internal : Component {
       preferredH = actual.getHeight();
       requestedScale = 0;
     }
-    double maxFactor = jmin((area.getWidth() - 4.) / preferredW, double(area.getHeight() - frameTop()) / preferredH);
+    double maxFactor = jmin((area.getWidth() * .94 - 4.) / preferredW,
+                            (area.getHeight() * .94 - frameTop()) / preferredH);
     double scale =
         jmin(maxFactor, maxim ? maxFactor : (requestedScale > 0 ? double(requestedScale) : 1.));
     if (!ed->isResizable())

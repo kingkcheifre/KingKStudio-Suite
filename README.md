@@ -6,7 +6,7 @@ KingKStudio 3 is a free, versatile digital audio workstation for producing music
 
 ## Download
 
-[Download Windows x64 installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0/KingKStudio-3.0-Windows-Setup.exe) · [Matching source](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0/KingKStudio-3.0-Source.zip) · [SHA-256 checksums](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0/SHA256SUMS.txt) · [Official release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v3.0)
+[Download Windows x64 installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.1/KingKStudio-3.0.1-Windows-Setup.exe) · [Matching source](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.1/KingKStudio-3.0.1-Source.zip) · [SHA-256 checksums](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.1/SHA256SUMS.txt) · [Official release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v3.0)
 
 ## Explore the update
 
@@ -153,4 +153,9 @@ After installation, select your audio device in Audio setup. Third-party plugins
 The application source is distributed under AGPL-3.0-only. Bundled components and assets retain their respective terms. See LICENSE, COPYRIGHT.md, TRADEMARKS.md and Notices/THIRD-PARTY-NOTICES.md in the source distribution.
 
 Report issues through the [official repository](https://github.com/kingkcheifre/KingKStudio-Suite/issues). Include the application version, audio device details and steps to reproduce the issue.
+
+
+## v3.0.1 hotfix
+
+Corrected Scepter Saturator’s amber meter rendering and improved native VST opening sizes, resizing, stacking and click focus. Existing DSP and project state remain unchanged.
 

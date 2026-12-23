@@ -45,7 +45,7 @@ struct StudioApp final : JUCEApplication {
                  roundToInt(21*s),Justification::centred,true);
       g.setColour(Colour(0xffead8ad));
       g.setFont(skin.font(12*s,true));
-      g.drawText("VERSION 3.0",roundToInt(120*s),roundToInt(346*s),roundToInt(180*s),
+      g.drawText("VERSION 3.0.1",roundToInt(120*s),roundToInt(346*s),roundToInt(180*s),
                  roundToInt(17*s),Justification::centred,true);
       if(isShowing()&&getPeer()&&firstPaint==0)firstPaint=Time::getMillisecondCounter();
     }
@@ -172,6 +172,7 @@ struct StudioApp final : JUCEApplication {
     // Native child windows are drawn above JUCE siblings. Clip them to the
     // visible part of their own viewport, including occlusion by raised panes.
     std::map<HWND, String> regions;
+    bool pluginMouseDown=false;
     void timerCallback() override {
       auto &d = frame->desk;
       bool zoomed=IsZoomed((HWND)getWindowHandle())||kiosk;
@@ -179,6 +180,11 @@ struct StudioApp final : JUCEApplication {
         d.caption[1].setToggleState(zoomed,dontSendNotification);
         d.caption[1].setTooltip(zoomed?"Restore":"Maximize");
       }
+      const bool mouseDown=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
+      const bool editorClick=mouseDown&&!pluginMouseDown;
+      pluginMouseDown=mouseDown;
+      POINT cursor{};HWND clicked=nullptr;
+      if(editorClick&&GetCursorPos(&cursor))clicked=WindowFromPoint(cursor);
       auto &stage = d.workspace;
       std::map<HWND, String> next;
       for (auto &ptr : d.editors) {
@@ -189,6 +195,9 @@ struct StudioApp final : JUCEApplication {
         auto visit = [&](auto &self, Component &node) -> void {
           if (auto *native = dynamic_cast<HWNDComponent *>(&node)) {
             auto h = static_cast<HWND>(native->getHWND());
+            // Native editor HWNDs do not deliver JUCE mouse events. Raise
+            // their owning pane on a real left click without taking keyboard focus.
+            if(clicked&&h&&(clicked==h||IsChild(h,clicked)))pane.raise();
             RECT rect{};
             if (!h || !GetWindowRect(h, &rect) || rect.right <= rect.left || rect.bottom <= rect.top)
               return;
@@ -333,7 +342,7 @@ struct StudioApp final : JUCEApplication {
       removeKeyListener(this);
     }
     kks::Frame *frame;
-    Window(bool live = true) : DocumentWindow("KingKStudio 3 v3.0", Suite::base, allButtons) {
+    Window(bool live = true) : DocumentWindow(String("KingKStudio 3 v")+JUCE_APPLICATION_VERSION_STRING, Suite::base, allButtons) {
       setUsingNativeTitleBar(true);
       setResizable(true, true);
       setResizeLimits(800, 450, 16384, 10000);
@@ -1200,6 +1209,21 @@ struct StudioApp final : JUCEApplication {
        File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","")) &&
        File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_QA_VST3","")))
       kks::suiteProbe=true;
+    // One-shot capture of the actual Scepter editor in the running DAW.
+    if(args=="--scepter-hotfix-capture"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      File::getCurrentWorkingDirectory().getChildFile("Verification").createDirectory();
+      launch(false);
+      Timer::callAfterDelay(900,[this]{
+        auto& d=window->frame->desk;d.install(false,{});
+        if(!d.installEffect(-100,kks::RoyalFX::describe(kks::RoyalFX::sceptre))||d.editors.empty()){
+          setApplicationReturnValue(5);quit();return;
+        }
+        Timer::callAfterDelay(1600,[this]{
+          bool ok=captureHosted39(*window,"Scepter-Saturator");
+          setApplicationReturnValue(ok?0:6);quit();
+        });
+      });return;
+    }
     if(args=="--royal39"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
       kks::suiteProbe=true;setApplicationReturnValue(kks::royalCheck());quit();return;
     }

@@ -2650,7 +2650,7 @@ void showStudioGuide(bool learning=false){
     g.drawImageWithin(crownLogo(),5,2,40,40,RectanglePlacement::centred);
     text("KINGK", {47, 2, 91, 39}, 22.5f, KksTheme::workspace(ink), true);
     text("STUDIO", {139, 2, 112, 39}, 22.5f, a, true);
-    text("v3.0", {253, 2, 35, 39}, 16.25f, KksTheme::workspace(ink), true);
+    text("v3.0.1", {253, 2, 48, 39}, 13.5f, KksTheme::workspace(ink), true);
     g.setColour(a);
     g.fillRect(0, 41, getWidth(), 2);
     if (settings) {
@@ -2680,7 +2680,7 @@ void showStudioGuide(bool learning=false){
       text(String(inputs.size()) + " inputs   /   " + String(outCount) + " outputs   /   Monitoring off",
            {831, 565, 386, 25}, 15);
       text(details, {831, 591, 397, 25}, 14, KksTheme::workspace(dim));
-      skin.footer(g, "DAW    /    v3.0", 717);
+      skin.footer(g, "DAW    /    v" JUCE_APPLICATION_VERSION_STRING, 717);
       return;
     }
     box({5, 44, getWidth() - 10, 42}, KksTheme::workspace(panel), 3);

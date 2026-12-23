@@ -1218,10 +1218,8 @@ struct StudioApp final : JUCEApplication {
         if(!d.installEffect(-100,kks::RoyalFX::describe(kks::RoyalFX::sceptre))||d.editors.empty()){
           setApplicationReturnValue(5);quit();return;
         }
-        Timer::callAfterDelay(1600,[this]{
-          bool ok=captureHosted39(*window,"Scepter-Saturator");
-          setApplicationReturnValue(ok?0:6);quit();
-        });
+        d.engine.suspend();
+        Timer::callAfterDelay(600,[this]{scepterProbe(0,0,0.0);});
       });return;
     }
     if(args=="--royal39"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
@@ -1427,6 +1425,25 @@ struct StudioApp final : JUCEApplication {
   }
   // Capture the actual host window for editors containing native child HWNDs.
   // Component snapshots alone omit those child surfaces on Windows.
+  // Isolated visual probe. Feed the installed editor's own processor while
+  // the test workspace's device engine is suspended.
+  void scepterProbe(int stage,int count,double phase){
+    auto& d=window->frame->desk;
+    if(d.editors.empty()||!d.editors.back()->effect){setApplicationReturnValue(6);quit();return;}
+    auto* fx=dynamic_cast<kks::RoyalFX*>(d.editors.back()->effect->plugin.get());
+    if(!fx){setApplicationReturnValue(6);quit();return;}
+    AudioBuffer<float> b(2,512);MidiBuffer midi;
+    for(int i=0;i<512;++i){
+      float wave=std::sin(phase);phase+=2*juce::MathConstants<double>::pi*440/44100;
+      b.setSample(0,i,wave*(stage==0?0.f:stage==1?.25f:.8f));
+      b.setSample(1,i,wave*(stage==0?0.f:stage==1?.65f:.4f));
+    }
+    fx->processBlock(b,midi);
+    if(count<12){Timer::callAfterDelay(30,[this,stage,count,phase]{scepterProbe(stage,count+1,phase);});return;}
+    bool ok=captureHosted39(*window,stage==0?"Scepter-Rest":stage==1?"Scepter-Active":"Scepter-Swept");
+    if(!ok||stage==2){setApplicationReturnValue(ok?0:6);quit();return;}
+    Timer::callAfterDelay(100,[this,stage,phase]{scepterProbe(stage+1,0,phase);});
+  }
   bool captureHosted39(Component& component,String name){
     auto* peer=component.getPeer();if(!peer)return false;
     auto hwnd=static_cast<HWND>(peer->getNativeHandle());RECT wr{};
@@ -1445,8 +1462,12 @@ struct StudioApp final : JUCEApplication {
         Image im(Image::RGB,cw,ch,true);auto* pixels=static_cast<const uint32*>(bits);
         for(int yy=0;yy<ch;++yy)for(int xx=0;xx<cw;++xx){auto v=pixels[(y+yy)*w+x+xx];
           im.setPixelAt(xx,yy,Colour(uint8(v>>16),uint8(v>>8),uint8(v)));}
-        auto file=File::getCurrentWorkingDirectory().getChildFile("Verification/"+name+".png");
-        FileOutputStream out(file);out.setPosition(0);out.truncate();ok=PNGImageFormat().writeImageToStream(im,out);
+        auto base=name.startsWith("Scepter-")
+          ?File(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))
+          :File::getCurrentWorkingDirectory();
+        auto folder=base.getChildFile("Verification");folder.createDirectory();
+        auto file=folder.getChildFile(name+".png");
+        FileOutputStream out(file);out.setPosition(0);out.truncate();ok=out.openedOk()&&PNGImageFormat().writeImageToStream(im,out);
       }
     }
     SelectObject(dc,old);DeleteObject(bmp);DeleteDC(dc);return ok;

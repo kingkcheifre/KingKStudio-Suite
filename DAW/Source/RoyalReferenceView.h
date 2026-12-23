@@ -501,6 +501,9 @@ struct RoyalReferenceView final : AudioProcessorEditor, private Timer {
     String cleanKey="CrownArtCleanRoyal"+String(skin.number).paddedLeft('0',2)+"_png";
     if(auto* data=BinaryData::getNamedResource(cleanKey.toRawUTF8(),cleanBytes))
       skin.faceImage=ImageFileFormat::loadFrom(data,cleanBytes);
+    // Scepter's original source contains intact dial caps. The cleaned
+    // faceplate is deliberately free of control strokes.
+    if(fx.kind==RoyalFX::sceptre&&skin.source.isValid())skin.dialSource=skin.source;
     skin.configure(fx.getName());setLookAndFeel(&skin);
     for(int i=0;i<fx.count;++i)makeSlider(i);
     for(int i=0;i<fx.extraCount;++i)makeSlider(100+i);
@@ -878,7 +881,21 @@ struct RoyalReferenceView final : AudioProcessorEditor, private Timer {
       drawTiaraMeters(g,fx);
     }else if(fx.kind==RoyalFX::sceptre){
       auto& meterSource=value(105)>.5f?fx.outputChannelDb:fx.inputChannelDb;
-      needle({396,132,350,134},570,315,151,meterSource[0].load());needle({796,132,350,134},970,315,151,meterSource[1].load());
+      // The faceplate scale and the moving pointer share the same calibration.
+      // The pointer ends at the inner scale edge, below the printed numerals.
+      auto scepterNeedle=[&](int cx,float db){
+        static constexpr float levels[]={-20,-10,-7,-5,-3,-1,0,1,2,3};
+        static constexpr float offsets[]={-123,-89,-62,-35,-5,27,50,74,101,130};
+        float dx=offsets[0];
+        if(db>=levels[9])dx=offsets[9];
+        else for(int i=0;i<9;++i)if(db>=levels[i]&&db<levels[i+1]){
+          dx=offsets[i]+(offsets[i+1]-offsets[i])*(db-levels[i])/(levels[i+1]-levels[i]);break;
+        }
+        Graphics::ScopedSaveState saved(g);g.reduceClipRegion(Rectangle<int>(cx-172,134,344,132));
+        float y=183.f+24.f*(dx/126.f)*(dx/126.f)+1.5f;
+        g.setColour(Colour(0xff39271b));g.drawLine(float(cx),315.f,cx+dx,y,2.2f);
+      };
+      scepterNeedle(570,meterSource[0].load());scepterNeedle(970,meterSource[1].load());
       bar({1325,390,29,285},fx.outputChannelDb[0].load(),{1327,597,25,7});bar({1446,390,29,285},fx.outputChannelDb[1].load(),{1448,597,25,7});
     }else if(fx.kind==RoyalFX::majesty){
       needle({1040,466,450,228},1270,755,233,fx.outputChannelDb[0].load());

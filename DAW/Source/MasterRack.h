@@ -31,42 +31,47 @@ void editMaster(int row,int dest,Insert added={},bool limiter=false){
   song.masterSpace=next;changed();refreshPage();
 }
 struct GuardEditor final:Component,Timer {
-  SafePointer<Desk> owner;
-  ValueControl controls[5]; Label names[5],meter;
-  TextButton reset{"Reset"},enabled;
   using Member=float GuardSettings::*;
   static constexpr Member fields[]={&GuardSettings::input,&GuardSettings::threshold,&GuardSettings::ceiling,&GuardSettings::attack,&GuardSettings::release};
-  void pull(){
-    for(int i=0;i<5;i++)controls[i].setValue(owner->song.guard.*fields[i],dontSendNotification);
-    enabled.setButtonText(owner->song.guard.enabled?"Limiter ON":"Limiter bypass");
-  }
-  void timerCallback()override{
-    if(owner)meter.setText("4x   /   GR  "+String(owner->engine.reduction.load(),1)+" dB",dontSendNotification);
+  SafePointer<Desk> owner;
+  std::shared_ptr<RoyalFX> processor;
+  std::unique_ptr<AudioProcessorEditor> editor;
+  String last;
+  ImperialMaster& runtime(){return owner->engine.graph.guardIndex>=0?owner->engine.graph.movedGuard:owner->engine.guardFX;}
+  void bind(){
+    auto& r=runtime();
+    if(!r.fx){auto enabled=owner->song.guard;enabled.enabled=true;r.setup(enabled,owner->engine.sr);r.setup(owner->song.guard,owner->engine.sr);}
+    if(processor==r.fx)return;
+    editor.reset();processor=r.fx;
+    editor.reset(processor->createEditor());addAndMakeVisible(*editor);
+    editor->setBounds(getLocalBounds());
+    last=processor->snapshot().toString();
   }
   GuardEditor(Desk& d):owner(&d){
-    setSize(314,248);addAndMakeVisible(reset);addAndMakeVisible(enabled);addAndMakeVisible(meter);
-    enabled.setBounds(6,4,190,28);reset.setBounds(202,4,106,28);meter.setBounds(6,216,300,26);
-    reset.onClick=[this]{if(owner){owner->remember();owner->song.guard={};owner->song.guard.enabled=true;owner->changed();pull();}};
-    enabled.onClick=[this]{if(owner){owner->remember();auto& v=owner->song.guard.enabled;v=!v;owner->changed();owner->refreshPage();pull();}};
-    double low[]{-18,-24,-12,.1,10},high[]{18,0,0,4,1000};
-    for(int i=0;i<5;i++){
-      String title=StringArray{"Input","Threshold","Ceiling","Attack","Release"}[i];
-      auto& s=controls[i];addAndMakeVisible(s);addAndMakeVisible(names[i]);
-      names[i].setText(title,dontSendNotification);names[i].setBounds(4,38+i*35,88,30);
-      s.setBounds(92,38+i*35,218,30);s.setRange(low[i],high[i],.1);
-      s.setTextBoxStyle(Slider::TextBoxRight,false,72,24);
-      s.parameter(title,i<3?" dB":" ms");s.setTextValueSuffix(s.unit);
-      s.setDoubleClickReturnValue(true,GuardSettings{}.*fields[i]);
-      s.onDragStart=[this]{if(owner)owner->remember();};
-      s.onValueChange=[this,i]{if(owner){
-        if(!controls[i].isMouseButtonDown())owner->remember();
-        owner->song.guard.*fields[i]=float(controls[i].getValue());owner->changed();
-      }};
-    }
-    pull();timerCallback();startTimerHz(12);
+    auto& g=d.song.guard;
+    {const ScopedLock lock(d.engine.devices.getAudioCallbackLock());bind();
+      processor->bypass->setValueNotifyingHost(g.enabled?0.f:1.f);}
+    setSize(editor->getWidth(),editor->getHeight());
+    last=processor->snapshot().toString();startTimerHz(10);
   }
-};
-void powerInsert(Insert f){
+  ~GuardEditor()override{stopTimer();editor.reset();}
+  void resized()override{if(editor)editor->setBounds(getLocalBounds());}
+  void timerCallback()override{
+    if(!owner)return;
+    {const ScopedLock lock(owner->engine.devices.getAudioCallbackLock());bind();}
+    auto x=processor->snapshot();auto now=x.toString();if(now==last)return;
+    last=now;auto& g=owner->song.guard;
+    owner->remember();
+    g.enabled=!processor->bypass->get();
+    g.input=juce::jlimit(-18.f,18.f,processor->val(0)+processor->xv(RoyalFX::I::Input));
+    g.threshold=0;g.ceiling=processor->val(1);g.attack=juce::jlimit(.1f,4.f,processor->val(3));
+    g.release=processor->val(2);
+    x.setAttribute("legacyInput",g.input);x.setAttribute("legacyThreshold",g.threshold);
+    x.setAttribute("legacyCeiling",g.ceiling);x.setAttribute("legacyAttack",g.attack);
+    x.setAttribute("legacyRelease",g.release);g.imperialState=x.toString();
+    owner->changed();
+  }
+};void powerInsert(Insert f){
   if(job)return;
   if(f){const ScopedLock lock(engine.devices.getAudioCallbackLock());f->bypass=!f->bypass;}
   else {remember();song.guard.enabled=!song.guard.enabled;}
@@ -106,10 +111,13 @@ void suiteMenu(bool master){
 }
 void masterSlotMenu(int row){
   int index=song.rowIndex(row);bool guard=row==song.guardRow();
-  if(index<0&&!guard){browseFX(-100-row);return;}
+  if(index<0&&!guard){
+    PopupMenu m;m.addSectionHeader("Master insert "+String(row+1));m.addItem(1,"Add effect...");
+    showPersistentMenu(m,[this,row](int){browseFX(-100-row);});return;
+  }
   auto rack=song.masterSpace;
   Insert f=guard?nullptr:rack->slots[index];
-  PopupMenu m;m.addSectionHeader(guard?"Master limiter":f->desc.name);
+  PopupMenu m;m.addSectionHeader(guard?"Imperial Limiter":f->desc.name);
   m.addItem(1,"Open");m.addItem(2,"Replace...");
   m.addItem(3,(guard?song.guard.enabled:!f->bypass)?"Bypass":"Enable");
   m.addItem(4,"Move up",row>0);m.addItem(5,"Move down",row<8);

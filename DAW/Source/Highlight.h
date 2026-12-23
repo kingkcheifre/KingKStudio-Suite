@@ -10,9 +10,12 @@ struct Highlight {
     move(point);
   }
   void move(double point){from=jmin(point,anchor);to=jmax(point,anchor);}
-  static void menu(Component* parent,std::function<void(int)> fn){
+  static void menu(Component* parent,std::function<void(int)> fn,bool tempo=false,juce::Point<int> cursor={}){
     PopupMenu m;m.addItem(1,"Play highlighted selection");m.addItem(2,"Loop highlighted selection");
     m.addItem(3,"Export Highlighted Selection");m.addItem(4,"Clear selection");
-    m.showMenuAsync(PopupMenu::Options().withTargetComponent(parent),fn);
+    if(tempo)m.addItem(5,"Create Tempo Change");
+    auto options=PopupMenu::Options().withTargetComponent(parent);
+    if(tempo)options=options.withTargetScreenArea(juce::Rectangle<int>{}.withPosition(cursor));
+    m.showMenuAsync(options,fn);
   }
 };

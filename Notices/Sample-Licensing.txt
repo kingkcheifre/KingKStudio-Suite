@@ -4,5 +4,4 @@ All 200 WAV files listed in Factory-SHA256.txt were synthesized for this project
 
 The samples are original project outputs. No third-party audio licence or attribution requirement applies. The project owner can include the raw WAV files in KingKStudio installers and source archives and use, change and redistribute them commercially. The original synthesized factory WAVs in this release are offered under AGPL-3.0-only. See COPYRIGHT.md.
 
-Expansion.ps1 synthesizes 16 additional original WAVs from oscillators, envelopes and deterministic noise. No external media. These files are also AGPL-3.0-only. SampleManifest.json covers all 216 sounds.
-The manifest also includes 12 original MIDI files. The ten additional Crown MIDI phrases are listed in Notices/Content.csv along with all factory media.
+Expansion.ps1 synthesizes 16 additional original WAVs from oscillators, envelopes and deterministic noise. No external media. These files are also AGPL-3.0-only. SampleManifest.json covers 216 WAV files and 12 original MIDI sequences.

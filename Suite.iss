@@ -7,15 +7,15 @@
 [Setup]
 VersionInfoVersion={#SuiteVersion}.0
 AppId=KingKStudio.Suite.Crown.2
-AppName=KingKStudio Suite 2
+AppName=KingKStudio 3
 AppVersion={#SuiteVersion}
-AppVerName=KingKStudio Suite v{#SuiteVersion} — The Crown Update
+AppVerName=KingKStudio 3
 AppPublisher=KingKStudio
 PrivilegesRequired=lowest
 DefaultDirName={localappdata}\KingKStudio\Suite2
 DisableDirPage=yes
 DisableProgramGroupPage=yes
-DefaultGroupName=KingKStudio Suite 2
+DefaultGroupName=KingKStudio 3
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 SetupIconFile=branding\KKS.ico
@@ -23,12 +23,12 @@ UninstallDisplayIcon={app}\KingKStudio DAW\KingKStudio DAW.exe
 CreateUninstallRegKey=not IsProbe
 UsePreviousAppDir=no
 OutputDir=..\publish
-OutputBaseFilename=KingKStudio-Suite-V{#SuiteVersion}
+OutputBaseFilename=KingKStudio-3.0-Windows-Setup
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=no
 [Tasks]
-Name: desktop; Description: "Create KingKStudio Suite 2 desktop shortcut"
+Name: desktop; Description: "Create KingKStudio 3 desktop shortcut"
 [Files]
 Source: "{#bin}\Standalone\KingKStudio DAW.exe"; DestDir: "{app}\KingKStudio DAW"; Flags: ignoreversion
 Source: "{#bin}\CrownUpdates.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -59,9 +59,20 @@ Source: "{#bin}\VST3\KingKDrums.vst3\*"; DestDir: "{app}\VST3\KingKDrums.vst3"; 
 Source: "{#bin}\VST3\CrownGuitar.vst3\*"; DestDir: "{app}\VST3\CrownGuitar.vst3"; Flags: recursesubdirs ignoreversion
 Source: "{#bin}\VST3\CrownBass.vst3\*"; DestDir: "{app}\VST3\CrownBass.vst3"; Flags: recursesubdirs ignoreversion
 Source: "{#bin}\VST3\KingKBass.vst3\*"; DestDir: "{app}\VST3\KingKBass.vst3"; Flags: recursesubdirs ignoreversion
+Source: "Media\LAME-3.100-x64\*"; DestDir: "{app}\KingKStudio DAW\LAME-3.100-x64"; Flags: onlyifdoesntexist
+Source: "DAW\notices\*"; DestDir: "{app}\Notices\DAW"; Flags: recursesubdirs ignoreversion
+Source: "KKD\notices\*"; DestDir: "{app}\Notices\Drums"; Flags: recursesubdirs ignoreversion
+Source: "KKG\licenses\*"; DestDir: "{app}\Notices\Guitar"; Flags: recursesubdirs ignoreversion
+Source: "Kars\notices\*"; DestDir: "{app}\Notices\Kars"; Flags: recursesubdirs ignoreversion
+Source: "Space\..\Notices\Media.md"; DestDir: "{app}\Notices"; Flags: ignoreversion
+Source: "{#bin}\VST3\Crown Compressor.vst3\*"; DestDir: "{app}\VST3\Crown Compressor.vst3"; Flags: recursesubdirs ignoreversion
+Source: "{#bin}\VST3\Crown Reverb.vst3\*"; DestDir: "{app}\VST3\Crown Reverb.vst3"; Flags: recursesubdirs ignoreversion
+Source: "{#bin}\VST3\Crown Delay.vst3\*"; DestDir: "{app}\VST3\Crown Delay.vst3"; Flags: recursesubdirs ignoreversion
+Source: "RELEASE-3.0.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "docs\kingkstudio3\*"; DestDir: "{app}\docs\kingkstudio3"; Flags: recursesubdirs ignoreversion
 [Icons]
-Name: "{userdesktop}\KingKStudio Suite 2"; Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; WorkingDir: "{app}"; Tasks: desktop; Check: not IsProbe
-Name: "{group}\KingKStudio Suite 2"; Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; WorkingDir: "{app}"; Check: not IsProbe
+Name: "{userdesktop}\KingKStudio 3"; Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; WorkingDir: "{app}"; Tasks: desktop; Check: not IsProbe
+Name: "{group}\KingKStudio 3"; Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; WorkingDir: "{app}"; Check: not IsProbe
 [Code]
 function IsProbe: Boolean;
 begin

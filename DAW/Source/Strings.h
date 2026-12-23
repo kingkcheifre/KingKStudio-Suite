@@ -97,6 +97,7 @@ struct Strings {
   bool previousUp=false;
   int stroke=0;int lag=6,rightTone=-1,rightPick=-1;int mode=-1,pickMode=0,artDefault=0,tone=0;double cab[2]{},bassCut[2]{};
   double bend=0,noteBend[128]{};int bendKey=-1;
+  int wheelRange=2,rpnMSB=127,rpnLSB=127;
   bool sustain=false;
   int rows=6,drop=0,position=0,strum=0,hint=-1,hintNote=-1;
   static int openPitch(int row,int n,int lower){
@@ -133,7 +134,12 @@ struct Strings {
     if(m.isAllNotesOff()||m.isAllSoundOff()){panic();return;}
     if(m.getChannel()==16&&m.isControllerOfType(116)){bendKey=m.getControllerValue();return;}
     if(m.isPitchWheel()&&m.getChannel()==16&&bendKey>=0){noteBend[bendKey]=24.*(m.getPitchWheelValue()-8192)/8192.;bendKey=-1;return;}
-    if(m.isPitchWheel()){bend=2.*(m.getPitchWheelValue()-8192)/8192.;return;}
+    if(m.isPitchWheel()){bend=wheelRange*(m.getPitchWheelValue()-8192)/8192.;return;}
+    if(m.isController()&&m.getChannel()==1){
+      if(m.getControllerNumber()==101)rpnMSB=m.getControllerValue();
+      if(m.getControllerNumber()==100)rpnLSB=m.getControllerValue();
+      if(m.getControllerNumber()==6&&rpnMSB==0&&rpnLSB==0)wheelRange=jlimit(1,24,m.getControllerValue());
+    }
     if(m.isControllerOfType(117)&&m.getControllerValue()<=19){nextArt=m.getControllerValue();return;}
     if(m.isControllerOfType(119)){stroke=jlimit(0,2,m.getControllerValue());return;}
     if(m.isControllerOfType(118)){mode=jlimit(0,19,m.getControllerValue());return;}

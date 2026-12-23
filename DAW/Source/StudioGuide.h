@@ -1,4 +1,4 @@
-﻿#ifdef _MSC_VER
+#ifdef _MSC_VER
 #pragma execution_character_set("utf-8")
 #endif
 #include "StudioCurriculum.h"
@@ -6,10 +6,14 @@
 class StudioGuide : public DocumentWindow {
   static constexpr int defaultWidth=975, defaultHeight=496;
   struct Page : Component {
-    static Colour colour(uint32 value){return Colour(value);}
-    const Colour bg=colour(0xff131217), panel=colour(0xff201e28),
+    static Colour colour(uint32 value){return KksTheme::workspace(Colour(value));}
+    Colour bg=colour(0xff131217), panel=colour(0xff201e28),
       border=colour(0xff3d3946), gold=colour(0xffe5bb70),
       muted=colour(0xffb7b3c0), ink=colour(0xfff7f5fa), violet=colour(0xffb892d4);
+    void lookAndFeelChanged() override {
+      bg=colour(0xff131217);panel=colour(0xff201e28);border=colour(0xff3d3946);
+      muted=colour(0xffb7b3c0);ink=colour(0xfff7f5fa);repaint();
+    }
     struct Button : TextButton {
       bool selected=false, primary=false, sidebarItem=false, card=false, closeIcon=false;
       using TextButton::TextButton;
@@ -24,7 +28,7 @@ class StudioGuide : public DocumentWindow {
         if(!card&&(!sidebarItem||selected||over||down)){
         g.setColour(Colour(primary?0xffd5aa50:selected?0xff382f3b:over?0xff2b2733:0xff19181f).brighter(down?.15f:0.f));
         g.fillRoundedRectangle(r,9);
-        if(!sidebarItem){g.setColour(Colour(0xff3d3946));g.drawRoundedRectangle(r,9,1);}
+        if(!sidebarItem){g.setColour(KksTheme::workspace(Colour(0xff3d3946)));g.drawRoundedRectangle(r,9,1);}
         }
         g.setColour(Colour(primary?0xff161318:selected?0xffe5bb70:0xffedeaf2));
         g.setFont(FontOptions("Segoe UI",card?27.f:18.f,Font::plain));
@@ -33,7 +37,7 @@ class StudioGuide : public DocumentWindow {
           textArea.removeFromLeft(54);
           auto arrow=textArea.removeFromRight(25).toFloat().getCentre();
           g.setColour(Colour(0xffe5bb70));g.drawLine(arrow.x-4,arrow.y-5,arrow.x+1,arrow.y,1.7f);
-          g.drawLine(arrow.x+1,arrow.y,arrow.x-4,arrow.y+5,1.7f);g.setColour(Colours::white);
+          g.drawLine(arrow.x+1,arrow.y,arrow.x-4,arrow.y+5,1.7f);g.setColour(KksTheme::workspace(Colours::white));
           textArea.setHeight(55);
         }
         g.drawFittedText(getButtonText(),textArea,card||sidebarItem?Justification::centredLeft:Justification::centred,2,1.f);
@@ -133,7 +137,7 @@ class StudioGuide : public DocumentWindow {
       void drawLinearSlider(Graphics& g,int x,int y,int width,int height,float position,float,float,
                             Slider::SliderStyle,Slider&) override {
         float cy=y+height*.5f;
-        g.setColour(Colour(0xff2a2830));g.fillRoundedRectangle(float(x),cy-3,float(width),6,3);
+        g.setColour(KksTheme::workspace(Colour(0xff2a2830)));g.fillRoundedRectangle(float(x),cy-3,float(width),6,3);
         g.setColour(Colour(0xfffdfcfe));g.fillRoundedRectangle(position-21,cy-12,42,24,12);
       }
     };
@@ -306,7 +310,7 @@ public:
     return false;
   }
   explicit StudioGuide(bool learning):DocumentWindow(learning?"Learning Center":"Expand Your Studio",
-      Colour(0xff131217),0){
+      KksTheme::workspace(Colour(0xff131217)),0){
     setUsingNativeTitleBar(false);setTitleBarHeight(0);setContentOwned(new Page(learning),false);
     setResizable(true,false);setResizeLimits(660,480,1600,1300);centreWithSize(defaultWidth,defaultHeight);
   }

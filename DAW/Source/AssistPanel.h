@@ -405,7 +405,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget {
     for(auto& b:eq().bands)if(std::abs(px(b.hz)-e.x)<14){checkpoint();b.q=jlimit(.15,12.,b.q*std::exp(double(wheel.deltaY)));refresh();modified();return;}
   }
   void paint(Graphics& g)override{
-    g.fillAll(ink);Suite::Style::finish(g,{0,0,1080,50},Colour(0xff242935),5);
+    g.fillAll(ink);Suite::Style::finish(g,{0,0,1080,50},KksTheme::workspace(Colour(0xff242935)),5);
     auto text=[&](String s,R r,Colour c,float size=14,bool bold=false){
       g.setColour(c);g.setFont(Font(size,bold?Font::bold:Font::plain));g.drawFittedText(s,r,Justification::centredLeft,1,.82f);
     };
@@ -413,7 +413,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget {
     text("REFERENCE / DROP AUDIO",{20,58,210,32},soft,13,true);
     text(getName(),{58,6,165,38},gold,21,true);text("STRENGTH",{master()?551:624,14,88,28},soft,12,true);
     if(master())text("LUFS",{838,14,46,28},soft,12,true);
-    g.setColour(Colour(0xff1c212b));g.fillRoundedRectangle(11,105,206,443,8);
+    g.setColour(KksTheme::workspace(Colour(0xff1c212b)));g.fillRoundedRectangle(11,105,206,443,8);
     if(simple&&simple->rows.isVisible()){
       text(status,{20,520,1037,27},gold,14);return;
     }
@@ -437,9 +437,9 @@ struct Studio final:Component,Timer,FileDragAndDropTarget {
       g.setColour(ink);g.fillRoundedRectangle(40,y,161,8,4);g.setColour(db>-.5?Colours::salmon:accent);g.fillRoundedRectangle(40.f,float(y),161.f*jlimit(0.f,1.f,1+db/60),8.f,4.f);
     }
     text(master()?"Gain reduction   "+String(d.engine.reduction.load(),1)+" dB":"Model   /   "+String(p.trained)+" examples",{21,434,184,22},soft,13);
-    g.setColour(Colour(0xff090e15));g.fillRoundedRectangle(plot.toFloat(),6);
+    g.setColour(KksTheme::workspace(Colour(0xff090e15)));g.fillRoundedRectangle(plot.toFloat(),6);
     for(int hz:{30,60,100,200,500,1000,2000,5000,10000,16000}){
-      int x=roundToInt(px(hz));g.setColour(Colour(0xff222c3a));g.drawVerticalLine(x,155,plot.getBottom());
+      int x=roundToInt(px(hz));g.setColour(KksTheme::workspace(Colour(0xff222c3a)));g.drawVerticalLine(x,155,plot.getBottom());
       text(hz<1000?String(hz):String(hz/1000)+"k",{x-10,plot.getBottom()-21,39,18},soft,11);
     }
     for(int db=-12;db<=12;db+=6){g.setColour(Colour(db?0xff222c3a:0xff354058));g.drawHorizontalLine(roundToInt(py(db)),226,1054);}
@@ -484,7 +484,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget {
     if(master()&&!module){
       for(int i=0;i<3;i++){
         int x=230+274*i;
-        g.setColour(Colour(0xff1c212b));g.fillRoundedRectangle(float(x-3),340.f,266.f,178.f,6.f);
+        g.setColour(KksTheme::workspace(Colour(0xff1c212b)));g.fillRoundedRectangle(float(x-3),340.f,266.f,178.f,6.f);
         text(StringArray{"LOW","MID","HIGH"}[i],{x+12,344,160,24},gold,14,true);
         for(int j=0;j<2;j++)text(labels[2*i+j],{x+15+j*131,376,108,22},soft,13,true);
       }

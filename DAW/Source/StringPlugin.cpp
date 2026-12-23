@@ -81,8 +81,21 @@ class CrownInstrument final : public AudioProcessor {
  struct Panel final:AudioProcessorEditor,private Timer {
    Suite::Style finish;
    CrownStage stage;
+   ComboBox appearance;
+   int appearanceTick=0,appearanceIndex=-1;
+   String appearanceName(){return bass?"CrownBass":"CrownGuitar";}
+   void updateAppearance(){
+     int t=KksTheme::resolve(Suite::pref(appearanceName()),Suite::read("KingKStudio DAW",0),0);
+     if(t!=appearanceIndex){
+       appearanceIndex=t;finish.theme(t);
+       for(auto& label:labels)label.setColour(Label::textColourId,finish.shade(Colour(0xffe6d9c5)));
+       for(auto& dial:controls)dial.setColour(Slider::rotarySliderFillColourId,t>=6?finish.accent:Colour(0xffefba62));
+       sendLookAndFeelChange();repaint();
+     }
+   }
    TooltipWindow tips{this,400};
    void timerCallback()override{
+     if(++appearanceTick>=6){appearanceTick=0;updateAppearance();}
      stage.sync(bass,(bass?4:6)+int(p.value("stringCount")),0,p.performance());stage.repaint();
    }
    ~Panel()override{stopTimer();stage.stop();setLookAndFeel(nullptr);}
@@ -91,6 +104,8 @@ class CrownInstrument final : public AudioProcessor {
    std::vector<std::unique_ptr<AudioProcessorValueTreeState::SliderAttachment>> sa;
    Panel(CrownInstrument& owner):AudioProcessorEditor(owner),p(owner){
      finish.theme(0);setLookAndFeel(&finish);addAndMakeVisible(stage);
+     addAndMakeVisible(appearance);KksTheme::bind(appearance,Suite::pref(appearanceName()),0,[this]{updateAppearance();});
+     updateAppearance();
      stage.change=[this](int rows,Performance config){
        auto* param=p.params.getParameter("stringCount");
        param->beginChangeGesture();param->setValueNotifyingHost(param->convertTo0to1(float(rows-(bass?4:6))));param->endChangeGesture();
@@ -103,14 +118,14 @@ class CrownInstrument final : public AudioProcessor {
      edit.onClick=[this]{p.performance().edit((bass?4:6)+int(p.value("stringCount")),[s=Component::SafePointer<Panel>(this)](Performance x){if(s){s->p.setPerformance(x);s->p.updateHostDisplay(AudioProcessorListener::ChangeDetails{}.withNonParameterStateChanged(true));}});};
      for(auto* param:p.getParameters()){
        int i=dynamic_cast<AudioParameterChoice*>(param)?int(ca.size()):8+int(sa.size());
-       auto& label=labels[i];label.setFont(finish.font(14.f).withExtraKerningFactor(.035f));label.setColour(Label::textColourId,Colour(0xffe6d9c5));label.setText(param->getName(32),dontSendNotification);label.setJustificationType(Justification::centred);addAndMakeVisible(label);
+       auto& label=labels[i];label.setFont(finish.font(14.f).withExtraKerningFactor(.035f));label.setColour(Label::textColourId,finish.shade(Colour(0xffe6d9c5)));label.setText(param->getName(32),dontSendNotification);label.setJustificationType(Justification::centred);addAndMakeVisible(label);
        auto id=dynamic_cast<AudioProcessorParameterWithID*>(param)->paramID;
        if(auto* menu=dynamic_cast<AudioParameterChoice*>(param)){
          auto& box=choice[i];box.addItemList(menu->choices,1);addAndMakeVisible(box);
          ca.push_back(std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment>(p.params,id,box));
        }else{
          auto& dial=controls[sa.size()];dial.getProperties().set("crownStage",true);dial.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);dial.setTextBoxStyle(Slider::TextBoxBelow,false,92,22);
-         dial.setColour(Slider::rotarySliderFillColourId,Colour(0xffefba62));addAndMakeVisible(dial);
+         dial.setColour(Slider::rotarySliderFillColourId,appearanceIndex>=6?finish.accent:Colour(0xffefba62));addAndMakeVisible(dial);
          sa.push_back(std::make_unique<AudioProcessorValueTreeState::SliderAttachment>(p.params,id,dial));
        }
      }
@@ -120,6 +135,7 @@ class CrownInstrument final : public AudioProcessor {
      int w=getWidth(),h=getHeight(),menus=4;
      stage.space=jlimit(174,244,h/3);stage.setBounds(0,55,w,h-55);
      int top=55+stage.bottom()-stage.space;edit.setBounds(w-185,12,170,30);
+     appearance.setBounds(w-339,12,145,30);
      for(int i=0;i<7;i++){
        int width=w/(i<4?menus:3),x=i%4*width,y=top+i/4*44;
        labels[i].setBounds(x,y,width,18);choice[i].setBounds(x+8,y+18,width-16,26);
@@ -128,11 +144,11 @@ class CrownInstrument final : public AudioProcessor {
      for(int i=0;i<3;i++){labels[i+8].setBounds(i*w/3,top+89,w/3,18);controls[i].setBounds(i*w/3,top+107,w/3,stage.space-109);}
    }
    void paint(Graphics& g)override{
-     g.setGradientFill(ColourGradient(Colour(0xff303037),0,0,Colour(0xff101115),0,float(getHeight()),false));g.fillAll();
-     g.setColour(Colour(0xffefba62));g.setFont(finish.font(23.f,true));g.drawText(bass?"CROWN BASS":"CROWN GUITAR",18,7,getWidth()-36,45,Justification::centredLeft);
+     g.setGradientFill(ColourGradient(finish.shade(Colour(0xff303037)),0,0,finish.shade(Colour(0xff101115)),0,float(getHeight()),false));g.fillAll();
+     g.setColour(appearanceIndex>=6?finish.textInk(finish.accent):Colour(0xffefba62));g.setFont(finish.font(23.f,true));g.drawText(bass?"CROWN BASS":"CROWN GUITAR",18,7,getWidth()-36,45,Justification::centredLeft);
      g.drawHorizontalLine(54,14,getWidth()-14);g.setFont(14.f);
      g.setFont(finish.font(14.f));
-     g.drawFittedText(p.voices.bank.regions.empty()?"Missing Strings library":"Title bar menu   /   Piano Roll  +  Playlist",215,14,getWidth()-407,26,Justification::centred,1);
+     g.drawFittedText(p.voices.bank.regions.empty()?"Missing Strings library":"Piano Roll  /  Playlist",215,14,jmax(0,getWidth()-562),26,Justification::centred,1);
    }
  };
  AudioProcessorEditor* createEditor()override{return new Panel(*this);}

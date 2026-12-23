@@ -139,6 +139,7 @@ struct Player {
   std::vector<float> generated;
   Sound sound;
   float glide[128]{},noteBend[128]{};int bendKey=-1;float wheel=0;
+  int wheelRange=2,rpnMSB=127,rpnLSB=127;
   int last = -1;
   double phase = 0;
   bool pedal = false;
@@ -214,8 +215,13 @@ struct Player {
     if(m.isPitchWheel()){
       float amount=(m.getPitchWheelValue()-8192)/8192.f;
       if(m.getChannel()==16&&bendKey>=0)noteBend[bendKey]=24*amount;
-      else wheel=2*amount;
+      else wheel=wheelRange*amount;
       bendKey=-1;return;
+    }
+    if(m.isController()&&m.getChannel()==1){
+      if(m.getControllerNumber()==101)rpnMSB=m.getControllerValue();
+      if(m.getControllerNumber()==100)rpnLSB=m.getControllerValue();
+      if(m.getControllerNumber()==6&&rpnMSB==0&&rpnLSB==0)wheelRange=jlimit(1,24,m.getControllerValue());
     }
     if (m.isAllNotesOff() || m.isAllSoundOff()) {
       panic();

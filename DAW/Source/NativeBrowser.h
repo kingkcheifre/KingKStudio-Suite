@@ -38,6 +38,24 @@ inline static constexpr const char* families[]={"Crown Instruments","KK Instrume
 bool pluginsPage=true;
 std::map<int,Image> previewImages;
 Array<int> previews;
+std::map<String,Image> thirdImages;
+StringArray thirdExpanded,thirdAttempted,thirdRequested;
+bool thirdParty(const PluginDescription& d)const{
+ return nativeOf(d)<0&&!RoyalFX::matches(d)&&!SpaceFX::matches(d)&&
+        !d.manufacturerName.startsWithIgnoreCase("KingK")&&!d.manufacturerName.startsWithIgnoreCase("Crown");
+}
+File thirdPreviewFile(const String& id)const{
+ return root().getChildFile("PluginPreviews/ThirdParty").getChildFile(String::toHexString(id.hashCode64())+".png");
+}
+Image thirdPreview(const PluginDescription& d){
+ auto id=Preferences09::key(d);auto it=thirdImages.find(id);
+ if(it!=thirdImages.end())return it->second;
+ return thirdImages[id]=ImageFileFormat::loadFrom(thirdPreviewFile(id));
+}
+bool thirdEntry(const Entry& e)const{
+ return e.plugin>=0&&e.native<0&&thirdParty(catalog[e.plugin]);
+}
+
 Image previewImage(int n){
  auto it=previewImages.find(n);
  if(it!=previewImages.end())return it->second;
@@ -47,7 +65,12 @@ Image previewImage(int n){
 }
 int rowPixels(int i){
  auto n=entries[i].native;
- if(!pluginsPage||!showThumbnails||n<0||!previews.contains(n))return 23;
+ if(pluginsPage&&showThumbnails&&thirdEntry(entries[i])){
+   auto& d=catalog[entries[i].plugin];auto id=Preferences09::key(d);
+   auto im=thirdPreview(d);
+   if(im.isValid())return 29+roundToInt(jmax(1,bw-30)*double(im.getHeight())/im.getWidth());
+ }
+ if(!pluginsPage||!showThumbnails||n<0)return 23;
  auto im=previewImage(n);
  return im.isValid()?29+roundToInt((bw-30)*double(im.getHeight())/im.getWidth()):23;
 }
@@ -63,7 +86,17 @@ int browserEnd(){
  return jmin(i,jmax(0,int(entries.size())-1));
 }
 bool previewArrow(int i,int x,int y){
- if(!showThumbnails||entries[i].native<0||x>32+entries[i].depth*10)return false;
+ if(!showThumbnails||x>32+entries[i].depth*10)return false;
+ if(entries[i].native<0){
+   if(!thirdEntry(entries[i]))return false;
+   for(int k=scroll;k<i;++k)y-=rowPixels(k);
+   if(y>=213)return false;
+   auto& d=catalog[entries[i].plugin];auto id=Preferences09::key(d);
+   if(thirdExpanded.contains(id))thirdExpanded.removeString(id);
+   else if(thirdPreview(d).isValid())thirdExpanded.add(id);
+   else return false;
+   repaint();return true;
+ }
  for(int k=scroll;k<i;++k)y-=rowPixels(k);
  if(y>=213)return false;
  int n=entries[i].native;
@@ -73,7 +106,11 @@ bool previewArrow(int i,int x,int y){
  repaint();return true;
 }
 int sortNative=0;
-StringArray foldedNative;
+StringArray foldedNative{families[0],families[1],families[2]};
+void resetBrowserFolders(){
+ expanded.clear();foldedNative.clear();for(auto f:families)foldedNative.add(f);
+ previews.clear();thirdExpanded.clear();pluginsPage=true;scroll=0;search.setText({},false);
+}
 int nativeOf(const PluginDescription& d)const{
  for(int n=0;n<int(std::size(nativeList));++n){
   auto& p=nativeList[n];
@@ -133,7 +170,11 @@ void nativeMenus(PopupMenu& m,bool master,String query={}){
 bool loadNative(int n,int j,int destination=-2){
  if(!isPositiveAndBelow(n,int(std::size(nativeList)))||job||recording())return false;
  auto& p=nativeList[n];auto entry=nativeEntry(n);
- if(p.suite())return false;
+ if(p.suite()){
+   if(j>-100)return false;
+   showSuite(p.kind==NativeKind::master,-100-j);
+   libraryUsed(nativeIdentity(entry));return true;
+ }
  if(!p.accepts(j<=-100)||(destination==-2&&insertTarget(j).isEmpty()))return false;
  if(p.suite())showSuite(p.kind==NativeKind::master,-100-j);
  else if(p.kind==NativeKind::module){
@@ -173,6 +214,8 @@ NativeDrop resolveNative(int n,int channel,int row=-1){
  return {channel,row,old,rack};
 }
 NativeDrop nativeAt(int n,Point<int> pt){
+ auto target=consoleTarget(pt);
+ if(target.first>=-1)return resolveNative(n,target.first,target.second);
  auto* hit=getComponentAt(pt);auto& body=windows[1].body;
  if(!hit||(hit!=&body&&!body.isParentOf(hit)))return {};
  for(auto* c=hit;c&&c!=&body;c=c->getParentComponent()){
@@ -254,6 +297,21 @@ void nativeTree(){
    if(rows.empty())continue;
    entries.push_back({{},0,families[f]});
    if(query.isNotEmpty()||!foldedNative.contains(families[f]))entries.insert(entries.end(),rows.begin(),rows.end());
+ }
+ String userFolder="User Plugins",queryUser=search.getText().trim();
+ std::map<String,Entry> userRows;
+ for(int i=0;i<int(catalog.size());++i){
+   auto& d=catalog[i];if(!thirdParty(d)||blocked(d)||legacyStrings(d))continue;
+   if(queryUser.isNotEmpty()&&!(d.name+" "+d.manufacturerName+" "+d.category).containsIgnoreCase(queryUser))continue;
+   userRows.emplace(Preferences09::key(d),Entry{File(d.fileOrIdentifier),1,"Registered",i});
+ }
+ if(!userRows.empty()){
+   entries.push_back({{},0,userFolder});
+   if(expanded.contains(userFolder)||queryUser.isNotEmpty()){
+     std::vector<Entry> rows;for(auto& pair:userRows)rows.push_back(pair.second);
+     std::sort(rows.begin(),rows.end(),[this](auto& a,auto& b){return catalog[a.plugin].name.compareNatural(catalog[b.plugin].name)<0;});
+     entries.insert(entries.end(),rows.begin(),rows.end());
+   }
  }
  pluginLibrary();
  entries.push_back({{},0,"Expand Your Studio"});

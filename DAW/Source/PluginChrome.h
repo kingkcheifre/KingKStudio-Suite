@@ -1,22 +1,59 @@
 #pragma once
 #include "Suite.h"
 namespace kks {
+// Track the pointer in screen space. Component-relative drag events can be
+// queued before a move and delivered after the component has moved.
+struct WindowTitleDrag final : private Timer {
+  Component::SafePointer<Component> target, parent;
+  Point<int> offset;
+  Point<int> inParent(Component* p, Point<int> screen) const {
+    return p ? p->getLocalPoint(nullptr, screen) : screen;
+  }
+  void begin(Component* component, const MouseEvent& e) {
+    end();
+    if (!component || !e.mods.isLeftButtonDown()) return;
+    target=component; parent=component->getParentComponent();
+    offset=inParent(parent.getComponent(),e.getScreenPosition())-component->getPosition();
+    // JUCE's peer owns mouse capture. Poll only during a drag so movement
+    // remains tracked over native editor surfaces between mouse messages.
+    startTimerHz(120);
+  }
+  void update() {
+    auto* c=target.getComponent();
+    auto* p=parent.getComponent();
+    if (!c || c->getParentComponent()!=p ||
+        !ComponentPeer::getCurrentModifiersRealtime().isLeftButtonDown()) {
+      end(); return;
+    }
+    auto pos=inParent(p,Desktop::getMousePosition())-offset;
+    if (p) {
+      pos.x=jlimit(0,jmax(0,p->getWidth()-c->getWidth()),pos.x);
+      pos.y=jlimit(0,jmax(0,p->getHeight()-c->getHeight()),pos.y);
+    }
+    if (pos!=c->getPosition()) c->setTopLeftPosition(pos);
+  }
+  void end() {
+    stopTimer(); target=nullptr; parent=nullptr;
+  }
+  void timerCallback() override { update(); }
+  ~WindowTitleDrag() override { end(); }
+};
 // Shared compact host strip. Channel values are supplied by the owning rack;
 // the strip never inserts a second gain or pan stage.
 struct PluginChrome final : Component, KeyListener, private Timer {
   enum Field { Enabled, Pan, Volume, Pitch, Range, Route };
-  enum Glyph { Menu, Settings, Priority, Previous, Next, Interface, Envelope, Misc };
+  enum Glyph { Disclosure, Settings, Priority, Previous, Next, Interface, Envelope, Misc };
   struct Icon final : Button {
     Glyph glyph; Suite::Style& skin;
     Icon(Glyph g,Suite::Style& s):Button(""),glyph(g),skin(s){setWantsKeyboardFocus(true);}
     void paintButton(Graphics& g,bool hot,bool down)override{
       auto r=getLocalBounds().toFloat().reduced(1);
-      if(hot||down||getToggleState())Suite::Style::finish(g,r,Suite::steel,4,down);
+      if(hot||down||getToggleState())Suite::Style::finish(g,r,KksTheme::workspace(Suite::steel),4,down);
       auto c=r.getCentre();float x=c.x,y=c.y;Path p;
-      g.setColour(!isEnabled()?Suite::muted.darker():getToggleState()?skin.accent:Suite::white);
+      g.setColour(!isEnabled()?KksTheme::workspace(Suite::muted).darker():getToggleState()?skin.accent:KksTheme::workspace(Suite::white));
       auto line=[&](float a,float b,float d,float e){p.startNewSubPath(x+a,y+b);p.lineTo(x+d,y+e);};
       switch(glyph){
-        case Menu: line(-5,-2,0,3);line(0,3,5,-2);break;
+        case Disclosure: {float d=getToggleState()?-1.f:1.f;line(-5,-2*d,0,3*d);line(0,3*d,5,-2*d);break;}
         case Previous: line(3,-5,-3,0);line(-3,0,3,5);break;
         case Next: line(-3,-5,3,0);line(3,0,-3,5);break;
         case Priority: for(int i=0;i<3;++i)for(int j=0;j<3;++j)g.fillRect(x-5+i*4,y-5+j*4,2.5f,2.5f);break;
@@ -28,16 +65,20 @@ struct PluginChrome final : Component, KeyListener, private Timer {
       g.strokePath(p,PathStrokeType(1.5f,PathStrokeType::curved,PathStrokeType::rounded));
     }
   };
-  static constexpr int height=76, detailHeight=232;
+  static constexpr int titleHeight=27, height=76, detailHeight=232;
   Suite::Style skin;
-  Icon menu{Menu,skin},settings{Settings,skin},priority{Priority,skin},prev{Previous,skin},next{Next,skin},
+  Icon disclosure{Disclosure,skin},settings{Settings,skin},priority{Priority,skin},prev{Previous,skin},next{Next,skin},
        iface{Interface,skin},env{Envelope,skin},misc{Misc,skin};
   TextButton enabled{"On"},tabs[3];
   TextButton minimize{"−"},close{"×"};
   Slider pan,volume,pitch;
   ComboBox range;
   TextEditor route;
-  Component detail;
+  struct DetailPanel final : Component {
+    PluginChrome& owner;
+    explicit DetailPanel(PluginChrome& o):owner(o){}
+    void paint(Graphics& g) override {owner.paintDetails(g);}
+  } detail{*this};
   std::array<TextButton,8> options;
   TextEditor offset;
   String name,preset;
@@ -52,24 +93,31 @@ struct PluginChrome final : Component, KeyListener, private Timer {
   PluginDescription description;
   std::function<bool(const KeyPress&)> hostKey;
   std::function<bool(Field)> supports;
-  bool expanded=false,sample=false,updating=false,pluginFirst=true,keepFocus=false,notify=true,notesOff=true,autosave=true,autoClose=false;
+  bool expanded=true,settingsOpen=false,sample=false,clipContext=false,updating=false,pluginFirst=true,keepFocus=false,notify=true,notesOff=true,autosave=true,autoClose=false;
+  int visibleHeight() const {return expanded ? height : titleHeight;}
+  void showSettings(int page){
+    tab=page;settingsOpen=true;syncLayout();
+  }
+  void hideSettings(){settingsOpen=false;syncLayout();}
+  int componentHeight(int available) const {return settingsOpen?available:visibleHeight();}
   int tab=0,manualLatency=0;
   File optionsFile;
   PluginChrome(){
     for(int i=0;i<3;++i)tabs[i].setButtonText(StringArray{"Settings","Processing","Troubleshooting"}[i]);
     setInterceptsMouseClicks(true,true);skin.theme(Suite::read("KingKStudio DAW",0));setLookAndFeel(&skin);
-    for(auto* b:{&menu,&settings,&priority,&prev,&next,&iface,&env,&misc})addAndMakeVisible(b);
-    menu.setTooltip("Plugin menu");settings.setTooltip("Wrapper settings");priority.setTooltip("Plugin receives keyboard commands first");
+    for(auto* b:{&disclosure,&settings,&priority,&prev,&next,&iface,&env,&misc})addAndMakeVisible(b);
+    disclosure.setTooltip("Expand or collapse wrapper controls");settings.setTooltip("Plugin options");priority.setTooltip("Plugin receives keyboard commands first");
     prev.setTooltip("Previous preset");next.setTooltip("Next preset");iface.setTooltip("Plugin interface");
     env.setTooltip("Envelope / modulation");misc.setTooltip("Miscellaneous channel settings");
-    priority.setClickingTogglesState(true);settings.setClickingTogglesState(true);
-    menu.onClick=[this]{openMenu();};
-    settings.onClick=[this]{expanded=settings.getToggleState();syncLayout();};
+    priority.setClickingTogglesState(true);disclosure.setClickingTogglesState(true);
+    disclosure.setToggleState(expanded,dontSendNotification);
+    disclosure.onClick=[this]{expanded=!expanded;syncLayout();};
+    settings.onClick=[this]{openMenu();};
     priority.onClick=[this]{pluginFirst=priority.getToggleState();saveOptions();};
     prev.onClick=[this]{step(-1);};next.onClick=[this]{step(1);};
-    iface.onClick=[this]{expanded=false;settings.setToggleState(false,dontSendNotification);if(pageChanged)pageChanged(0);syncLayout();};
-    env.onClick=[this]{if(sample&&pageChanged)pageChanged(1);else{expanded=true;tab=0;settings.setToggleState(true,dontSendNotification);syncLayout();}};
-    misc.onClick=[this]{if(sample&&pageChanged)pageChanged(2);else{expanded=true;tab=0;settings.setToggleState(true,dontSendNotification);syncLayout();}};
+    iface.onClick=[this]{if(settingsOpen)hideSettings();if(sample&&pageChanged)pageChanged(0);};
+    env.onClick=[this]{if(sample&&pageChanged){if(settingsOpen)hideSettings();pageChanged(1);}else showSettings(0);};
+    misc.onClick=[this]{if(sample&&pageChanged){if(settingsOpen)hideSettings();pageChanged(2);}else showSettings(1);};
     addAndMakeVisible(enabled);enabled.setClickingTogglesState(true);
     addChildComponent(minimize);addChildComponent(close);
     minimize.onClick=[this]{if(onMinimize)onMinimize();};close.onClick=[this]{if(onClose)onClose();};
@@ -100,7 +148,7 @@ struct PluginChrome final : Component, KeyListener, private Timer {
     if(theme!=lastTheme){lastTheme=theme;skin.theme(theme);sendLookAndFeelChange();repaint();}
     if(isShowing())refresh();
   }
-  ComponentDragger windowDrag;
+  WindowTitleDrag windowDrag;
   void mouseDown(const MouseEvent& e)override{
     if(e.mods.isPopupMenu()&&e.y<27&&plugin&&plugin->getNumPrograms()>0){
       PopupMenu m;for(int i=0;i<plugin->getNumPrograms();++i)m.addItem(i+1,plugin->getProgramName(i),true,i==plugin->getCurrentProgram());
@@ -110,11 +158,10 @@ struct PluginChrome final : Component, KeyListener, private Timer {
         if(n>=100){if(s->action)s->action(n==100?11:12);}
         else if(s->plugin&&n<=s->plugin->getNumPrograms()){s->plugin->setCurrentProgram(n-1);if(s->changed)s->changed();s->refresh();}
       });
-    }else if(auto* parent=onClose?getTopLevelComponent():getParentComponent();parent&&e.y<27)windowDrag.startDraggingComponent(parent,e);
+    }else if(auto* parent=onClose?getTopLevelComponent():getParentComponent();parent&&e.y<27&&e.mods.isLeftButtonDown())windowDrag.begin(parent,e);
   }
-  void mouseDrag(const MouseEvent& e)override{
-    if(auto* parent=onClose?getTopLevelComponent():getParentComponent();parent&&e.getMouseDownY()<27)windowDrag.dragComponent(parent,e,nullptr);
-  }
+  void mouseDrag(const MouseEvent&)override{ windowDrag.update(); }
+  void mouseUp(const MouseEvent&)override{ windowDrag.end(); }
   bool keyPressed(const KeyPress& key,Component*) override {
     return !pluginFirst&&hostKey&&hostKey(key);
   }
@@ -162,7 +209,8 @@ struct PluginChrome final : Component, KeyListener, private Timer {
   }
   void openMenu(){
     PopupMenu m,pre;
-    if(sample|| (plugin&&plugin->acceptsMidi()))m.addItem(1,"Piano Roll",bool(action));
+    m.addItem(22,"Wrapper settings",true,settingsOpen);m.addSeparator();
+    if(!clipContext&&(sample|| (plugin&&plugin->acceptsMidi())))m.addItem(1,"Piano Roll",bool(action));
     m.addItem(2,sample?"Replace sample...":"Replace plugin...",bool(action));m.addItem(3,"Delete",bool(action));
     m.addSeparator();
     pre.addItem(11,"Browse presets...",bool(action));pre.addItem(12,"Save preset as...",bool(action));
@@ -172,9 +220,10 @@ struct PluginChrome final : Component, KeyListener, private Timer {
     m.addSubMenu("Presets",pre);m.addItem(17,"Plugin browser",bool(action));
     m.addItem(18,"Save channel state...",bool(action));m.addItem(19,"Browse channel states...",bool(action));
     m.addItem(20,"Route to a free Mixer track",bool(action));if(extraMenu){m.addSeparator();m.addItem(21,"More plugin commands");}
-    m.showMenuAsync(PopupMenu::Options().withTargetComponent(&menu),[s=SafePointer<PluginChrome>(this)](int id){
+    m.showMenuAsync(PopupMenu::Options().withTargetComponent(&settings),[s=SafePointer<PluginChrome>(this)](int id){
       if(!s||!id)return;
-      if(id==13&&s->plugin){auto& rng=Random::getSystemRandom();for(auto* p:s->plugin->getParameters())if(p->isAutomatable()&&!p->isMetaParameter()){
+      if(id==22){if(s->settingsOpen)s->hideSettings();else s->showSettings(0);}
+      else if(id==13&&s->plugin){auto& rng=Random::getSystemRandom();for(auto* p:s->plugin->getParameters())if(p->isAutomatable()&&!p->isMetaParameter()){
         p->beginChangeGesture();float v=.25f+.5f*rng.nextFloat();if(s->notify)p->setValueNotifyingHost(v);else p->setValue(v);p->endChangeGesture();}if(s->changed)s->changed();}
       else if(id==14&&s->plugin)s->plugin->getStateInformation(s->spare);
       else if(id==15&&s->plugin&&s->spare.getSize()){s->plugin->setStateInformation(s->spare.getData(),int(s->spare.getSize()));if(s->changed)s->changed();}
@@ -185,12 +234,13 @@ struct PluginChrome final : Component, KeyListener, private Timer {
     });
   }
   MemoryBlock spare;bool showPreset=true;
-  void syncLayout(){layoutDetail();if(layoutChanged)layoutChanged();repaint();}
+  void syncLayout(){disclosure.setToggleState(expanded,dontSendNotification);resized();if(layoutChanged)layoutChanged();repaint();}
   void layoutDetail(){
-    detail.setVisible(expanded);detail.setBounds(0,height,getWidth(),detailHeight);
+    detail.setVisible(settingsOpen);
+    detail.setBounds(0,visibleHeight(),getWidth(),jmax(0,getHeight()-visibleHeight()));
     for(int i=0;i<3;++i){tabs[i].setBounds(8+i*112,5,108,25);tabs[i].setToggleState(i==tab,dontSendNotification);}
     for(auto& b:options)b.setVisible(false);
-    offset.setVisible(tab==0||tab==1);offset.setBounds(140,106,90,25);offset.setText(String(manualLatency),dontSendNotification);
+    offset.setVisible(tab==0||tab==1);offset.setBounds(180,tab==1?76:106,90,25);offset.setText(String(manualLatency),dontSendNotification);
     auto toggle=[this](int i,String label,bool value,std::function<void()> cb){
       auto& b=options[i];b.setVisible(true);b.setBounds(8+(i%3)*132,38+(i/3)*32,126,27);
       b.setButtonText(label);b.setClickingTogglesState(true);b.setToggleState(value,dontSendNotification);b.onClick=cb;
@@ -209,10 +259,10 @@ struct PluginChrome final : Component, KeyListener, private Timer {
           options[i].onClick=[this,i]{if(action)action(i==6?11:12);};}
       }
     }else if(tab==1){
-      if(plugin){toggle(3,"Keep focus",keepFocus,[this]{keepFocus=options[3].getToggleState();saveOptions();});options[3].setBounds(8,183,126,27);}
+      if(plugin){toggle(3,"Keep focus",keepFocus,[this]{keepFocus=options[3].getToggleState();saveOptions();});options[3].setBounds(8,145,126,27);}
       if(plugin&&scaleEditor)for(int i=0;i<3;++i){
         options[i].setVisible(true);options[i].setClickingTogglesState(false);
-        options[i].setBounds(8+i*132,95,126,27);options[i].setButtonText(String(75+i*25)+"% editor size");
+        options[i].setBounds(8+i*132,38,126,27);options[i].setButtonText(String(75+i*25)+"% editor size");
         options[i].onClick=[this,i]{if(scaleEditor)scaleEditor(.75f+.25f*i);};
       }
     }
@@ -221,33 +271,36 @@ struct PluginChrome final : Component, KeyListener, private Timer {
     int w=getWidth(),right=w-86;
     minimize.setVisible(bool(onMinimize));close.setVisible(bool(onClose));
     minimize.setBounds(w-53,2,24,23);close.setBounds(w-27,2,24,23);
-    menu.setBounds(3,2,24,23);settings.setBounds(28,2,24,23);
+    disclosure.setBounds(3,2,24,23);settings.setBounds(28,2,24,23);
     priority.setBounds(jmax(55,right-86),2,24,23);prev.setBounds(right-58,2,25,23);next.setBounds(right-32,2,25,23);
     iface.setBounds(4,32,29,32);env.setBounds(35,32,29,32);misc.setBounds(66,32,29,32);
     int x=jmax(101,w-240);enabled.setBounds(x,34,30,25);
     pan.setBounds(x+32,30,36,34);volume.setBounds(x+69,30,36,34);pitch.setBounds(x+106,30,36,34);
     range.setBounds(x+143,34,43,25);route.setBounds(x+188,34,jmax(35,w-x-192),25);
+    for(auto* c:std::array<Component*,10>{&priority,&prev,&next,&iface,&env,&misc,&enabled,&pan,&volume,&pitch})c->setVisible(expanded);
+    range.setVisible(expanded);route.setVisible(expanded);
     layoutDetail();
   }
   void paint(Graphics& g)override{
-    Suite::Style::finish(g,getLocalBounds().withHeight(height).toFloat(),Colour(0xff292d36),4);
-    g.setFont(skin.font(14,true));g.setColour(Suite::white);
+    Suite::Style::finish(g,getLocalBounds().withHeight(expanded?height:titleHeight).toFloat(),KksTheme::workspace(Colour(0xff292d36)),4);
+    g.setFont(skin.font(14,true));g.setColour(KksTheme::workspace(Suite::white));
     String t=name;if(showPreset&&preset.isNotEmpty())t+="  /  "+preset;
-    g.drawFittedText(t,58,1,jmax(0,priority.getX()-62),25,Justification::centredLeft,1,.7f);
-    g.setFont(skin.font(10));g.setColour(Suite::muted);
+    g.drawFittedText(t,58,1,jmax(0,(expanded?priority.getX():getWidth()-55)-62),25,Justification::centredLeft,1,.7f);
+    g.setFont(skin.font(10));g.setColour(KksTheme::workspace(Suite::muted));
     int x=jmax(101,getWidth()-240);
-    for(auto [s,dx]:std::array<std::pair<const char*,int>,6>{{{"On",0},{"Pan",32},{"Vol",69},{"Pitch",106},{"Range",143},{"Track",188}}})
+    if(expanded)for(auto [s,dx]:std::array<std::pair<const char*,int>,6>{{{"On",0},{"Pan",32},{"Vol",69},{"Pitch",106},{"Range",143},{"Track",188}}})
       g.drawText(s,x+dx,63,36,12,Justification::centred);
-    if(expanded){
-      auto r=Rectangle<int>(0,height,getWidth(),detailHeight);g.setColour(Suite::base);g.fillRect(r);
-      g.setFont(skin.font(13));g.setColour(Suite::white);
-      if(tab==0){g.drawText("Info  /  "+name+"   "+description.pluginFormatName+"   "+description.category,8,height+64,getWidth()-16,20,Justification::centredLeft);
-        if(plugin)g.drawText("Latency: "+String(plugin->getLatencySamples())+" samples  /  "+String(plugin->getTotalNumInputChannels())+" in, "+String(plugin->getTotalNumOutputChannels())+" out",8,height+84,getWidth()-16,20,Justification::centredLeft);
-        g.drawText("Latency offset",8,height+106,130,25,Justification::centredLeft);
-      }else if(tab==1){g.drawText("Latency offset (samples)",8,height+106,130,25,Justification::centredLeft);
-        if(plugin)g.drawText("Tail: "+String(plugin->getTailLengthSeconds(),2)+" s   /   "+String(plugin->getTotalNumInputChannels())+" inputs, "+String(plugin->getTotalNumOutputChannels())+" outputs",8,height+145,getWidth()-16,24,Justification::centredLeft);
-      }else g.drawText("Host: 64-bit  /  Native and VST3 editors run in-process.  32-bit bridging unavailable.",8,height+40,getWidth()-16,25,Justification::centredLeft);
-    }
+  }
+  void paintDetails(Graphics& g){
+      auto r=detail.getLocalBounds();g.setColour(KksTheme::workspace(Suite::base));g.fillRect(r);
+      g.setFont(skin.font(13));g.setColour(KksTheme::workspace(Suite::white));
+      int w=detail.getWidth();
+      if(tab==0){g.drawText("Info  /  "+name+"   "+description.pluginFormatName+"   "+description.category,8,64,w-16,20,Justification::centredLeft);
+        if(plugin)g.drawText("Latency: "+String(plugin->getLatencySamples())+" samples  /  "+String(plugin->getTotalNumInputChannels())+" in, "+String(plugin->getTotalNumOutputChannels())+" out",8,84,w-16,20,Justification::centredLeft);
+        g.drawText("Latency offset",8,106,130,25,Justification::centredLeft);
+      }else if(tab==1){g.drawText("Latency offset (samples)",8,76,168,25,Justification::centredLeft);
+        if(plugin)g.drawText("Tail: "+String(plugin->getTailLengthSeconds(),2)+" s   /   "+String(plugin->getTotalNumInputChannels())+" inputs, "+String(plugin->getTotalNumOutputChannels())+" outputs",8,108,w-16,24,Justification::centredLeft);
+      }else g.drawText("Host: 64-bit  /  Native and VST3 editors run in-process.  32-bit bridging unavailable.",8,40,w-16,25,Justification::centredLeft);
   }
 };
 }

@@ -49,7 +49,7 @@ bool rebase(bool stripOnly=false){
       keep(next.eq.bypass,observed.eq.bypass,now.eq.bypass);
       for(int j=0;j<Comp::Count;j++)keep(next.comp.v[j],observed.comp.v[j],now.comp.v[j]);
       for(auto m:GuardEditor::fields)keep(next.guard.*m,observed.guard.*m,now.guard.*m);
-      keep(next.guard.enabled,observed.guard.enabled,now.guard.enabled);
+      keep(next.guard.enabled,observed.guard.enabled,now.guard.enabled);keep(next.guard.imperialState,observed.guard.imperialState,now.guard.imperialState);
     }
     *snapshot=std::move(next);
   }

@@ -33,7 +33,7 @@ struct Bridge final:Component {
         value=jmax(value,real[i]*real[i]+imag[i]*imag[i]+real[N-i]*real[N-i]+imag[N-i]*imag[N-i]);
       db[x]=10*std::log10(jmax(1.e-10f,value*4/(N*N)));
       float t=jlimit(0.f,1.f,(db[x]+90)/90);
-      history.setPixelAt(x,0,Colour(0xff090e15).interpolatedWith(Colour(0xff38a9b2),jmin(1.f,t*1.55f)).interpolatedWith(Colour(0xffffce74),jmax(0.f,3*t-2)));
+      history.setPixelAt(x,0,KksTheme::workspace(Colour(0xff090e15)).interpolatedWith(Colour(0xff38a9b2),jmin(1.f,t*1.55f)).interpolatedWith(Colour(0xffffce74),jmax(0.f,3*t-2)));
     }
   }
   void drain(Engine& e){
@@ -62,11 +62,11 @@ struct Bridge final:Component {
     transform(e.sr);repaint();
   }
   void paint(Graphics& g)override{
-    g.fillAll(Colour(0xff10141b));Colour gold(0xffefc378),mint(0xff64dbda);
+    g.fillAll(KksTheme::workspace(Colour(0xff10141b)));Colour gold(0xffefc378),mint(0xff64dbda);
     auto label=[&](int x,int y,int w,String s,Colour colour){
       g.setColour(colour);g.setFont(Font(14.f));g.drawFittedText(s,x,y,w,22,Justification::centredLeft,1);};
     label(10,2,510,"OUTPUT   /   Spectrum     -90 to 0 dBFS",gold);
-    g.setColour(Colour(0xff253041));
+    g.setColour(KksTheme::workspace(Colour(0xff253041)));
     for(int j=0;j<=6;j++)g.drawHorizontalLine(27+j*24,10,522);
     for(int j=0;j<4;j++)label(10+162*j,172,70,String(20*int(std::pow(10.,j)))+" Hz",mint);
     g.drawImageAt(history,10,199);label(10,344,510,"Spectrogram    /    newest at top",gold);
@@ -77,7 +77,7 @@ struct Bridge final:Component {
     }
     g.setColour(mint);g.strokePath(curve,PathStrokeType(1.6f));
     label(560,2,210,"STEREO   /   M + S",gold);
-    g.setColour(Colour(0xff344153));g.drawEllipse(555,36,208,208,1);g.drawVerticalLine(659,36,244);g.drawHorizontalLine(140,555,763);
+    g.setColour(KksTheme::workspace(Colour(0xff344153)));g.drawEllipse(555,36,208,208,1);g.drawVerticalLine(659,36,244);g.drawHorizontalLine(140,555,763);
     g.setColour(mint.withAlpha(.52f));
     for(int j=0;j<frames;j+=2){
       auto k=(head+N-j-1)%N;g.fillEllipse(658+52*(left[k]-right[k]),139-52*(left[k]+right[k]),2,2);
@@ -88,7 +88,7 @@ struct Bridge final:Component {
     for(int c=0;c<4;c++){
       int y=32+69*c;label(790,y,248,StringArray{"IN L","IN R","OUT L","OUT R"}[c],gold);
       label(861,y,84,String(MixReading::db(peak[c]),2),mint);label(940,y,95,String(MixReading::db(rms[c]),2),mint);
-      g.setColour(Colour(0xff253041));g.fillRect(790,y+26,238,12);g.setColour(mint);
+      g.setColour(KksTheme::workspace(Colour(0xff253041)));g.fillRect(790,y+26,238,12);g.setColour(mint);
       auto len=[](double z){return roundToInt(238*jlimit(0.,1.,1+MixReading::db(z)/60));};
       g.fillRect(790,y+26,len(rms[c]),12);g.setColour(gold);g.fillRect(790+len(peak[c]),y+25,2,14);
     }

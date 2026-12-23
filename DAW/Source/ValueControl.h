@@ -1,5 +1,6 @@
 #pragma once
 #include <JuceHeader.h>
+#include "KnobPrecision.h"
 namespace kks {
 using namespace juce;
 struct ParameterEntry final: Component {

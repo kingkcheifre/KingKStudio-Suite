@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-set(channel "${CMAKE_CURRENT_SOURCE_DIR}/../Updates/Crown.channel")
+set(channel "${CMAKE_CURRENT_SOURCE_DIR}/Version.channel")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${channel}")
 file(READ "${channel}" release)
 string(STRIP "${release}" release)
@@ -14,16 +14,23 @@ add_compile_options(/bigobj /utf-8)
 include(FetchContent)
 FetchContent_Declare(JUCE URL https://github.com/juce-framework/JUCE/archive/refs/tags/8.0.6.zip DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
 FetchContent_MakeAvailable(JUCE)
-juce_add_binary_data(StudioAssets SOURCES assets/RussoOne.ttf assets/ChakraPetch.ttf assets/CrownBodies.png assets/GuideFx01.png assets/GuideFx02.png assets/GuideFx03.png assets/GuideFx04.png assets/GuideFx05.png assets/GuideFx06.png assets/GuideFx07.png assets/GuideFx08.png assets/GuideFx09.png assets/GuideFx10.png assets/GuideFx11.png assets/GuideFx12.png assets/GuideDetail01.png assets/GuideDetail02.png assets/GuideDetail03.png assets/GuideDetail04.png assets/GuideDetail05.png)
+file(GLOB crown_art CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/CrownArt*.png")
+file(GLOB royal_faces CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/CrownRoyalFace*.png")
+juce_add_binary_data(StudioAssets SOURCES assets/StartupCrown.png assets/RussoOne.ttf assets/ChakraPetch.ttf assets/CrownBodies.png
+  assets/GuideFx01.png assets/GuideFx02.png assets/GuideFx03.png assets/GuideFx04.png assets/GuideFx05.png assets/GuideFx06.png
+  assets/GuideFx07.png assets/GuideFx08.png assets/GuideFx09.png assets/GuideFx10.png assets/GuideFx11.png assets/GuideFx12.png
+  assets/GuideDetail01.png assets/GuideDetail02.png assets/GuideDetail03.png assets/GuideDetail04.png assets/GuideDetail05.png
+  assets/CrownCompBase.png assets/CrownCompFace.png assets/CrownCompRim.png assets/CrownCompCap.png assets/CrownCompPointer.png assets/CrownCompMetal.png assets/CrownCompSwitch.png
+  ${crown_art} ${royal_faces} assets/CrownRoyalLayouts.json assets/CrownRoomStudio.png assets/CrownRoomHall.png assets/CrownRoomPlate.png assets/CrownRoomChamber.png assets/CrownRoomAmbience.png assets/CrownReverbFace.png assets/CrownDelayFace.png assets/CrownArtLayouts.json)
 juce_add_gui_app(KingKStudio VERSION ${KKS_VERSION} PRODUCT_NAME "KingKStudio DAW" COMPANY_NAME "KingKStudio" BUNDLE_ID "studio.kingk.daw" ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/KKS.png")
 if(WIN32)
   get_target_property(code_dir KingKStudio JUCE_GENERATED_SOURCES_DIRECTORY)
   add_custom_command(OUTPUT "${code_dir}/KingKStudio_resources.rc" APPEND DEPENDS "${channel}")
 endif()
 juce_generate_juce_header(KingKStudio)
-target_sources(KingKStudio PRIVATE Source/Main.cpp)
+target_sources(KingKStudio PRIVATE Source/Main.cpp Source/PluginPreviewCapture.cpp)
 target_include_directories(KingKStudio PRIVATE "../deps/fst")
-target_link_libraries(KingKStudio PRIVATE StudioAssets juce::juce_audio_utils juce::juce_recommended_config_flags)
+target_link_libraries(KingKStudio PRIVATE StudioAssets juce::juce_audio_utils juce::juce_dsp juce::juce_recommended_config_flags)
 target_compile_definitions(KingKStudio PRIVATE JUCE_PLUGINHOST_VST=1 JUCE_PLUGINHOST_VST3=1 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_WASAPI=1 JUCE_DIRECTSOUND=1 JUCE_APPLICATION_NAME_STRING="KingKStudio" JUCE_APPLICATION_VERSION_STRING="${KKS_VERSION}")
 set(KKS_ASIO_SDK "" CACHE PATH "Local ASIO 2.3.5 root")
 if(KKS_ASIO_SDK)

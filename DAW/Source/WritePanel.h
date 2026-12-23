@@ -13,9 +13,9 @@ struct WritePanel final:Component,Timer {
     d.auditionMix(preview,start);startTimerHz(60);
   }
   void paint(Graphics& g)override{
-    Suite::Style::finish(g,getLocalBounds().toFloat(),Colour(0xff232832),6);
+    Suite::Style::finish(g,getLocalBounds().toFloat(),KksTheme::workspace(Colour(0xff232832)),6);
     g.setColour(desk.skin.accent);g.setFont(desk.skin.font(17,true));g.drawFittedText(env.name,18,12,512,30,Justification::centredLeft,1);
-    g.setColour(Colours::white);g.setFont(desk.skin.font(15));g.drawText("WRITE    "+String(last-start,2)+" s   /   "+String(int(take.size()))+" points",18,99,245,35,Justification::centredLeft);
+    g.setColour(KksTheme::workspace(Colours::white));g.setFont(desk.skin.font(15));g.drawText("WRITE    "+String(last-start,2)+" s   /   "+String(int(take.size()))+" points",18,99,245,35,Justification::centredLeft);
   }
   void sample(){
     double t=desk.engine.cursor.load();if(t<last)return;last=t;
@@ -61,6 +61,7 @@ void automationMenu(int i,bool write){
     a.points={{0,v},{1,v}};list.push_back({a,param});sub.addItem(int(list.size()),name);
   };
   add(m,0,"Volume",.5);add(m,1,"Pan",.5);
+  if(i>=0)add(m,6,"Pitch",.5);
   auto& cfg=i<0?song.comp:song.lanes[i].comp;
   for(int j=0;j<Comp::Count;j++){auto s=Comp::spec[j];add(comp,2,"Compressor / "+String(s.label),(cfg.v[j]-s.low)/(s.high-s.low),j);}
   m.addSubMenu("Crown Compressor",comp);

@@ -18,7 +18,7 @@ bool saveRackPreset(File file,bool master){
     int i=0;for(auto* item:doc.getChildWithTagNameIterator("Insert"))item->setAttribute("row",song.masterRow(i++));
     doc.setAttribute("limiterRow",song.guardRow());doc.setAttribute("limiter",song.guard.enabled);
     doc.setAttribute("input",song.guard.input);doc.setAttribute("threshold",song.guard.threshold);
-    doc.setAttribute("ceiling",song.guard.ceiling);doc.setAttribute("attack",song.guard.attack);doc.setAttribute("release",song.guard.release);
+    doc.setAttribute("imperialMaster",song.guard.imperialState);doc.setAttribute("ceiling",song.guard.ceiling);doc.setAttribute("attack",song.guard.attack);doc.setAttribute("release",song.guard.release);
     doc.setAttribute("width",song.width);doc.setAttribute("glue",song.glue);
     // Project-specific mix moves are never portable rack settings.
     auto layout=song.suite;layout.moves.clear();layout.level[0]=layout.level[1]=0;layout.save(doc);
@@ -67,6 +67,7 @@ bool loadRackPreset(File file,bool master){
     song.limiterRow=jlimit(-1,9,x->getIntAttribute("limiterRow",-1));
     auto val=[&](const char* key,float lo,float hi,float def){return jlimit(lo,hi,float(x->getDoubleAttribute(key,def)));};
     song.guard={x->getBoolAttribute("limiter"),val("input",-18,18,0),val("threshold",-24,0,-1),val("ceiling",-12,0,-1),val("attack",.1f,4,.6f),val("release",10,1000,110)};
+    song.guard.imperialState=x->getStringAttribute("imperialMaster");
     song.width=val("width",0,2,1);song.glue=val("glue",0,1,0);
     MixRecall layout;layout.read(*x);
     song.suite.engineerRow=layout.engineerRow;song.suite.studioRow=layout.studioRow;

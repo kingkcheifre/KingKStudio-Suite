@@ -66,6 +66,17 @@ void finishDeletion(ValueTree p,bool confirmed){
   if(!patternMode&&engine.cursor.load()>song.end())seekPosition(song.end());
   syncPosition();refreshPage();
 }
+void renameActivePattern(){
+  auto p=beat.pattern;if(!p.isValid())return;
+  auto* w=new AlertWindow("Rename pattern","",MessageBoxIconType::NoIcon);
+  w->addTextEditor("name",p["name"].toString(),"Pattern name");
+  w->addButton("Rename",1);w->addButton("Cancel",0);
+  w->enterModalState(true,ModalCallbackFunction::create([s=SafePointer<Desk>(this),w,p](int ok) mutable {
+    if(!s||!ok||p.getParent()!=s->song.patterns)return;
+    auto name=w->getTextEditorContents("name").trim();if(name.isEmpty())return;
+    s->remember();p.setProperty("name",name,nullptr);s->changed();s->refreshPage();
+  }),true);
+}
 void patternContext(ValueTree p){
   if(!p.isValid())return;
   PopupMenu actions;actions.addItem(1,"Delete Pattern",canDeletePattern(p));
@@ -86,25 +97,17 @@ void patternItems(PopupMenu& m,int base){
     m.addCustomItem(base+int(rows.size()),std::make_unique<PatternRow>(name,p==beat.pattern,right),nullptr,name);
     rows.push_back(p);
   }
-  PopupMenu audio,automation;
-  std::vector<String> audioIds;
-  for(int i:projectAudioAssets(song.lanes)){
-    auto& l=song.lanes[i];audio.addItem(30000+int(audioIds.size()),l.name);
-    audioIds.push_back(l.rack->id);
-  }
-  if(!audioIds.empty())m.addSubMenu("Project Audio",audio);
+  PopupMenu automation;
+  if(!collectProjectAudio().empty())m.addItem(30000,"Project Audio",true,projectAudioMode);
   for(int i=0;i<int(song.envelopes.size());++i)
     automation.addItem(40000+i,song.envelopes[i].name.isNotEmpty()?song.envelopes[i].name:"Automation "+String(i+1));
   if(!song.envelopes.empty())m.addSubMenu("Automation",automation);
-  menu(m,[this,base,right,rows,audioIds](int n){
+  menu(m,[this,base,right,rows](int n){
     if(n>=40000){
       int i=n-40000;if(!isPositiveAndBelow(i,int(song.envelopes.size())))return;
       automationSource=i;audioSource.clear();selectedClip=-1;setTool(0);openView(0);return;
     }
-    if(n>=30000){
-      int i=n-30000;if(!isPositiveAndBelow(i,int(audioIds.size())))return;
-      automationSource=-1;audioSource=audioIds[i];selectedClip=-1;setTool(0);openView(0);return;
-    }
+    if(n==30000){showProjectAudio();return;}
     if(n>=base){
       if(!isPositiveAndBelow(n-base,int(rows.size())))return;
       auto p=rows[n-base];if(p.getParent()!=song.patterns)return;

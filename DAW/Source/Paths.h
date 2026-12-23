@@ -30,7 +30,7 @@ struct Timing {
 bool latencyChanged()const{
   if(masterDelay!=rackDelay())return true;
   for(auto& c:channels)if(!c->lane.printed){
-    int latency=0;
+    int latency=c->routedPitch?c->routedPitch->delay:0;
     for(auto& slot:c->lane.rack->slots)if(!slot->bypass&&slot->plugin)latency+=slot->latency();
     if(latency!=c->time.own)return true;
   }
@@ -40,7 +40,7 @@ void timing(){
   pdc=0;
   for(int i:order){
     auto& c=*channels[i];auto& t=c.time;
-    t.arrival=0;t.own=0;t.total=0;
+    t.arrival=0;t.own=c.routedPitch?c.routedPitch->delay:0;t.total=0;
     if(!c.lane.printed)for(auto& slot:c.lane.rack->slots)
       if(!slot->bypass&&slot->plugin)t.own+=slot->latency();
     for(auto& src:channels)if(src->bus==i||src->send==i)

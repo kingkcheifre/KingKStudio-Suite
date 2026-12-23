@@ -44,7 +44,15 @@ void pollBindings(){
 }
 // Internal workspace layer. The logical coordinates match the original editors.
 struct Internal : Component {
-  struct Body : Component {
+  struct Body : Component, FileDragAndDropTarget {
+    std::function<bool(const StringArray&)> acceptsFiles;
+    std::function<void(const StringArray&,int,int)> dropFiles;
+    bool isInterestedInFileDrag(const StringArray& f) override {
+      return acceptsFiles&&acceptsFiles(f);
+    }
+    void filesDropped(const StringArray& f,int x,int y) override {
+      if(dropFiles)dropFiles(f,x,y);
+    }
     std::function<void(Graphics &)> draw;
     std::function<void(const MouseEvent &, int)> mouse;
     std::function<void(const MouseEvent &, const MouseWheelDetails &)> wheel;
@@ -100,29 +108,40 @@ struct Internal : Component {
   bool gainMatch=false;
   int comparing=0;
   Viewport viewer;
+  Component editorHolder;
+  std::unique_ptr<AudioProcessorEditor> ownedEditor;
+  AudioProcessorEditor* activeEditor() const { return ownedEditor.get(); }
   PluginChrome chrome;
-  R collapsedBounds;
-  static constexpr int frameTop=PluginChrome::height+4;
+  int lastChromeHeight=PluginChrome::height;
+  int frameTop() const {return PluginChrome::height+4;}
   float requestedScale = 0, lastScale = -1;
   int preferredW = 0, preferredH = 0;
   std::function<void()> reflow;
   bool audioClip = false;
   int minWidth() const {
-    return effect      ? 520
+    return effect      ? 260
            : id == 6   ? 765
            : id == 5   ? 658
-           : audioClip ? 610
+           : audioClip ? 410
            : id == 0   ? 355
-           : id == 2   ? 399
-           : id == 1   ? 480
+           : id == 2   ? PatternEditor::rackWindowWidth(16,rackCellSize())
+           : id == 1   ? 640
                        : 410;
   }
-  int minHeight() const { return effect ? 60 : id == 5 ? 268 : audioClip ? 475 : id == 2 ? 176 : 240; }
+  int rackCellSize() const {
+    for(auto* c:body.getChildren())
+      if(auto* p=dynamic_cast<PatternEditor*>(c))return p->rackWidth;
+    return 20;
+  }
+  int maxWidth() const {
+    return !effect && id==2 ? PatternEditor::rackWindowWidth(32,rackCellSize()) : 0x3fffffff;
+  }
+  int minHeight() const { return effect ? 60 : id == 5 ? 180 : audioClip ? 315 : id == 2 ? 176 : 240; }
   int logical() const {
     int w = jmax(1, getWidth() - 4);
     return id == 0   ? jmax(632, int(w * 1.17))
            : id == 1 ? roundToInt(w / .78f)
-           : id == 2 ? jmax(572, roundToInt(w / jlimit(.68f, .91f, (getHeight() - 32) / 227.f)))
+           : id == 2 ? jmax(572, w)
                      : jmax(814, w);
   }
 
@@ -141,18 +160,21 @@ struct Internal : Component {
     chrome.layoutChanged=[this]{
       if(!effect){resized();return;}
       ScopedValueSetter<bool> flag(applying,true);
-      if(chrome.expanded){
-        collapsedBounds=getBounds();
-        auto b=getBounds().withHeight(PluginChrome::height+PluginChrome::detailHeight+4);
-        if(getParentComponent())b=b.constrainedWithin(getParentComponent()->getLocalBounds());
-        setBounds(b);
-      }else if(!collapsedBounds.isEmpty()){
-        setBounds(collapsedBounds);collapsedBounds={};
+      int nextHeight=chrome.visibleHeight(),delta=nextHeight-lastChromeHeight;
+      lastChromeHeight=nextHeight;
+      if(delta){
+        auto b=getBounds().withHeight(jmax(60,getHeight()+delta));
+        if(!maxim){
+          if(getParentComponent())b=b.withHeight(jmin(b.getHeight(),getParentHeight())).constrainedWithin(getParentComponent()->getLocalBounds());
+          setBounds(b);
+          if(!mini)normal=getBounds();
+        }
+        viewer.setScrollBarsShown(true,true);
       }
       resized();
     };
     addAndMakeVisible(border);
-    border.setBorderThickness(BorderSize<int>(4));
+    border.setBorderThickness(BorderSize<int>(6));
     addAndMakeVisible(corner);
     addChildComponent(viewer);
     for (auto b : {&minus, &expand, &close})
@@ -188,8 +210,10 @@ struct Internal : Component {
     mini = maxim = false;
     setVisible(false);
     if (effect) {
-      if(auto* ed=viewer.getViewedComponent())ed->removeKeyListener(&chrome);
-      viewer.setViewedComponent(nullptr);
+      if(auto* ed=activeEditor())ed->removeKeyListener(&chrome);
+      viewer.setViewedComponent(nullptr, false);
+      editorHolder.removeAllChildren();
+      ownedEditor.reset();
     }
     if (auto *top = getTopLevelComponent(); top->isShowing())
       top->grabKeyboardFocus();
@@ -219,7 +243,7 @@ struct Internal : Component {
     return effect&&(effect->desc.name=="KingKDrums"||effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKBass"||effect->desc.name=="KingKVox");
   }
   void rememberWindow(){
-    if(!effect||closed||normal.isEmpty()||!viewer.getViewedComponent())return;
+    if(!effect||closed||normal.isEmpty()||!activeEditor())return;
     effect->windowState={normal,requestedScale,maxim};
   }
   void attachEditor(AudioProcessorEditor *ed) {
@@ -229,7 +253,9 @@ struct Internal : Component {
     requestedScale = 0;
     lastEditor = {};
     lastSpace = {};
-    viewer.setViewedComponent(ed, true);
+    ownedEditor.reset(ed);
+    editorHolder.addAndMakeVisible(ed);
+    viewer.setViewedComponent(&editorHolder, false);
     ed->addKeyListener(&chrome);
     viewer.setViewPosition(0, 0);
     if(ownEditor()){
@@ -242,19 +268,20 @@ struct Internal : Component {
       normal=saved.bounds;
       requestedScale=float(saved.scale);
       maxim=saved.maximized;
-      if(requestedScale<=0 && ed->isResizable())requestedScale=jmin((normal.getWidth()-4.f)/preferredW,(normal.getHeight()-float(frameTop))/preferredH);
+      if(requestedScale<=0 && ed->isResizable())requestedScale=jmin((normal.getWidth()-4.f)/preferredW,(normal.getHeight()-float(frameTop()))/preferredH);
     }else{
-      normal.setSize(preferredW+4,preferredH+frameTop);
-      if(ownEditor()&&getParentWidth()>0&&getParentHeight()>0){
-        requestedScale=jlimit(.20f,effect->desc.name=="KingKDrums"?1.35f:1.f,jmin((getParentWidth()*defaultFraction-4)/preferredW,(getParentHeight()*defaultFraction-frameTop)/preferredH));
-        normal.setSize(roundToInt(preferredW*requestedScale)+4,roundToInt(preferredH*requestedScale)+frameTop);
+      normal.setSize(preferredW+4,preferredH+frameTop());
+      if(getParentWidth()>0&&getParentHeight()>0){
+        float previous=ownEditor()?jlimit(.20f,effect->desc.name=="KingKDrums"?1.35f:1.f,jmin((getParentWidth()*defaultFraction-4)/preferredW,(getParentHeight()*defaultFraction-frameTop())/preferredH)):1.f;
+        requestedScale=jmax(.20f,previous*(2.f/3.f));
+        normal.setSize(roundToInt(preferredW*requestedScale)+4,roundToInt(preferredH*requestedScale)+frameTop());
       }
     }
   }
   // Native scale is owned by JUCE. Request only a relative zoom and read back
   // the dimensions actually accepted by the plug-in before sizing the frame.
   void adapt(bool external = false) {
-    auto *ed = dynamic_cast<AudioProcessorEditor *>(viewer.getViewedComponent());
+    auto *ed = activeEditor();
     if (!ed || mini || closed || fitting || !getParentComponent())
       return;
     auto full = getParentComponent()->getLocalBounds();
@@ -270,12 +297,13 @@ struct Internal : Component {
       preferredH = actual.getHeight();
       requestedScale = 0;
     }
-    double maxFactor = jmin((area.getWidth() - 4.) / preferredW, double(area.getHeight() - frameTop) / preferredH);
+    double maxFactor = jmin((area.getWidth() - 4.) / preferredW, double(area.getHeight() - frameTop()) / preferredH);
     double scale =
         jmin(maxFactor, maxim ? maxFactor : (requestedScale > 0 ? double(requestedScale) : 1.));
     if (!ed->isResizable())
       scale = jmin(scale, requestedScale > 0 ? double(requestedScale) : 1.);
-    if (ed->isResizable()) {
+    // Built-in reference artwork and its hitboxes share the same logical scale.
+    if (ed->isResizable() && dynamic_cast<RoyalReferenceView*>(ed)==nullptr) {
       int ww = roundToInt(preferredW * scale), hh = roundToInt(preferredH * scale);
       if (ww != ed->getWidth() || hh != ed->getHeight())
         ed->setBoundsConstrained({0, 0, ww, hh});
@@ -288,36 +316,28 @@ struct Internal : Component {
         ed->setScaleFactor(user);
       }
     }
-    if (ed->getWidth() > area.getWidth() - 4 || ed->getHeight() > area.getHeight() - frameTop) {
-      float retry = jlimit(.25f, 1.f,
-                           lastScale * jmin((area.getWidth() - 6.f) / ed->getWidth(),
-                                            (area.getHeight() - frameTop - 2.f) / ed->getHeight()));
-      if (std::abs(lastScale - retry) > .001f) {
-        lastScale = retry;
-        ed->setScaleFactor(retry);
-      }
-    }
     lastEditor = ed->getLocalBounds();
     lastSpace = full;
-
-    int w = lastEditor.getWidth(), h = lastEditor.getHeight();
-    bool x = w > area.getWidth() - 4, y = h > area.getHeight() - frameTop;
+    auto physical = ed->getBoundsInParent();
+    int w = jmax(1, physical.getRight()), h = jmax(1, physical.getBottom());
+    editorHolder.setSize(w,h);
+    bool x = w > area.getWidth() - 4, y = h > area.getHeight() - frameTop();
     int bar = viewer.getScrollBarThickness();
     if (y && w + bar > area.getWidth() - 4)
       x = true;
-    if (x && h + bar > area.getHeight() - frameTop)
+    if (x && h + bar > area.getHeight() - frameTop())
       y = true;
     viewer.setScrollBarsShown(y, x);
     auto r = (maxim ? area : normal)
                  .withSize(jmin(w + 4 + (y ? bar : 0), area.getWidth()),
-                           jmin(h + frameTop + (x ? bar : 0), area.getHeight()))
+                           jmin(h + chrome.visibleHeight()+4 + (x ? bar : 0), area.getHeight()))
                  .constrainedWithin(area);
     if (!maxim)
       normal = r;
     {
       ScopedValueSetter<bool> flag(applying, true);
       setBounds(r);
-      viewer.setBounds(getLocalBounds().withTrimmedTop(PluginChrome::height).reduced(2));
+      viewer.setBounds(getLocalBounds().withTrimmedTop(chrome.visibleHeight()).reduced(2));
     }
     if (!x && !y)
       viewer.setViewPosition(0, 0);
@@ -325,7 +345,7 @@ struct Internal : Component {
   }
   void followEditor() {
     if (!mini && !closed && effect && getParentComponent())
-      if (auto *ed = viewer.getViewedComponent();
+      if (auto *ed = activeEditor();
           ed &&
           (ed->getLocalBounds() != lastEditor || lastSpace != getParentComponent()->getLocalBounds()))
         adapt(true);
@@ -344,13 +364,14 @@ struct Internal : Component {
     if (r.isEmpty())
       return;
     int mw = jmin(minWidth(), r.getWidth()), mh = jmin(minHeight(), r.getHeight());
-    limits.setSizeLimits(mw, mh, r.getWidth(), r.getHeight());
+    int maxW=jmax(mw,jmin(maxWidth(),r.getWidth()));
+    limits.setSizeLimits(mw, mh, maxW, r.getHeight());
     limits.setMinimumOnscreenAmounts(28, 140, 28, 140);
     auto n = normal
-                 .withSize(jlimit(mw, r.getWidth(), normal.getWidth()),
+                 .withSize(jlimit(mw, maxW, normal.getWidth()),
                            jlimit(mh, r.getHeight(), normal.getHeight()))
                  .constrainedWithin(r);
-    auto b = mini ? R((id % 5) * 145, r.getHeight() - 28 - (id / 5) * 29, 144, 28) : maxim ? r : n;
+    auto b = mini ? R((id % 5) * 145, r.getHeight() - 28 - (id / 5) * 29, 144, 28) : maxim ? r.withWidth(maxW) : n;
     applying = true;
     setBounds(b);
     resized();
@@ -374,20 +395,22 @@ struct Internal : Component {
     border.setBounds(getLocalBounds());
     border.setVisible(!mini && !maxim);
     chrome.setVisible(!mini&&effect!=nullptr);
-    chrome.setBounds(0,0,getWidth(),PluginChrome::height+(chrome.expanded?PluginChrome::detailHeight:0));
-    viewer.setVisible(!mini && effect != nullptr && !chrome.expanded);
+    chrome.setBounds(0,0,getWidth(),chrome.componentHeight(getHeight()));
+    viewer.setVisible(!mini && effect != nullptr && !chrome.settingsOpen);
     clip.setVisible(!mini && !effect);
     corner.setVisible(!mini && !maxim);
     if (mini)
       return;
-    clip.setBounds(getLocalBounds().withTrimmedTop(effect?PluginChrome::height:27).reduced(2));
+    clip.setBounds(getLocalBounds().withTrimmedTop(effect?chrome.visibleHeight():27).reduced(2));
     corner.setBounds(getWidth() - 15, getHeight() - 15, 15, 15);
+    border.toFront(false);
+    corner.toFront(false);
     int w = clip.getWidth(), h = clip.getHeight();
     if (w <= 0 || h <= 0)
       return;
     if (effect) {
       viewer.setBounds(clip.getBounds());
-      if(chrome.expanded)return;
+      if(chrome.settingsOpen)return;
       if (!applying && !fitting && !mini && !maxim && preferredW && preferredH) {
         requestedScale = float(w) / preferredW;
         if (std::abs(h - lastEditor.getHeight()) > std::abs(w - lastEditor.getWidth()))
@@ -415,7 +438,7 @@ struct Internal : Component {
     if (id >= 2)
       for (auto c : body.getChildren())
         if (auto p = dynamic_cast<PatternEditor *>(c))
-          p->setSize(logical(), jmax(112, body.getHeight() - p->getY()));
+          p->setSize(logical(), jmax(90, body.getHeight() - p->getY()));
     if (!applying && reflow)
       reflow();
   }
@@ -485,22 +508,35 @@ struct Internal : Component {
     if (!maxim && !mini)
       drag.startDraggingComponent(this, e);
   }
+  bool surfaceDragging=false;
+  bool windowSurface(const MouseEvent& e) {
+    auto* target=e.eventComponent;
+    if(target==this||target==&clip||target==&viewer||target==&editorHolder)return true;
+    if(target!=&body)return false;
+    // Painted arrangement and mixer regions remain available for editing.
+    auto p=e.getEventRelativeTo(&body).getPosition();
+    return id==2 || ((id==0||id==1||id==3)&&p.y<158);
+  }
   void mouseDown(const MouseEvent &e) override {
     raise();
-    if(e.eventComponent!=this)return;
-    if(effect&&e.mods.isPopupMenu()){showContextMenu();return;}
-    startWindowDrag(e);
+    surfaceDragging=false;
+    if(effect&&e.eventComponent==this&&e.mods.isPopupMenu()){showContextMenu();return;}
+    if(!e.mods.isLeftButtonDown()||!windowSurface(e))return;
+    surfaceDragging=true;
+    startWindowDrag(e.getEventRelativeTo(this));
   }
   void mouseDrag(const MouseEvent &e) override {
-    if (e.eventComponent == this && !mini && !maxim) {
-      drag.dragComponent(this, e, &limits);
+    if (surfaceDragging && !mini && !maxim && getParentComponent()) {
+      drag.dragComponent(this, e.getEventRelativeTo(this), &limits);
       setTopLeftPosition(jlimit(0, jmax(0, getParentWidth() - getWidth()), getX()),
                          jlimit(0, jmax(0, getParentHeight() - getHeight()), getY()));
     }
   }
   void mouseUp(const MouseEvent &e) override {
-    if (e.eventComponent == this && limits.finish)
-      limits.finish();
+    if (surfaceDragging) {
+      surfaceDragging=false;
+      if(limits.finish)limits.finish();
+    }
   }
   // DAW-only backdrop compositor. Rasterize lower JUCE siblings, never the desktop
   // or native VST child surfaces. The translucent material is below all controls.
@@ -542,7 +578,7 @@ struct Internal : Component {
       if(!layer.isValid())return;
       {
         Graphics bg(layer);
-        bg.fillAll(Colour(0xff141620));
+        bg.fillAll(KksTheme::workspace(Colour(0xff141620)));
         for(auto* child:stage->getChildren()){
           if(child==this)break;
           if(!child->isVisible()||!region.intersects(child->getBounds()))continue;
@@ -553,7 +589,7 @@ struct Internal : Component {
         }
       }
       ImageConvolutionKernel kernel(5);
-      kernel.createGaussianBlur(1.1f);
+      kernel.createGaussianBlur(1.35f);
       kernel.applyToImage(layer,layer,layer.getBounds());
       frost=layer;scene=key;lastFrame=now;++builds;
     }
@@ -562,30 +598,28 @@ struct Internal : Component {
   void paint(Graphics &g) override {
     updateBackdrop();
     auto a=findColour(Slider::trackColourId);
-    auto frame=getLocalBounds().toFloat().reduced(.55f);
-    Path edge;edge.addRoundedRectangle(frame,6);
+    auto frame=getLocalBounds().toFloat().reduced(.5f);
+    Path edge;edge.addRoundedRectangle(frame,4);
     Graphics::ScopedSaveState saved(g);
     g.reduceClipRegion(edge);
-    g.fillAll(Colour(0xff181a23));
+    g.fillAll(KksTheme::workspace(Colour(0xff181a23)));
     if(!effect&&!sampling&&glassAvailable){
       g.setImageResamplingQuality(Graphics::mediumResamplingQuality);
       g.setOpacity(float(amount())*.01f);
       g.drawImage(frost,0,0,getWidth(),effect?27:getHeight(),0,0,frost.getWidth(),frost.getHeight());
       g.setOpacity(1.f);
     }
-    auto bar=active?a.darker(1.5f):Colour(0xff333846);
-    auto shade=ColourGradient(bar.brighter(.4f).withAlpha(.86f),0,0,bar.darker(.55f).withAlpha(.69f),0,27,false);
-    shade.addColour(.15,bar.withAlpha(.82f));shade.addColour(.62,bar.darker(.18f).withAlpha(.66f));
+    auto bar=active?KksTheme::workspace(Colour(0xff292a32)).interpolatedWith(a,.11f):Colour(0xff292b35);
+    auto shade=ColourGradient(bar.brighter(.12f).withAlpha(.97f),0,0,bar.darker(.15f).withAlpha(.94f),0,27,false);
     g.setGradientFill(shade);g.fillRect(0,0,getWidth(),27);
-    for(int i=0;i<25;i+=3){g.setColour(Colour(0x07ffffff));g.drawHorizontalLine(i,1,float(getWidth()-1));}
-    g.setColour(Colour(0x90000000));g.fillRect(1,26,getWidth()-2,2);
-    g.setColour(active?a:Colour(0xff808698));g.fillRoundedRectangle(6.f,7.f,2.5f,13.f,1.f);
-    g.setColour(Colours::white);
+    g.setColour(Colour(0x403d414d));g.fillRect(1,26,getWidth()-2,1);
+    g.setColour(active?a:Colour(0xff808698));g.fillRoundedRectangle(6.f,8.f,2.f,11.f,1.f);
+    g.setColour(KksTheme::workspace(Colours::white));
     if(auto* style=dynamic_cast<Suite::Style*>(&getLookAndFeel()))g.setFont(style->font(15,true));
     else g.setFont(FontOptions(14).withStyle("Bold"));
     g.drawText(title,15,1,getWidth()-104,24,Justification::centredLeft);
-    g.setGradientFill(ColourGradient(active?a:Colour(0xff797e8c),0,0,Colour(0xff30333e),0,getHeight(),false));
-    g.drawRoundedRectangle(frame.reduced(.4f),5.6f,1.f);
+    g.setColour(active?a.withAlpha(.52f):Colour(0xff424651));
+    g.drawRoundedRectangle(frame,4.f,.75f);
   }
 };
 struct Stage : Component {
@@ -600,7 +634,7 @@ struct Stage : Component {
 } workspace;
 bool snapping = true;
 float editorFraction=.78f;
-int glass=22;
+int glass=28;
 std::vector<std::unique_ptr<Internal>> editors;
 void magnetize(Internal &win, R &b, bool top, bool left, bool bottom, bool right) {
   workspace.gx = workspace.gy = -1;
@@ -650,6 +684,7 @@ void wire(Internal &w) {
   w.amount=[this]{return glass;};
   w.movingAudio=[this]{return engine.playing.load()&&!recording()&&!job;};
   w.limits.adjust = [this, &w](R &r, const R &, bool t, bool l, bool b, bool a) {
+    if(w.id==2&&(t||l||b||a))beatManualSize=true;
     magnetize(w, r, t, l, b, a);
   };
   w.limits.finish = [this, &w] {
@@ -704,6 +739,35 @@ bool requestKitReturns(std::function<bool(void*)> matches,int command){
   }
   return false;
 }
+void queueThirdPreview(Internal& w,bool force=false){
+  auto fx=w.effect;if(!fx||!thirdParty(fx->desc))return;
+  auto id=Preferences09::key(fx->desc);
+  if(force)thirdRequested.addIfNotAlreadyThere(id);
+  if(!thirdRequested.contains(id)&&(thirdPreviewFile(id).existsAsFile()||thirdAttempted.contains(id)))return;
+  thirdAttempted.addIfNotAlreadyThere(id);
+  Timer::callAfterDelay(700,[desk=Component::SafePointer<Desk>(this),win=Component::SafePointer<Internal>(&w),id]{
+    if(!desk||!win||!win->effect||Preferences09::key(win->effect->desc)!=id)return;
+    auto* ed=win->activeEditor();
+    if(!ed||!ed->isShowing()){desk->thirdAttempted.removeString(id);return;}
+    auto im=capturePluginPreview(*ed);
+    if(!usefulPluginPreview(im)){desk->message="Plugin preview unavailable for this editor";return;}
+    auto file=desk->thirdPreviewFile(id);
+    auto scaled=im.rescaled(jmin(800,im.getWidth()),jmax(1,roundToInt(im.getHeight()*jmin(1.0,800.0/im.getWidth()))),Graphics::highResamplingQuality);
+    if(file.getParentDirectory().createDirectory().failed())return;
+    TemporaryFile temp(file);
+    {FileOutputStream out(temp.getFile());if(!out.openedOk()||!PNGImageFormat().writeImageToStream(scaled,out))return;}
+    if(!temp.overwriteTargetFileWithTemporary())return;
+    desk->thirdImages[id]=scaled;desk->thirdRequested.removeString(id);
+    desk->message="Plugin preview saved";desk->repaint();
+  });
+}
+void refreshThirdPreview(const PluginDescription& d){
+  auto id=Preferences09::key(d);thirdRequested.addIfNotAlreadyThere(id);
+  for(auto& w:editors)if(w->effect&&Preferences09::key(w->effect->desc)==id&&w->isShowing()&&w->activeEditor()){
+    queueThirdPreview(*w,true);return;
+  }
+  message="Open the plugin to refresh its preview";
+}
 void openEditor(Insert fx) {
   if(!ModifierKeys::getCurrentModifiers().isAltDown())
     for(auto& old:editors)if(old->effect!=fx&&!old->closed&&old->chrome.autoClose&&!old->chrome.keepFocus)old->hide();
@@ -712,7 +776,7 @@ void openEditor(Insert fx) {
     return;
   for (auto &w : editors)
     if (w->effect == fx) {
-      if (!w->viewer.getViewedComponent()) {
+      if (!w->activeEditor()) {
         auto *ed = editorFor(fx);
         if (!ed) {
           message = "No editor available";
@@ -721,6 +785,7 @@ void openEditor(Insert fx) {
         w->attachEditor(ed);
       }
       w->show();
+      queueThirdPreview(*w);
       return;
     }
   auto *e = editorFor(fx);
@@ -842,7 +907,7 @@ void openEditor(Insert fx) {
   w.chrome.bind(fx->desc.name,fx->plugin.get());
   w.chrome.description=fx->desc;
   w.chrome.scaleEditor=[safe=Component::SafePointer<Internal>(&w)](float scale){
-    if(safe){safe->chrome.expanded=false;safe->chrome.settings.setToggleState(false,dontSendNotification);safe->requestedScale=scale;safe->adapt();}
+    if(safe){safe->requestedScale=scale;safe->adapt();}
   };
   auto channelFor=[this,fx]()->ValueTree{
     for(auto& l:song.lanes)if(!l.rack->slots.empty()&&l.rack->slots.front()==fx){
@@ -909,10 +974,12 @@ void openEditor(Insert fx) {
                          jmax(0,(workspace.getHeight()-w.normal.getHeight())/2+offset));
   }
   w.show();
+  queueThirdPreview(w);
   w.viewer.setViewPosition(0, 0);
   dirty = true;
 }
 void closeEditors() {
+  closePlaylistSample();
   learnSlot.reset();
   for(auto &w:editors)w->rememberWindow();
   editors.clear();
@@ -944,18 +1011,22 @@ int basisX = 1023, basisY = 548;
 Rectangle<float> relative[4];
 R prior[4];
 void resetLayout() {
-  basisX = 1023;
-  basisY = 548;
-  for (auto &b : prior)
-    b = R();
+  beatManualSize=true;beatFitCount=-1;
   browser = true;
   guide = false;
-  bw = jlimit(150,360,roundToInt(getWidth()*.14f));
+  bw=jlimit(150,360,roundToInt(getWidth()*.14f));
+  workspace.setBounds(bw+6,124,jmax(1,getWidth()-8-bw-6),jmax(1,getHeight()-172));
+  basisX=jmax(1,workspace.getWidth());
+  basisY=jmax(1,workspace.getHeight());
+  for(auto& b:prior)b=R();
   header = 148;
   row = 62;
   zoom = 1;
   origin = 0;
-  R r[] = {{433, 0, 590, 272}, {0, 274, 1023, 274}, {0, 0, 431, 272}, {88, 18, 876, 458}};
+  int beatW=PatternEditor::rackWindowWidth(16,beat.rackWidth),playlistX=roundToInt(basisX*.37);
+  int half=roundToInt(basisY*.50),beatH=roundToInt(basisY*.30);
+  R r[]={{playlistX,0,basisX-playlistX,half},{0,half,basisX,basisY-half},
+         {0,0,beatW,beatH},{basisX/12,basisY/30,basisX*5/6,basisY*5/6}};
   for (int i = 0; i < 4; i++) {
     auto &w = windows[i];
     w.normal = r[i];
@@ -1015,10 +1086,11 @@ bool readLayout(File sourceFile={}) {
   basisY = jmax(1, doc->getIntAttribute("workspaceHeight", 548));
   for (auto &b : prior)
     b = R();
+  beatManualSize=true;beatFitCount=-1;
   density = jlimit(0, 2, doc->getIntAttribute("density", 1));
   snapping = doc->getBoolAttribute("snap", true);
   roll.velocitySize=jlimit(4,8192,doc->getIntAttribute("velocitySize",68));
-  glass=jlimit(0,36,doc->getIntAttribute("glass",22));editorFraction=float(jlimit(.70,.80,doc->getDoubleAttribute("editorFraction",.78)));
+  glass=28;editorFraction=.78f;
   zoom = jlimit(1., 128., doc->getDoubleAttribute("zoom", 1));
   row = jlimit(36, 130, doc->getIntAttribute("row", 60));
   header = jlimit(148, 360, doc->getIntAttribute("header", 152));
@@ -1135,6 +1207,7 @@ void initWindows() {
     }
   }
   windows[2].body.addAndMakeVisible(beat);
+  beat.rackGeometryChanged=[this]{windows[2].fit();};
   windows[2].body.addAndMakeVisible(patName);
   windows[3].body.addAndMakeVisible(roll);
   roll.piano = true;
@@ -1241,7 +1314,7 @@ void drawPage() {
   bind();
   syncRoll();
   beat.setVisible(true);
-  patName.setVisible(true);
+  patName.setVisible(false);
   cancelJob.setVisible(false);
   workspace.setBounds(browser ? bw + 6 : 8, 124, getWidth() - (guide ? 250 : 8) - (browser ? bw + 6 : 8),
                       getHeight() - 172);
@@ -1270,6 +1343,16 @@ void drawPage() {
     auto &w = windows[i];
     int index = controls.size();
     w.fit();
+    if(i==2&&!beatManualSize&&!w.maxim&&!w.mini){
+      int count=projectAudioMode&&beat.projectCount?beat.projectCount():beat.rackRows();
+      if(count!=beatFitCount){
+        beatFitCount=count;
+        float scale=float(jmax(1,w.getWidth()-4))/w.logical();
+        int height=31+roundToInt((99+33*count)*scale);
+        w.normal.setHeight(jlimit(jmin(w.minHeight(),workspace.getHeight()),workspace.getHeight(),height));
+        w.fit();
+      }
+    }
     x1 = w.logical();
     buildPanel(i == 3 ? 2 : i,i==3);
     for (; index < controls.size(); index++)

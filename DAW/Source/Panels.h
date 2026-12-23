@@ -1,6 +1,22 @@
 int page = 0, bankStart = 0;
+bool beatManualSize=false;
+String focusedInsertRack;
+int focusedInsertSlot=-1;
+bool insertFocused(int channel,int slot) const {
+  if(channel<0)return masterSelected&&focusedInsertRack==song.masterSpace->id&&focusedInsertSlot==slot;
+  return !masterSelected&&channel==chosen&&isPositiveAndBelow(channel,int(song.lanes.size()))&&
+         focusedInsertRack==song.lanes[channel].rack->id&&focusedInsertSlot==slot;
+}
+void focusInsert(int channel,int slot){
+  if(channel>=0&&!isPositiveAndBelow(channel,int(song.lanes.size())))return;
+  focusedInsertRack=channel<0?song.masterSpace->id:song.lanes[channel].rack->id;
+  focusedInsertSlot=slot;
+  selectMixerStrip(channel);
+}
+int beatFitCount=-1;
 Session bank;
 PatternEditor beat{bank, [this] { changed(); }, [this](ValueTree p) { place(p); }};
+#include "ProjectAudioPanel.h"
 OwnedArray<Component> controls;
 TextButton tabs[6], cancelJob{"Cancel render"};
 std::unique_ptr<Export> job;
@@ -50,14 +66,26 @@ void startRender(){
 std::unique_ptr<Scan> scan;
 std::vector<PluginDescription> catalog;
 Lane &lane() { return song.lanes[chosen]; }
+void showPersistentMenu(PopupMenu &m, std::function<void(int)> fn) {
+  // Controls are recreated by drawPage. Anchor to the stable desk and screen
+  // coordinates, so a repaint or a rebuilt button cannot invalidate the menu.
+  auto p=Desktop::getInstance().getMainMouseSource().getScreenPosition().roundToInt();
+  const int heading=headingOpening, generation=heading>=0?headingGeneration:0;
+  auto area=heading>=0?menubar[heading].getScreenBounds():Rectangle<int>(p.x,p.y,1,1);
+  auto options=PopupMenu::Options().withParentComponent(this).withTargetScreenArea(area);
+  m.showMenuAsync(options,[w=SafePointer<Desk>(this),fn,generation](int n){
+    if(!w)return;
+    if(generation&&generation==w->headingGeneration){
+      w->activeHeading=-1;w->blockedHeading=w->headingAtMouse();
+      w->hoverHeading=-1;w->repaint();
+    }
+    if(n&&!w->recording()&&!w->job)fn(n);
+  });
+}
 void menu(PopupMenu &m, std::function<void(int)> fn) {
-  m.showMenuAsync(PopupMenu::Options().withParentComponent(this),
-                  [w = SafePointer<Desk>(this), fn](int n) {
-                    if (w && n && !w->recording() && !w->job) {
-                      fn(n);
-                      w->refreshPage();
-                    }
-                  });
+  showPersistentMenu(m,[w=SafePointer<Desk>(this),fn](int n){
+    if(w){fn(n);if(w)w->refreshPage();}
+  });
 }
 void refreshPage() {
   MessageManager::callAsync([w = SafePointer<Desk>(this)] {
@@ -548,66 +576,57 @@ void browseFX(int j, String filter = {}) {
       w->installEffect(j, options[n - 100]);
   });
 }
-void slotMenu(int j) {
-  if (!projectLoaded() || recording() || job)
-    return;
-  auto &chain = lane().rack->slots;
-  if (!isPositiveAndBelow(j, int(chain.size()))) {
-    browseFX(j);
+void slotMenu(int j,int channel=-2) {
+  if(!projectLoaded()||recording()||job)return;
+  int ix=channel==-2?chosen:channel;
+  if(!isPositiveAndBelow(ix,int(song.lanes.size())))return;
+  auto rack=song.lanes[ix].rack;
+  auto& chain=rack->slots;
+  if(!isPositiveAndBelow(j,int(chain.size()))){
+    PopupMenu m;m.addSectionHeader("Insert "+String(j+1));m.addItem(1,"Add effect...");
+    showPersistentMenu(m,[this,rack,j](int){
+      for(int k=0;k<int(song.lanes.size());++k)if(song.lanes[k].rack->id==rack->id){
+        selectMixerStrip(k);browseFX(j);return;
+      }
+    });
     return;
   }
-  auto f = chain[j];
-  bool inst = f->desc.isInstrument;
+  auto f=chain[j];bool inst=f->desc.isInstrument;
   PopupMenu m;
-  m.addSectionHeader(f->desc.name + "   " + f->desc.version);
-  m.addItem(1, "Open editor");
+  m.addSectionHeader(f->desc.name+"   "+f->desc.version);
+  m.addItem(1,"Open editor");
   if(CrownInsert::matches(f->desc))m.addItem(8,f->desc.name=="Crown Master"?"Master the stereo mix...":"Mix all channels...");
-  m.addItem(2, "Replace...", !inst);
-  m.addItem(3, "Bypass", true, f->bypass);
-  m.addItem(4, "Move up", !inst && j > 0 && !chain[j - 1]->desc.isInstrument);
-  m.addItem(5, "Move down", !inst && j + 1 < int(chain.size()));
-  m.addItem(6, inst ? "Remove instrument..." : "Remove");
-  if (inst && f->desc.name=="KingKDrums")
-    m.addItem(7, "Split KKD to Mixer", !lane().rack->split);
-  m.showMenuAsync(PopupMenu::Options(), [w = SafePointer<Desk>(this), f, j, inst](int n) {
-    if (!n || !w || !w->projectLoaded() || w->recording() || w->job)
-      return;
-    auto &old = w->lane().rack->slots;
-    if (j >= int(old.size()) || old[j] != f)
-      return;
-    if(n==8){w->openStudio(f->desc.name=="Crown Master");return;}
-    if (n == 1) {
-      if(CrownInsert::matches(f->desc))w->openStudio(f->desc.name=="Crown Master",j);
-      else w->openEditor(f);
-      return;
-    }
-    if (n == 2) {
-      w->browseFX(j);
+  m.addItem(2,"Replace...",!inst);
+  m.addItem(3,"Bypass",true,f->bypass);
+  m.addItem(4,"Move up",!inst&&j>0&&!chain[j-1]->desc.isInstrument);
+  m.addItem(5,"Move down",!inst&&j+1<int(chain.size()));
+  m.addItem(6,inst?"Remove instrument...":"Remove");
+  if(inst&&f->desc.name=="KingKDrums")m.addItem(7,"Split KKD to Mixer",!rack->split);
+  showPersistentMenu(m,[this,rack,f,j,inst](int n){
+    if(!projectLoaded())return;
+    int k=-1;
+    for(int i=0;i<int(song.lanes.size());++i)if(song.lanes[i].rack->id==rack->id){k=i;break;}
+    if(k<0)return;
+    auto& old=song.lanes[k].rack->slots;
+    if(!isPositiveAndBelow(j,int(old.size()))||old[j]!=f)return;
+    selectMixerStrip(k);
+    if(n==8){openStudio(f->desc.name=="Crown Master");return;}
+    if(n==1){
+      if(CrownInsert::matches(f->desc))openStudio(f->desc.name=="Crown Master",j);
+      else openEditor(f);
       return;
     }
-    if (n == 7) {
-      w->chooseDrumOutputs();
-      return;
+    if(n==2){browseFX(j);return;}
+    if(n==7){chooseDrumOutputs();return;}
+    if(n==6&&inst){requestRemoval(k);return;}
+    if(n==3){
+      const ScopedLock guard(engine.devices.getAudioCallbackLock());f->bypass=!f->bypass;
+    }else{
+      remember();forkRack();auto& s=lane().rack->slots;
+      if(n==6){detach(f);s.erase(s.begin()+j);}
+      else std::swap(s[j],s[j+(n==4?-1:1)]);
     }
-    if (n == 6 && inst) {
-      w->requestRemoval(w->chosen);
-      return;
-    }
-    if (n == 3) {
-      const ScopedLock guard(w->engine.devices.getAudioCallbackLock());
-      f->bypass = !f->bypass;
-    } else {
-      w->remember();
-      w->forkRack();
-      auto &s = w->lane().rack->slots;
-      if (n == 6) {
-        w->detach(f);
-        s.erase(s.begin() + j);
-      } else
-        std::swap(s[j], s[j + (n == 4 ? -1 : 1)]);
-    }
-    w->changed();
-    w->refreshPage();
+    changed();refreshPage();
   });
 }
 void masterSpaceAction(int n){
@@ -948,6 +967,7 @@ void poll() { drainHear();publishMatches();recoveryTick();
 }
 bool browser = true, guide = false;
 int bw = 206, splitter = 0, scroll = 0, tool = 0;
+int browserHover=-1;
 TextEditor search;
 TextButton nav[4], hideRecording{"Hide >"};
 void toggleRecordingPanel() {
@@ -1132,6 +1152,7 @@ void folderMenu(File f){
   });
 }
 void tree(bool background=false) {
+  browserHover=-1;
   if(matches){matches->cancelled=true;matches.reset();}
   entries.clear();
   scroll = 0;
@@ -1326,7 +1347,7 @@ void dock() {
     return displayChannel(beat.assignment(c));
   };
   beat.adjust = [this](ValueTree c, int delta) {
-    if(!isLayer(c))setAssignment(c, channelAt(jlimit(0,512,beat.displayAssignment(c)+delta)));
+    if(!isLayer(c))setAssignment(c, channelAt(jlimit(0,consoleCount(),beat.displayAssignment(c)+delta)));
   };
   beat.addFromRow = [this] { rackMenu(); };
   beat.action = [this](ValueTree c, int op) { channelAction(c, op); };
@@ -1334,8 +1355,14 @@ void dock() {
     PopupMenu m;
     m.addItem(1, "0   Master");
     m.addItem(2, "Enter number...");
-    for (int i = 0; i < int(song.lanes.size()); i++)
-      m.addItem(3 + i, String(i + 1) + "   " + song.lanes[channelAt(i+1)-1].name);
+    auto layout=mixerLayout(true);
+    const int assigned=beat.displayAssignment(c);
+    for(int channel=1;channel<=consoleCount();++channel){
+      const int index=mixerIndexAt(channel-1,layout);
+      const auto name=index<int(song.lanes.size())&&!genericStrip(index)
+                        ?song.lanes[index].name:emptyLabel(channel-1);
+      m.addItem(channel+2,String(channel)+"   "+name,true,channel==assigned);
+    }
     menu(m, [this, c](int n) {
       if (n == 2)
         channelAction(c, 6);
@@ -1360,6 +1387,12 @@ void dock() {
   patName.cycle=[this](int delta){cyclePattern(delta);};
   beat.openNotes=[this]{openView(3);}; // Row selection already synced the route.
   beat.cyclePattern=[this](int delta){cyclePattern(delta);};
+  beat.resizePattern=[this](int n){
+    if(n==beat.steps())return;
+    beat.pattern.setProperty("steps",n,&bank.undo);
+    for(auto& t:song.lanes)if(t.trim>0&&t.pattern==beat.pattern["id"].toString())t.trim=n*15./song.bpm;
+    changed();
+  };
   addChildComponent(patName);
   patName.setEditable(false, true);
   patName.onTextChange = [this] {
@@ -1385,41 +1418,7 @@ void dock() {
       if (j == 2) {
         openView(3);
       }
-      if (j == 3) {
-        PopupMenu m;
-        m.addItem(1, "Production");
-        m.addItem(2, "Guided recording");
-        m.addItem(3, "Full width");
-        m.addItem(4, "Refresh browser");
-        m.addSeparator();m.addItem(7,"Startup & Layout");m.addItem(6,"Save Layout");m.addItem(5, "Revert Layout");
-        PopupMenu look;
-        look.addSectionHeader("DAW window glass");
-        look.addItem(10,"Opaque",true,glass==0);
-        look.addItem(11,"Light",true,glass==12);
-        look.addItem(12,"Smoked",true,glass==22);
-        look.addItem(13,"Deep",true,glass==36);
-        look.addSectionHeader("New suite editors");
-        look.addItem(14,"70%",true,editorFraction==.70f);
-        look.addItem(15,"78%",true,editorFraction==.78f);
-        look.addItem(16,"80%",true,editorFraction==.80f);
-        m.addSubMenu("Appearance",look);
-        menu(m, [this](int n) {
-          if(n>=10&&n<=16){
-            if(n<=13){int values[]={0,12,22,36};glass=values[n-10];}
-            else{float sizes[]={.70f,.78f,.80f};editorFraction=sizes[n-14];}
-            workspace.repaint();saveLayout();return;
-          }
-          if(n==7){workspaceOptions();return;}
-          if(n==6){saveLayout();saveLayout(userWorkspace());message="Layout saved";return;}
-          if (n == 5){resetLayout();saveLayout();drawPage();}
-          else if (n == 4)
-            tree();
-          else {
-            browser = n == 1;
-            guide = n == 2;
-          }
-        });
-      }
+      if (j == 3) unifiedOptions();
       refreshPage();
     });
     j++;
@@ -1438,44 +1437,47 @@ void layout() {
   }
   int shift = getWidth() - 1280 - 96;
   at(nav[3], 720 + shift, 9, 76);
-  at(palette, 1032 + shift, 9, 109);
-  at(prefs, 1144 + shift, 9, 124);
-  at(typing, 804 + shift, 9, 58);
-  at(octDown, 865 + shift, 9, 24);
-  at(octUp, 914 + shift, 9, 24);
-  at(writeNotes, 941 + shift, 9, 88);
+  nav[3].setVisible(false);
+  at(palette, 1032 + shift, 9, 109);palette.setVisible(false);
+  at(prefs, 1144 + shift, 9, 124);prefs.setVisible(false);
+  at(typing,888,52,58,32);
+  at(octDown,948,52,24,32);
+  at(octUp,998,52,24,32);
+  at(writeNotes,1024,52,88,32);
   shift+=96;
   for(int i=0;i<3;i++){caption[i].setBounds(getWidth()-103+i*32,8,30,28);caption[i].setVisible(true);caption[i].toFront(false);}
   at(magnet, 1176 + shift, 92, 94);
-  at(play, 40, 47, 32, 29);
-  at(stop, 73, 47, 32, 29);
-  at(record, 106, 47, 34, 29);
-  at(minus, 432, 51, 26);
-  at(tempo, 460, 51, 65);
-  at(plus, 527, 51, 26);
-  at(metro, 596, 51, 62);
-  at(loop, 662, 51, 62);
-  at(master, 974 + shift, 49, 205, 32);
+  // 1.5 times the original 37 x 36 bounds, rounded to whole pixels.
+  at(pauseBtn,6,44,56,54);at(play,67,44,56,54);at(stop,128,44,56,54);at(record,189,44,60,54);
+  at(songBtn,254,43,56,54);at(modeBtn,315,43,56,54);
+  at(minus,534,52,26,32);at(tempo,562,52,65,32);at(plus,629,52,26,32);
+  at(tap,657,52,39,32);at(metro,698,52,62,32);at(loop,762,52,62,32);
+  at(signature,826,52,56,32);
+  auto out=toolbarOutput();
+  at(tabs[5],out.exportX,52,70,32);
+  if(out.compact){
+    at(master,out.groupX,66,out.groupW,20);
+    if(!compactMaster){master.setTextBoxStyle(Slider::TextBoxRight,false,34,16);compactMaster=true;}
+  }else{
+    at(master,out.masterX,49,out.masterW,32);
+    if(compactMaster){master.setTextBoxStyle(Slider::TextBoxRight,false,77,22);compactMaster=false;}
+  }
+  positionBar.setBounds(380,71,146,12);
   int k = 9;
   for (auto b : {&nav[0], &tabs[0], &tabs[2], &nav[2], &tabs[1]}) {
     b->setComponentID("workspace");
-    at(*b, k, 91, 36, 28);
-    k += 39;
+    at(*b,k,97,45,27);
+    k+=52;
   }
-  at(tabs[3], 212, 91, 82);
-  at(patternPick, 304, 91, 228);
-  at(nav[1], 550, 91, 86);
-  at(tabs[5], 643, 91, 88);
-  at(link, 745, 91, 77);
-  at(zout, 841, 91, 34);
-  at(fit, 879, 91, 53);
-  at(zin, 936, 91, 34);
-  at(force, 976, 91, 115);
-  at(pedal, 1095, 91, 64);
+  at(tabs[3],267,97,105,27);
+  at(patternPick,378,97,150,27);
+  at(nav[1],534,97,86,27);
+  at(link,626,97,77,27);at(zout,709,97,34,27);at(fit,749,97,53,27);
+  at(zin,808,97,34,27);at(force,848,97,115,27);at(pedal,969,97,64,27);
   tabs[4].setVisible(false);
   erase.setVisible(false);
   add.setVisible(false);
-  patternPick.setButtonText("Pattern    /    " + beat.pattern["name"].toString() + "    "+String::charToString(0x25be));
+  patternPick.setButtonText((projectAudioMode?String("Project Audio"):beat.pattern["name"].toString()) + "    "+String::charToString(0x25be));
   nav[0].setButtonText(browser?"< Packs":"Packs >");nav[0].setTooltip("Collapse or restore USER PACKS");
   tabs[0].setTooltip("Playlist  F5");
   tabs[1].setTooltip("Mixer  F9");
@@ -1508,8 +1510,7 @@ void layout() {
   for (Component *c : std::initializer_list<Component *>{&kind, &source, &monitor, &count, &start, &gain,
                                                          &pan, &trackName})
     c->setTopLeftPosition(c->getX() + getWidth() - 1280, c->getY());
-  patName.setVisible(true);
-  at(patName, 661, 126, 158);
+  patName.setVisible(false);
 }
 void browserClick(const MouseEvent &e) {
   if (e.y < 155) {
@@ -1533,11 +1534,6 @@ void browserClick(const MouseEvent &e) {
       tree();return;
     }
     if(e.mods.isLeftButtonDown()&&e.getNumberOfClicks()==1&&ent.native>=0){
-      if(!previewArrow(i,14+ent.depth*10,e.y)&&showThumbnails){
-        if(previews.contains(ent.native))previews.removeFirstMatchingValue(ent.native);
-        else if(previewImage(ent.native).isValid())previews.add(ent.native);
-        repaint();
-      }
       if(ent.factory>=0){draggingFactory=ent.factory;dragging=true;}
       else if(!nativeList[ent.native].instrument){draggingNative=ent.native;dragging=true;}
       return;
@@ -1600,6 +1596,16 @@ void browserClick(const MouseEvent &e) {
   auto path = f.getFullPathName();
   if (f == File())
     return;
+  if(pluginsPage&&ent.plugin>=0&&ent.native<0&&thirdParty(catalog[ent.plugin])&&e.mods.isRightButtonDown()){
+    auto d=catalog[ent.plugin];PopupMenu m;
+    m.addItem(1,"Refresh Plugin Preview");
+    m.addItem(2,stars.contains(path)?"Remove favorite":"Add favorite");
+    menu(m,[this,d,path](int n){
+      if(n==1)refreshThirdPreview(d);
+      if(n==2){if(stars.contains(path))stars.removeString(path);else stars.add(path);
+        root().getChildFile("favorites.txt").replaceWithText(stars.joinIntoString("\n"));tree();}
+    });return;
+  }
   if (ent.plugin >= 0 && !e.mods.isRightButtonDown()) {
     auto &d = catalog.at(ent.plugin);
     if(e.getNumberOfClicks()>1){dragging=false;if(!job&&!recording()){
@@ -1657,6 +1663,164 @@ void browserClick(const MouseEvent &e) {
 }
 
 int strip = 56, visible = 8, density = 1;
+static constexpr int defaultEQWidth=440,minimumEQWidth=360;
+int eqPanelWidth=defaultEQWidth;
+enum class MixerLayout { minimum,windowed,console };
+MixerLayout mixerLayoutMode=MixerLayout::windowed;
+bool eqWidthLoaded=false,mixerReflowPending=false,consoleReflowScheduled=false;
+double consoleCandidateSince=0;
+bool expandedMixer() const {return mixerLayoutMode==MixerLayout::console;}
+bool minimumMixer() const {return mixerLayoutMode==MixerLayout::minimum;}
+File eqWidthFile() const {
+  auto root=suiteProbe?File::getCurrentWorkingDirectory().getChildFile("preview-settings"):
+    File::getSpecialLocation(File::userApplicationDataDirectory);
+  return root.getChildFile("KingKStudio Crown 2").getChildFile("mixer-eq-width.txt");
+}
+void loadEQWidth(){
+  if(eqWidthLoaded)return;
+  eqWidthLoaded=true;
+  auto f=eqWidthFile();
+  if(f.existsAsFile())eqPanelWidth=jlimit(minimumEQWidth,4096,f.loadFileAsString().getIntValue());
+}
+void updateMixerLayout(){
+  auto& w=windows[1];
+  int threshold=int(std::ceil(jmax(1,workspace.getHeight())*.60));
+  int height=w.getHeight();
+  if(height<threshold){
+    consoleCandidateSince=0;
+    mixerLayoutMode=height<=w.minHeight()+2?MixerLayout::minimum:MixerLayout::windowed;
+    return;
+  }
+  if(w.maxim||mixerLayoutMode==MixerLayout::console||height>=threshold+8){
+    consoleCandidateSince=0;mixerLayoutMode=MixerLayout::console;return;
+  }
+  // Require a stable crossing before entering. Leaving is immediate so the
+  // console can never remain active below the 60 percent boundary.
+  double now=Time::getMillisecondCounterHiRes();
+  if(consoleCandidateSince==0)consoleCandidateSince=now;
+  if(now-consoleCandidateSince>=120){
+    consoleCandidateSince=0;mixerLayoutMode=MixerLayout::console;return;
+  }
+  if(!consoleReflowScheduled){
+    consoleReflowScheduled=true;
+    Timer::callAfterDelay(125,[p=SafePointer<Desk>(this)]{
+      if(p){p->consoleReflowScheduled=false;p->queueMixerReflow();}
+    });
+  }
+}
+void queueMixerReflow(){
+  if(mixerReflowPending)return;
+  mixerReflowPending=true;
+  MessageManager::callAsync([w=SafePointer<Desk>(this)]{
+    if(w){w->mixerReflowPending=false;if(!w->job)w->drawPage();}
+  });
+}
+struct MixerDivider final:Component{
+  Desk& d;
+  int startWidth=0,startX=0;
+  MixerDivider(Desk& owner):d(owner){setMouseCursor(MouseCursor::LeftRightResizeCursor);}
+  void paint(Graphics& g)override{
+    auto c=d.skin.accent;
+    g.setColour(c.withAlpha(isMouseOverOrDragging()?.85f:.32f));
+    g.fillRect(getWidth()/2,0,1,getHeight());
+  }
+  void mouseEnter(const MouseEvent&)override{repaint();}
+  void mouseExit(const MouseEvent&)override{repaint();}
+  void mouseDown(const MouseEvent& e)override{
+    startWidth=d.windows[1].body.getWidth()-getBounds().getCentreX();
+    startX=e.getEventRelativeTo(getParentComponent()).x;
+  }
+  void mouseDrag(const MouseEvent& e)override{
+    int x=e.getEventRelativeTo(getParentComponent()).x;
+    int maxWidth=jmin(defaultEQWidth+2*d.strip,jmax(minimumEQWidth,d.windows[1].body.getWidth()-2*d.strip-2));
+    int next=jlimit(minimumEQWidth,maxWidth,startWidth+startX-x);
+    if(next!=d.eqPanelWidth){d.eqPanelWidth=next;d.queueMixerReflow();}
+  }
+  void save(){auto f=d.eqWidthFile();f.getParentDirectory().createDirectory();f.replaceWithText(String(d.eqPanelWidth));}
+  void mouseUp(const MouseEvent&)override{save();}
+  void mouseDoubleClick(const MouseEvent&)override{d.eqPanelWidth=defaultEQWidth;save();d.queueMixerReflow();}
+};
+std::unique_ptr<MixerDivider> mixerDivider;
+int masterSlotCount()const{return song.guardRow()==9||song.rowIndex(9)>=0?10:9;}
+int consoleRows() const {
+  int rows=9;
+  for(auto& l:song.lanes)if(l.rack)rows=jmax(rows,int(l.rack->slots.size()));
+  int masterRows=masterSlotCount();
+  int native=(song.suite.engineerRow>=0?1:0)+(song.suite.studioRow>=0?1:0);
+  return jmax(rows,masterRows+native);
+}
+int consoleRowHeight() const {
+  int bottom=jmax(671,windows[1].body.getHeight());
+  return jlimit(20,64,(bottom-247-96-95-220)/consoleRows());
+}
+int consoleStart() const {return 247+consoleRows()*consoleRowHeight();}
+int consoleY(int y) const {
+  if(!expandedMixer()||y<225)return y;
+  int bottom=jmax(671,windows[1].body.getHeight()),start=consoleStart(),extra=bottom-671;
+  int faderTop=start+96,faderBottom=jmax(faderTop+12,bottom-95);
+  if(y<=309)return start+roundToInt((y-225)*96./84);
+  if(y<=551+extra)return faderTop+roundToInt(double(y-309)*(faderBottom-faderTop)/(242+extra));
+  return faderBottom+roundToInt(double(y-551-extra)*(bottom-faderBottom)/120);
+}
+R consoleRect(R r) const {
+  int y=consoleY(r.getY());return {r.getX(),y,r.getWidth(),jmax(1,consoleY(r.getBottom())-y)};
+}
+void consoleInserts(int i,int x,int width) {
+  if(!expandedMixer())return;
+  auto add=[&](String label,int y,int h,std::function<void()> fn,String id,bool on){
+    auto* b=new Secondary(label);controls.add(b);btn(*b,{x,y,width,h},label,fn);
+    b->setTooltip(label);b->setComponentID(id);toggle(*b,on);return b;
+  };
+  add("INSERTS",223,17,[]{},"",false)->setEnabled(false);
+  int rowHeight=consoleRowHeight();
+  for(int row=0;row<consoleRows();++row){
+    int y=242+row*rowHeight;
+    int slot=row;
+    if(i<0&&slot>=masterSlotCount()){
+      int n=slot-masterSlotCount();
+      if(song.suite.engineerRow>=0){
+        if(n==0){bool on=song.suite.engineerOn;add(on?"Crown Engineer":"Crown Engineer off",y,rowHeight-1,
+          [this]{selectMixerStrip(-1);suiteMenu(false);},"",on);continue;}--n;
+      }
+      if(song.suite.studioRow>=0&&n==0){bool on=song.suite.studioOn;add(on?"Crown Master":"Crown Master off",y,rowHeight-1,
+        [this]{selectMixerStrip(-1);suiteMenu(true);},"",on);}
+      continue;
+    }
+    if(slot<0)continue;
+    if(i<0&&slot>=10)continue;
+    if(i>=0&&slot>=jmax(9,i<int(song.lanes.size())?int(song.lanes[i].rack->slots.size()):0))continue;
+    Insert f;bool guard=i<0&&song.guardRow()==slot;
+    if(i<0){int at=song.rowIndex(slot);if(at>=0)f=song.masterSpace->slots[at];}
+    else if(i<int(song.lanes.size())&&slot<int(song.lanes[i].rack->slots.size()))f=song.lanes[i].rack->slots[slot];
+    bool used=guard||bool(f),on=guard?song.guard.enabled:f&&!f->bypass;
+    String title=String(slot+1)+"  "+(guard?String("Imperial Limiter"):f?f->desc.name:String("Empty"));
+    auto* b=new Secondary(title);controls.add(b);
+    btn(*b,{x+(used?17:0),y,width-(used?17:0),rowHeight-1},title,[this,i,slot]{focusInsert(i,slot);});
+    toggle(*b,insertFocused(i,slot));
+    b->setTooltip(title+(used&&!on?" / bypassed":""));b->setComponentID("console:"+String(i)+":"+String(slot));
+    b->setColour(TextButton::textColourOffId,used?(on?Colours::white:Colours::orange):KksTheme::workspace(Colour(0xffaeb2bd)));
+    b->secondary=[this,i,slot](bool right){if(right){if(i<0)masterSlotMenu(slot);else slotMenu(slot,i);}};
+    if(used){auto* p=new Secondary(on?"•":"○");controls.add(p);btn(*p,{x,y,16,rowHeight-1},on?"•":"○",[this,f,guard]{if(guard||f)powerInsert(f);});
+      p->setTooltip(on?"Bypass insert":"Enable insert");toggle(*p,on);}
+  }
+}
+// Map the existing panel layout onto the space between the last strip and
+// the right edge. Strip widths and their hit targets remain unchanged.
+R mixerPanelRect(R r,int width,int count,int stripWidth)const{
+  bool expanded=expandedMixer();
+  int left=expanded?width-jlimit(minimumEQWidth,jmax(minimumEQWidth,width-2*stripWidth-2),eqPanelWidth)
+                   :jmin(width-282,(count+1)*stripWidth+2);
+  int available=width-left;
+  auto mapX=[&](int x){return left+roundToInt((x-(width-282))*available/282.0);};
+  auto mapY=[&](int y){
+    if(!expanded||y<382)return y;
+    if(y<468)return y-216;
+    int bottom=jmax(671,windows[1].body.getHeight());
+    return 252+roundToInt(double(y-468)*(bottom-252)/(bottom-468));
+  };
+  int x=mapX(r.getX()),right=mapX(r.getRight()),y=mapY(r.getY());
+  return {x,y,jmax(0,right-x),jmax(0,mapY(r.getBottom())-y)};
+}
 int consoleCount() const { return jmax(64, int(std::count_if(song.lanes.begin(),song.lanes.end(),[](const Lane& l){return !l.hiddenInstrument;}))); }
 void scrollConsole(const MouseWheelDetails &w) {
   if (job || recording())
@@ -2084,9 +2248,9 @@ struct AudioView : Component, SettableTooltipClient, private Timer {
       return;
     int w = getWidth(), y = base(), h = y - 113;
     auto gold = d.skin.accent;
-    Suite::Style::finish(g,getLocalBounds().toFloat(),Colour(0xff191b24),5);
+    Suite::Style::finish(g,getLocalBounds().toFloat(),KksTheme::workspace(Colour(0xff191b24)),5);
     g.setFont(d.skin.font(13));
-    g.setColour(Colours::white);
+    g.setColour(KksTheme::workspace(Colours::white));
     auto write = [&](String s, int x, int top, int width) {
       g.drawText(s, x, top, width, 18, Justification::centredLeft);
     };
@@ -2103,7 +2267,7 @@ struct AudioView : Component, SettableTooltipClient, private Timer {
     write("Scroll", 171, y - 23, 48);
     for (int k = 0; k < 4; k++) {
       auto r = section(k);
-      g.setColour(Colour(0xff101219));
+      g.setColour(KksTheme::workspace(Colour(0xff101219)));
       g.fillRoundedRectangle(r.toFloat(), 5);
       auto top = r.removeFromTop(21);
       g.setColour(gold.withAlpha(.14f));
@@ -2113,11 +2277,11 @@ struct AudioView : Component, SettableTooltipClient, private Timer {
       g.drawText(StringArray{"LEVEL & STEREO", "PLAYBACK", "TRIM & FADES", "MODULATION"}[k],
                  top.reduced(9, 0), Justification::centredLeft);
     }
-    g.setColour(Colours::white);
+    g.setColour(KksTheme::workspace(Colours::white));
     g.setFont(d.skin.font(14, true));
     for (int j = 0; j < 13; j++)
       g.drawText(names[j], cell(j).removeFromTop(17), Justification::centred);
-    g.setColour(Colour(0xff0d1016));
+    g.setColour(KksTheme::workspace(Colour(0xff0d1016)));
     g.fillRect(10, 87, w - 20, h);
     if (h <= 0 || l->peaks.empty())
       return;
@@ -2129,7 +2293,7 @@ struct AudioView : Component, SettableTooltipClient, private Timer {
       float peak = 0;
       for (int j = a; j < b; j++)
         peak = jmax(peak, l->peaks[j]);
-      g.setColour(u * dur >= l->offset && u * dur <= end ? gold : Colour(0xff555868));
+      g.setColour(u * dur >= l->offset && u * dur <= end ? gold : KksTheme::workspace(Colour(0xff555868)));
       g.drawVerticalLine(10 + i, 87 + h * (.5f - .47f * peak), 88 + h * (.5f + .47f * peak));
     }
     auto line = [&](double v, Colour c) {
@@ -2160,23 +2324,7 @@ void placeBeatSample(ValueTree c,Point<int> pt){
   audioSource=song.lanes.back().rack->id;changed();openView(0);
 }
 #include "BeatSampleEditor.h"
-void showAudio(int i) {
-  if (!isPositiveAndBelow(i, int(song.lanes.size())) || !song.lanes[i].data)
-    return;
-  if (!soundWindow.getParentComponent()) {
-    workspace.addChildComponent(soundWindow);
-    soundWindow.id = 4;
-    soundWindow.audioClip = true;
-    wire(soundWindow);
-    soundWindow.normal = {12, 10, jmin(1170, workspace.getWidth() - 24),
-                          jmin(580, workspace.getHeight() - 20)};
-    soundWindow.body.addAndMakeVisible(audioView);
-    soundWindow.dismiss = [this] { audioView.stop(); };
-  }
-  soundWindow.title = "Audio Clip    /    " + song.lanes[i].name;
-  audioView.open(i);
-  soundWindow.show();
-}
+void showAudio(int i){showPlaylistSample(i);}
 Internal instrumentWindow;
 struct InstrumentView : Component {
   Desk &d;
@@ -2443,7 +2591,7 @@ struct InstrumentView : Component {
     }
   }
   void paint(Graphics &g) override {
-    g.fillAll(Colour(0xff191a20));
+    g.fillAll(KksTheme::workspace(Colour(0xff191a20)));
     g.setColour(d.skin.accent);
     if(stringsMode){
       if(getWidth()>790)g.drawText(stringsMode==4?"CROWN BASS":stringsMode==5?"DOUBLE":"CROWN GUITAR",712,3,getWidth()-716,25,Justification::centredLeft);
@@ -2458,7 +2606,8 @@ struct InstrumentView : Component {
 } instrument{*this};
 void showInstrument(int i) {
   auto &w = instrumentWindow;
-  if (!w.getParentComponent()) {
+  bool firstOpen=!w.getParentComponent();
+  if (firstOpen) {
     workspace.addChildComponent(w);
     w.id = 5;
     w.audioClip = true;
@@ -2468,7 +2617,10 @@ void showInstrument(int i) {
   }
   instrument.id = song.lanes[i].rack->id;
   instrument.pull();
-  if(instrument.stringsMode)w.normal.setSize(jmax(w.normal.getWidth(),934),jmax(w.normal.getHeight(),572));
+  if(firstOpen){
+    if(instrument.stringsMode)w.normal.setSize(934,572);
+    w.normal.setSize(roundToInt(w.normal.getWidth()*2./3),roundToInt(w.normal.getHeight()*2./3));
+  }
   w.show();
 }
 void auditionPatch(int index) {
@@ -2553,9 +2705,9 @@ bool masterSelected = false;
 struct EQView : Component, private Timer {
   Desk &d;
   int band = 1;
-  bool dragging = false;
+  bool dragging = false,console=false;
   TextButton off{"EQ"}, reset{"Reset"}, select[3], enable[3];
-  ValueControl values[3];
+  ValueControl values[3],rotary[3][3];
   std::array<float, 96> spectrum{};
   unsigned previous = 0;
   double rate = 48000;
@@ -2588,10 +2740,17 @@ struct EQView : Component, private Timer {
     values[0].setValue(b.hz, dontSendNotification);
     values[1].setValue(b.db, dontSendNotification);
     values[2].setValue(b.q, dontSendNotification);
+    for(int i=0;i<3;++i){
+      auto& q=eq.bands[i];
+      rotary[i][0].setValue(q.hz,dontSendNotification);
+      rotary[i][1].setValue(q.db,dontSendNotification);
+      rotary[i][2].setValue(q.q,dontSendNotification);
+      rotary[i][0].setDoubleClickReturnValue(true,ChannelEQ{}.bands[i].hz);
+    }
     values[0].setDoubleClickReturnValue(true, ChannelEQ{}.bands[band].hz);
     repaint();
   }
-  EQView(Desk &desk) : d(desk) {
+  EQView(Desk &desk) : d(desk),console(desk.expandedMixer()) {
     addAndMakeVisible(off);
     addAndMakeVisible(reset);
     off.onClick = [this] {
@@ -2648,13 +2807,55 @@ struct EQView : Component, private Timer {
         repaint();
       };
     }
+    for(int b=0;b<3;++b){
+      select[b].setVisible(!console);
+      for(int i=0;i<3;++i){
+        auto& s=rotary[b][i];
+        if(!console)continue;
+        addAndMakeVisible(s);
+        s.parameter(StringArray{"Frequency","Gain","Q"}[i],StringArray{" Hz"," dB"," Q"}[i]);
+        s.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
+        s.setRange(i==0?20:i==1?-18:.15,i==0?20000:i==1?18:12,i==0?1:i==1?.1:.01);
+        if(i!=1)s.setSkewFactorFromMidPoint(i?1:1000);
+        s.setTextBoxStyle(Slider::TextBoxBelow,false,78,15);
+        s.setTextValueSuffix(s.unit);
+        s.setDoubleClickReturnValue(true,i==0?ChannelEQ{}.bands[b].hz:i==1?0:1);
+        s.onDragStart=[this]{d.remember();};
+        s.onValueChange=[this,b,i]{
+          auto& q=settings().bands[b];
+          if(!rotary[b][i].isMouseButtonDown())d.remember();
+          (i==0?q.hz:i==1?q.db:q.q)=rotary[b][i].getValue();
+          send();repaint();
+        };
+      }
+    }
+    for(auto& s:values)s.setVisible(!console);
     sync();
     startTimerHz(20);
   }
+  Rectangle<int> graphArea()const{
+    int h=getHeight(),w=getWidth();
+    if(!console)return {0,25,w,jmax(12,h-94)};
+    int graphH=jmax(48,h-3*76-32);
+    return {4,27,jmax(1,w-8),graphH};
+  }
+  int groupTop()const{return graphArea().getBottom()+4;}
   void resized() override {
     int w = getWidth() / 3, h = getHeight();
     off.setBounds(1, 0, 68, 23);
     reset.setBounds(getWidth() - 58, 0, 57, 23);
+    if(console){
+      int top=groupTop(),rh=jmax(1,(h-top)/3);
+      for(int b=0;b<3;++b){
+        int y=top+b*rh;
+        enable[b].setBounds(getWidth()-40,y,36,18);
+        for(int i=0;i<3;++i){
+          int x=4+i*(getWidth()-8)/3, right=4+(i+1)*(getWidth()-8)/3;
+          rotary[b][i].setBounds(x,y+30,right-x-2,jmax(1,rh-31));
+        }
+      }
+      return;
+    }
     for (int i = 0; i < 3; i++) {
       select[i].setBounds(w * i, h - 66, w - 36, 23);
       enable[i].setBounds(w * i + w - 35, h - 66, 33, 23);
@@ -2696,46 +2897,64 @@ struct EQView : Component, private Timer {
     }
     repaint();
   }
-  float px(double hz) { return 9 + float(std::log10(hz / 20) / 3) * (getWidth() - 18); }
-  float py(double db) { return 31 + float((18 - db) / 36) * (getHeight() - 108); }
+  float px(double hz) {
+    auto r=graphArea();
+    return r.getX()+9+float(std::log10(jmax(20.,hz)/20)/3)*(r.getWidth()-18);
+  }
+  float py(double db) {
+    auto r=graphArea();
+    return r.getY()+6+float((18-db)/36)*jmax(1,r.getHeight()-12);
+  }
   void paint(Graphics &g) override {
-    auto &eq = displayEq();
-    auto accent = d.skin.accent;
-    int w = getWidth(), h = getHeight();
-    g.fillAll(Colour(0xff11141c));
-    g.setFont(d.skin.font(14, true));
-    g.setColour(Colours::white);
-    g.drawText(master() ? String("MASTER") : d.lane().name, 71, 0, w - 132, 23, Justification::centred);
-    for (int i = 0; i < 96; i++) {
-      g.setColour(accent.withAlpha(.28f));
-      float x = px(20 * std::pow(1000., i / 95.)), height = (h - 100) * spectrum[i];
-      g.fillRect(x, float(h - 70) - height, 3.f, height);
+    auto &eq=displayEq();
+    auto accent=d.skin.accent;
+    int w=getWidth(),h=getHeight();
+    auto r=graphArea();
+    g.fillAll(KksTheme::workspace(Colour(0xff11141c)));
+    g.setFont(d.skin.font(14,true));
+    g.setColour(KksTheme::workspace(Colours::white));
+    g.drawText(master()?String("MASTER"):d.lane().name,71,0,jmax(1,w-132),23,Justification::centred);
+    g.setColour(KksTheme::workspace(Colour(0xff171d27)));
+    g.fillRect(r);
+    {
+      Graphics::ScopedSaveState clip(g);
+      g.reduceClipRegion(r);
+      for(int i=0;i<96;++i){
+        g.setColour(accent.withAlpha(.22f));
+        float x=px(20*std::pow(1000.,i/95.)),height=(r.getHeight()-12)*spectrum[i];
+        g.fillRect(x,float(r.getBottom()-6)-height,3.f,height);
+      }
+      g.setColour(KksTheme::workspace(Colour(0xff454753)));
+      for(int f:{100,1000,10000})g.drawVerticalLine(int(px(f)),float(r.getY()),float(r.getBottom()));
+      g.drawHorizontalLine(int(py(0)),float(r.getX()),float(r.getRight()));
+      StripFilter::Peak filters[3];
+      for(int i=0;i<3;++i)filters[i].tune(eq.bands[i],rate);
+      Path path;
+      for(int x=0;x<=jmax(1,r.getWidth()-18);x+=2){
+        double omega=6.283185307*20*std::pow(1000.,double(x)/jmax(1,r.getWidth()-18))/rate,db=0;
+        for(int i=0;i<3;++i)if(!eq.bypass&&!eq.bands[i].bypass)db+=filters[i].gain(omega);
+        float xx=float(r.getX()+9+x),yy=py(jlimit(-18.,18.,db));
+        if(x)path.lineTo(xx,yy);else path.startNewSubPath(xx,yy);
+      }
+      g.setColour(accent);g.strokePath(path,PathStrokeType(2));
+      for(int i=0;i<3;++i){
+        auto b=eq.bands[i];
+        g.setColour(eq.bypass||b.bypass?Colours::grey:i==band?Colours::white:accent);
+        g.fillEllipse(px(b.hz)-6,py(b.db)-6,12,12);
+      }
     }
-    g.setColour(Colour(0xff454753));
-    for (int f : {100, 1000, 10000})
-      g.drawVerticalLine(int(px(f)), 25, h - 69);
-    g.drawHorizontalLine(int(py(0)), 0, w);
-    StripFilter::Peak filters[3];
-    for (int i = 0; i < 3; i++)
-      filters[i].tune(eq.bands[i], rate);
-    Path path;
-    for (int x = 0; x < w; x += 2) {
-      double omega = 6.283185307 * 20 * std::pow(1000., (x - 9.) / (w - 18)) / rate, db = 0;
-      for (int i = 0; i < 3; i++)
-        if (!eq.bypass && !eq.bands[i].bypass)
-          db += filters[i].gain(omega);
-      float y = py(jlimit(-18., 18., db));
-      if (x)
-        path.lineTo(float(x), y);
-      else
-        path.startNewSubPath(0, y);
-    }
-    g.setColour(accent);
-    g.strokePath(path, PathStrokeType(2));
-    for (int i = 0; i < 3; i++) {
-      auto b = eq.bands[i];
-      g.setColour(eq.bypass || b.bypass ? Colours::grey : i == band ? Colours::white : accent);
-      g.fillEllipse(px(b.hz) - 6, py(b.db) - 6, 12, 12);
+    if(console){
+      int top=groupTop(),rh=jmax(1,(h-top)/3);
+      for(int b=0;b<3;++b){
+        int y=top+b*rh;
+        g.setColour(KksTheme::workspace(Colour(0xff262e3a)));
+        g.fillRoundedRectangle(3.f,float(y),float(w-6),float(rh-2),4.f);
+        g.setColour(accent);g.setFont(d.skin.font(14,true));
+        g.drawText(StringArray{"Low","Mid","High"}[b],8,y,w-52,18,Justification::centredLeft);
+        g.setColour(KksTheme::workspace(Colours::white));g.setFont(d.skin.font(11));
+        for(int i=0;i<3;++i)
+          g.drawText(StringArray{"Frequency","Gain","Q"}[i],4+i*(w-8)/3,y+18,(w-8)/3,12,Justification::centred);
+      }
     }
   }
   void mouseDown(const MouseEvent &e) override {
@@ -2755,8 +2974,8 @@ struct EQView : Component, private Timer {
     if (!dragging)
       return;
     auto &b = settings().bands[band];
-    b.hz = std::round(20 * std::pow(1000., jlimit(0., 1., (e.x - 9.) / (getWidth() - 18))));
-    b.db = jlimit(-18., 18., 18. - 36 * (e.y - 31) / (getHeight() - 108.));
+    b.hz = std::round(20 * std::pow(1000., jlimit(0., 1., (e.x - graphArea().getX() - 9.) / jmax(1,graphArea().getWidth()-18))));
+    b.db = jlimit(-18.,18.,18.-36.*(e.y-graphArea().getY()-6)/jmax(1,graphArea().getHeight()-12));
     send();
     sync();
   }
@@ -2776,11 +2995,14 @@ void buildPanel(int page,bool pianoPage=false) {
   };
   auto key = [&](String title, int x, int y, int w, std::function<void()> fn, bool on = false) {
     pianoToolbar(x,w);
+    const bool panelControl=page==1&&y>=155&&x>=x1-282;
+    int h=panelControl&&y>=158&&y<382?23:26;
+    if(panelControl){auto r=mixerPanelRect({x,y,w,h},x1,visible,strip);x=r.getX();y=r.getY();w=r.getWidth();h=r.getHeight();}
     auto b = new Secondary(title);
     controls.add(b);
-    btn(*b, {x, y, w, page == 1 && y >= 158 && y < 382 && x >= x1 - 278 ? 23 : 26}, title, fn);
+    btn(*b, {x, y, w, h}, title, fn);
     toggle(*b, on);
-    if (page == 1 && y >= 192 && x < x1 - 283) {
+    if (page == 1 && y >= 192 && !panelControl) {
       b->setComponentID("strip");
       if (title.length() == 1)
         b->setTooltip(title == "M" ? "Mute" : title == "S" ? "Solo" : "Arm for recording");
@@ -2794,9 +3016,14 @@ void buildPanel(int page,bool pianoPage=false) {
     p->parameter(unit==" vel"?"Velocity":unit==" len"?"Length":unit==" sw"?"Swing":"Send",unit==" sw"?" %":unit==" len"?" steps":unit);
     controls.add(p);
     addAndMakeVisible(p);
-    p->setBounds(x, y, w, 31);
+    auto bounds=R(x,y,w,31);
+    if(page==1&&y>=155&&x>=x1-282)bounds=mixerPanelRect(bounds,x1,visible,strip);
+    p->setBounds(bounds);
     p->setRange(a,b,unit==" vel"||unit==" len"?1.:.1);
-    p->setTextBoxStyle(Slider::TextBoxRight, false, 61, 25);
+    if(page==2 && w<120)
+      p->setTextBoxStyle(Slider::TextBoxBelow, false, jmin(64,w), 14);
+    else
+      p->setTextBoxStyle(Slider::TextBoxRight, false, 61, 25);
     p->setTextValueSuffix(unit);
     p->setValue(value, dontSendNotification);
     p->onDragStart = [this] { remember(); };
@@ -2807,30 +3034,54 @@ void buildPanel(int page,bool pianoPage=false) {
     };
   };
   if (page == 2) {
-    beat.setBounds(0, 160, 824, 507);
+    if(!pianoPage){
+      int width=jmin(824,W());
+      beat.setBounds(0,119,W(),jmax(90,windows[2].body.getHeight()-119));beat.setProjectView(projectAudioMode);
+      patName.setText(beat.pattern["name"].toString(),dontSendNotification);
+      const int nominal[]={110,70,86,104,82,80,88,56};
+      int x=0,total=0;for(int v:nominal)total+=v;
+      auto span=[&](int i){int left=x;x+=nominal[i];return Rectangle<int>(roundToInt(double(left)*width/total),126,roundToInt(double(x)*width/total)-roundToInt(double(left)*width/total)-3,28);};
+      auto placeKey=[&](String title,Rectangle<int> r,std::function<void()> fn,bool on=false){return key(title,r.getX(),r.getY(),r.getWidth(),fn,on);};
+      placeKey((projectAudioMode?String("Project Audio"):beat.pattern["name"].toString())+"  ▾",span(0),[this]{PopupMenu m;m.addItem(1,"New");m.addItem(2,"Duplicate");patternItems(m,3);})->patternWheel=[this](int d){cyclePattern(d);};
+      auto inst=span(1);auto tools=span(2);auto sample=span(3);auto vel=span(4);auto len=span(5);auto sw=span(6);auto snap=span(7);
+      if(projectAudioMode)return;
+      placeKey("+ Inst",inst,[this]{rackMenu();});
+      placeKey("Tools  >",tools,[this]{
+        PopupMenu m,steps,filter; m.addItem(1,"Piano Roll");m.addItem(2,"Place Pattern");m.addItem(3,"Export MIDI");
+        m.addItem(45,"Play pattern");
+        for(int n=0;n<5;++n)filter.addItem(40+n,StringArray{"All channels","Samples","Instruments","Muted","Soloed"}[n],true,beat.channelFilter==n);
+        m.addSubMenu("Filter channels",filter);
+        for(int n:{8,16,32,64,128,256})steps.addItem(n,String(n),true,n==beat.steps());
+        m.addSubMenu("Pattern length",steps);
+        menu(m,[this](int n){
+          if(n>=40&&n<45){beat.channelFilter=n-40;beat.row0=0;beat.repaint();refreshPage();return;}
+          if(n==45){if(!engine.playing){setMode(true);playNow();}return;}
+          if(n==1){syncRoll();openView(3);}else if(n==2)beat.place.triggerClick();else if(n==3)beat.midi.triggerClick();
+          else if(n>=8){beat.pattern.setProperty("steps",n,nullptr);beat.first=0;
+            for(auto& t:song.lanes)if(t.trim>0&&t.pattern==beat.pattern["id"].toString())t.trim=n*15./song.bpm;
+            changed();}
+        });
+      });
+      placeKey("Add Sample",sample,[this]{beat.add.triggerClick();});
+      slide(vel.getX(),126,vel.getWidth(),1,127,beat.velocity," vel",[this](float v){beat.velocity=int(v);});
+      slide(len.getX(),126,len.getWidth(),1,16,beat.length*4," len",[this](float v){beat.length=int(v)*.25;});
+      slide(sw.getX(),126,sw.getWidth(),0,100,double(beat.pattern["swing"])," sw",[this](float v){beat.pattern.setProperty("swing",v,&bank.undo);});
+      placeKey("Snap",snap,[this]{PopupMenu m;for(int j=0;j<7;++j)m.addItem(j+1,snapNames()[j],true,beat.snapChoice==j);
+        menu(m,[this](int n){beat.chooseSnap(n-1);refreshPage();});},beat.snap);
+      return;
+    }
+    beat.setBounds(0,160,824,507);
+    beat.setProjectView(projectAudioMode);
     patName.setText(beat.pattern["name"].toString(), dontSendNotification);
     if(pianoPage)key("Tools  >",-1,126,80,[this]{roll.showTools();});
-    key("Patterns", L(), 126, 94, [this] {
+    key((projectAudioMode?String("Project Audio"):beat.pattern["name"].toString())+"  "+String::charToString(0x25be), L(), 126, 94, [this] {
       PopupMenu m;
       m.addItem(1, "New");
       m.addItem(2, "Duplicate");
       patternItems(m,3);
-    });
+    })->patternWheel=[this](int d){cyclePattern(d);};
+    if(projectAudioMode)return;
     key("+ Inst", L() + 98, 126, 66, [this] { rackMenu(); });
-    key(String(beat.steps()) + " steps", L() + 168, 126, 85, [this] {
-      PopupMenu m;
-      for (int i : {8, 16, 32, 64, 128, 256})
-        m.addItem(i, String(i));
-      menu(m, [this](int n) {
-        beat.pattern.setProperty("steps", n, nullptr);
-        beat.first = 0;
-        for (auto &t : song.lanes)
-          if (t.trim > 0 && t.pattern == beat.pattern["id"].toString())
-            t.trim = n * 15. / song.bpm;
-        changed();
-      });
-    });
-
     if (W() >= 824) {
       slide(L() + 258, 124, 109, 1, 127, beat.velocity, " vel",
             [this](float v) { beat.velocity = int(v); });
@@ -2925,15 +3176,33 @@ void buildPanel(int page,bool pianoPage=false) {
     });
     return;
   }
-  strip = density == 0 ? 54 : density == 1 ? 64 : 84;
-  visible = jmax(1, (W() - 284) / strip - 1);
+  loadEQWidth();
+  updateMixerLayout();
+  if(expandedMixer()){
+    int target=density==0?20:density==1?15:10;
+    int minimum=density==0?52:density==1?64:80;
+    strip=jmax(minimum,(W()-defaultEQWidth-2)/(target+1));
+    int actual=jlimit(minimumEQWidth,jmax(minimumEQWidth,W()-2*strip-2),eqPanelWidth);
+    visible=jlimit(1,target,(W()-actual-2)/strip-1);
+    if(!mixerDivider)mixerDivider=std::make_unique<MixerDivider>(*this);
+    auto& body=windows[1].body;
+    if(mixerDivider->getParentComponent()!=&body)body.addAndMakeVisible(*mixerDivider);
+    mixerDivider->setBounds(W()-actual-4,155,8,jmax(1,body.getHeight()-155));
+    mixerDivider->setVisible(true);
+    mixerDivider->toFront(false);
+  }else{
+    if(mixerDivider)mixerDivider->setVisible(false);
+    int mode=minimumMixer()?0:density;
+    strip = mode == 0 ? 68 : mode == 1 ? 88 : 112;
+    visible = jmax(1, (W() - (minimumMixer()?2:284)) / strip - 1);
+  }
   int extra = jmax(0, windows[1].body.getHeight() - 671);
-  key(StringArray{"Compact", "Standard", "Wide"}[density], W() - 408, 126, 122, [this] {
+  key(StringArray{"Compact", "Standard", "Wide"}[minimumMixer()?0:density], W() - 408, 126, 122, [this] {
     PopupMenu m;
     for (int j = 0; j < 3; j++)
       m.addItem(j + 1, StringArray{"Compact", "Standard", "Wide"}[j], true, j == density);
     menu(m, [this](int n) { density = n - 1; });
-  });
+  })->setEnabled(!minimumMixer());
   bankStart = jlimit(0, jmax(0, consoleCount() - visible), bankStart);
   key("<", L(), 126, 34, [this] {
     bankStart -= 1;
@@ -2968,6 +3237,7 @@ void buildPanel(int page,bool pianoPage=false) {
           changed();
         }
       });
+  if(!minimumMixer()){
   struct Power final:TextButton {
     void paintButton(Graphics& g,bool hover,bool down)override{
       float x=getWidth()*.5f,y=getHeight()*.5f;
@@ -2979,7 +3249,7 @@ void buildPanel(int page,bool pianoPage=false) {
   };
   auto power=[&](int y,int height,bool on,std::function<void()> fn){
     auto* b=new Power();controls.add(b);b->setName(on?"Bypass insert":"Enable insert");
-    btn(*b,{x1-269,y,26,height},b->getName(),std::move(fn));toggle(*b,on);
+    btn(*b,mixerPanelRect({x1-269,y,26,height},x1,visible,strip),b->getName(),std::move(fn));toggle(*b,on);
   };
   if (projectLoaded() && !masterSelected) {
     String aux = "Route / Send";
@@ -2991,16 +3261,16 @@ void buildPanel(int page,bool pianoPage=false) {
         [this] { inputMenu(); });
     slide(x1 - 138, 410, 134, 0, 100, lane().wet * 100, " %",
           [this](float v) { lane().wet = v * .01f; });
-    for (int j = 0; j < 9; j++) {
+    if(!expandedMixer())for (int j = 0; j < 9; j++) {
       auto &slots = lane().rack->slots;
       bool used=j<int(slots.size()), muted=used&&slots[j]->bypass;
       String title=used?String(j+1)+"    "+slots[j]->desc.name+(muted?"    BYPASS":""):"(Insert "+String(j+1)+")";
       if(used)power(158+25*j,23,!muted,[this,f=slots[j]]{powerInsert(f);});
-      auto* slotButton=key(title,x1-241,158+25*j,221,[this,j]{slotMenu(j);});
+      auto* slotButton=key(title,x1-241,158+25*j,221,[this,j]{focusInsert(chosen,j);},insertFocused(chosen,j));
       slotButton->setColour(TextButton::textColourOffId,muted?Colours::orange:used?Colours::white:Colour(0xffacaeba));
       slotButton->setTooltip(used?title:"Choose a mixer effect");
       slotButton->setComponentID("insert:"+String(j));
-      slotButton->setSize(221,23);
+      slotButton->setSize(slotButton->getWidth(),23);
       slotButton->secondary = [this, j](bool) { slotMenu(j); };
     }
     key(
@@ -3026,26 +3296,29 @@ void buildPanel(int page,bool pianoPage=false) {
         engine.monitorStrip == chosen && engine.monitor)
         ->setEnabled(chosen>=0);
   }
-  else {
+  else if(!expandedMixer()) {
     int rows=song.guardRow()==9||song.rowIndex(9)>=0?10:9;
     int y=158;
+    int nativeCount=(song.suite.engineerRow>=0?1:0)+(song.suite.studioRow>=0?1:0);
+    int rowH=jmin(23,224/(rows+nativeCount));
     auto native=[&](bool master){
       bool on=master?song.suite.studioOn:song.suite.engineerOn;
-      power(y,21,on,[this,master]{toggleSuite(master);});
+      power(y,rowH-2,on,[this,master]{toggleSuite(master);});
       auto* b=key(String(master?"Crown Master":"Crown Engineer")+(on?"":"    BYPASS"),x1-241,y,221,[this,master]{openStudio(master);});
-      b->setColour(TextButton::textColourOffId,on?Colour(0xffefc378):Colours::orange);b->setSize(221,21);
-      b->secondary=[this,master](bool){suiteMenu(master);};y+=23;
+      b->setColour(TextButton::textColourOffId,on?Colour(0xffefc378):Colours::orange);b->setSize(b->getWidth(),rowH-2);
+      b->secondary=[this,master](bool){suiteMenu(master);};y+=rowH;
     };
-    for(int j=0;j<=rows;++j){
-      if(j==rows)break;
+    if(song.suite.engineerRow>=0)native(false);
+    if(song.suite.studioRow>=0)native(true);
+    for(int j=0;j<rows;++j){
       auto i=song.rowIndex(j);bool limiter=song.guardRow()==j;
       bool used=i>=0||limiter;
       bool muted=limiter?!song.guard.enabled:i>=0&&song.masterSpace->slots[i]->bypass;
-      String label=limiter?String("Master limiter"):i>=0?song.masterSpace->slots[i]->desc.name:String();
+      String label=limiter?String("Imperial Limiter"):i>=0?song.masterSpace->slots[i]->desc.name:String();
       String title=used?String(j+1)+"    "+label+(muted?"    BYPASS":""):"(Insert "+String(j+1)+")";
-      if(used)power(y,21,!muted,[this,f=limiter?Insert{}:song.masterSpace->slots[i]]{powerInsert(f);});
-      auto* b=key(title,x1-241,y,221,[this,j]{masterSlotMenu(j);});
-      b->setSize(221,21);b->setComponentID("insert:"+String(j));y+=23;
+      if(used)power(y,rowH-2,!muted,[this,f=limiter?Insert{}:song.masterSpace->slots[i]]{powerInsert(f);});
+      auto* b=key(title,x1-241,y,221,[this,j]{focusInsert(-1,j);},insertFocused(-1,j));
+      b->setSize(b->getWidth(),rowH-2);b->setComponentID("insert:"+String(j));y+=rowH;
       b->setColour(TextButton::textColourOffId,muted?Colours::orange:used?Colours::white:Colour(0xffacaeba));
       b->setTooltip(used?title:"Choose a master effect");
       b->secondary=[this,j](bool){masterSlotMenu(j);};
@@ -3054,14 +3327,16 @@ void buildPanel(int page,bool pianoPage=false) {
   auto eq = new EQView(*this);
   controls.add(eq);
   addAndMakeVisible(eq);
-  eq->setBounds(x1 - 278, 468, 274, 198 + extra);
-  auto layout=mixerLayout();
+  auto eqBounds=mixerPanelRect({x1-278,468,274,198+extra},x1,visible,strip);
+  eq->setBounds(eqBounds);
+  }
+  auto layout=mixerLayout(true);
   for (int k = 0; k <= visible; k++) {
     int pos=bankStart+k-1;
-    int i=k==0?-1:pos<int(layout.size())?layout[pos]:pos;
+    int i=k==0?-1:mixerIndexAt(pos,layout);
     int x = L() + k * strip + 2, w = strip - 4;
     Lane reserve;
-    reserve.name = "(Insert " + String(i + 1)+")";
+    reserve.name = emptyLabel(pos);
     reserve.kind = "strip";
     Lane *t = i < 0 ? nullptr : i < int(song.lanes.size()) ? &song.lanes[i] : &reserve;
     auto* titleKey=key(
@@ -3099,9 +3374,11 @@ void buildPanel(int page,bool pianoPage=false) {
       controls.add(s);
       addAndMakeVisible(s);
       if(!vert)s->getProperties().set("stripKnob",true);
+      if(expandedMixer())s->getProperties().set("consoleStrip",true);
       s->setSliderStyle(vert ? Slider::LinearVertical : Slider::RotaryHorizontalVerticalDrag);
-      s->setBounds(vert ? x : x + (w - 42) / 2, vert ? 309 : 225, vert ? strip - 19 : 42,
-                   vert ? 242 + extra : 42);
+      int knobSize=jmin(58,w-8);
+      if(expandedMixer()&&!vert)s->setBounds(x+(w-knobSize)/2,consoleStart()+2,knobSize,58);
+      else s->setBounds(consoleRect({vert ? x+22 : x+(w-42)/2,vert?309:225,vert?strip-44:42,vert?242+extra:42}));
       s->setRange(vert ? -60. : -100., vert ? (t ? 12. : 6.) : 100., .1);
       s->setTextBoxStyle(Slider::NoTextBox, false, 0, 0);
       auto* preview=mixerPreview&&mixerPreview->lanes.size()==song.lanes.size()?mixerPreview.get():&song;
@@ -3112,7 +3389,8 @@ void buildPanel(int page,bool pianoPage=false) {
       auto v = new Label();
       controls.add(v);
       addAndMakeVisible(v);
-      v->setBounds(x, vert ? 551 + extra : 272, w, 22);
+      if(expandedMixer()&&!vert)v->setBounds(x,consoleStart()+58,w,18);
+      else v->setBounds(consoleRect({x,vert?551+extra:272,w,22}));
       v->setJustificationType(Justification::centred);
       v->setEditable(false, !vert);
       v->setBorderSize(BorderSize<int>(0));
@@ -3140,13 +3418,14 @@ void buildPanel(int page,bool pianoPage=false) {
         changed();stripEdited(before);
       };
     };
+    consoleInserts(i,x,w);
     slider(true);
     if (!t)
       continue;
     slider(false);
     for (int b = 0; b < 3; b++)
       key(
-          StringArray{"M", "S", "R"}[b], x + b * w / 3, 579 + extra, w / 3 - 1,
+          StringArray{"M", "S", "R"}[b], x + b * w / 3, consoleY(579+extra), w / 3 - 1,
           [this, i, b] {
             remember();
             touchStrip(i);
@@ -3164,7 +3443,7 @@ void buildPanel(int page,bool pianoPage=false) {
           b == 0   ? t->mute
           : b == 1 ? t->solo
                    : engine.armed == i);
-    key("FX   " + String(t->rack->slots.size()), x, 614 + extra, w, [this, i] {
+    key("FX   " + String(t->rack->slots.size()), x, consoleY(614+extra), w, [this, i] {
       masterSelected = false;
       touchStrip(i);
       chosen = i;

@@ -22,8 +22,8 @@ struct Skin : Suite::Style {
     g.setColour(grey.darker());
     for (int i = 0; i <= 20; i++)
       g.fillRect(mid - 16, float(y) + h * i / 20.f, i % 5 ? 6.f : 10.f, 1.f);
-    ColourGradient steel(Colour(0xffbfc3ca), mid, v - 16, Colour(0xff52555a), mid, v + 16, false);
-    steel.addColour(.19, Colour(0xff585a60));
+    ColourGradient steel(Colour(0xffbfc3ca), mid, v - 16, KksTheme::workspace(Colour(0xff52555a)), mid, v + 16, false);
+    steel.addColour(.19, KksTheme::workspace(Colour(0xff585a60)));
     steel.addColour(.7, Colour(0xffdbdde0));
     g.setGradientFill(steel);
     g.fillRoundedRectangle(mid - 14, v - 16, 28, 32, 3);
@@ -66,7 +66,7 @@ struct TempoBox final : Component {
     field.setJustification(Justification::centred);
     field.setFont(skin.face(16));
     field.setIndents(1, 1);
-    field.setColour(TextEditor::backgroundColourId, Colour(0xff24262c));
+    field.setColour(TextEditor::backgroundColourId, KksTheme::workspace(Colour(0xff24262c)));
     field.setColour(TextEditor::focusedOutlineColourId, skin.accent);
     field.setColour(TextEditor::textColourId, snow);
     field.onTextChange = [this] {
@@ -325,6 +325,8 @@ struct View : Component, Timer, FileDragAndDropTarget {
       });
   }
   View(Engine &e) : p(e), mainTempo(e, skin), detailTempo(e, skin) {
+    themeIndex=KksTheme::resolve(Suite::pref("KingKDrums"),Suite::read("KingKStudio DAW",0),2);
+    skin.theme(themeIndex);
     bankMenu.attach(e,*this,"KingKDrums",{866,644,106,26},[this]{later();});
     setLookAndFeel(&skin);
     setWantsKeyboardFocus(true);
@@ -530,15 +532,16 @@ struct View : Component, Timer, FileDragAndDropTarget {
             later();
           },
           tab == i);
-    combo(Suite::themes(), themeIndex, {856, 11, 139, 42}, [this](int i) {
-      themeIndex = i;
-      skin.theme(i);
-      Suite::save("KingKDrums", i);
+    auto* appearance=combo(Suite::themes(), themeIndex, {856, 11, 139, 42}, [this](int) {
+    });
+    KksTheme::bind(*appearance,Suite::pref("KingKDrums"),2,[this] {
+      themeIndex=KksTheme::resolve(Suite::pref("KingKDrums"),Suite::read("KingKStudio DAW",0),2);
+      skin.theme(themeIndex);
       for (auto *t : {&mainTempo, &detailTempo})
         t->field.setColour(TextEditor::focusedOutlineColourId, red);
       sendLookAndFeelChange();
       repaint();
-    })->setTooltip("Interface theme");
+    });
     button("Open", {1000, 11, 60, 42}, [this] { choose("*.kkd", false, [this](File f) { load(f); }); });
     button("Save kit", {1065, 11, 82, 42}, [this] {
       choose("*.kkd", true, [this](File f) {
@@ -822,7 +825,11 @@ struct View : Component, Timer, FileDragAndDropTarget {
       result(x && x->writeTo(folder.getChildFile("Kit.kkd")));
     });
   }
+  int appearanceTick=0;
   void timerCallback() override {
+    if(++appearanceTick>=25){appearanceTick=0;
+      int t=KksTheme::resolve(Suite::pref("KingKDrums"),Suite::read("KingKStudio DAW",0),2);
+      if(t!=themeIndex){themeIndex=t;skin.theme(t);sendLookAndFeelChange();repaint();}}
     if (startupFocus && isShowing() && Process::isForegroundProcess()) {
       startupFocus = false;
       if (!mainTempo.field.hasKeyboardFocus(true) && !detailTempo.field.hasKeyboardFocus(true))

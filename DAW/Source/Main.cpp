@@ -7,6 +7,13 @@
 #include "../tests/Load205.h"
 #include "../tests/Space206.h"
 #include "../tests/Royal39.h"
+#include "AutomationCheck.h"
+#include "CrownFinalCheck.h"
+#include "CrownTargetCheck.h"
+#include "CrownFourCheck.h"
+#include "TiaraThreeCheck.h"
+#include "HdRenderCheck.h"
+#include "MixerCorrectionCheck.h"
 #define NOMINMAX
 #include <windows.h>
 #include <commctrl.h>
@@ -21,48 +28,82 @@ bool kks::nativeEntry(const juce::String& file){
 using namespace juce;
 #include "DeviceProbe.h"
 struct StudioApp final : JUCEApplication {
+  KksHd::MenuStyle globalMenus;
   struct Splash : Component {
     Suite::Style skin;
     String stage;
     float amount = 0;
+    uint32 firstPaint=0;
     void paint(Graphics &g) override {
-      Colour gold(0xffefbd69);
-      g.setGradientFill(ColourGradient(Colour(0xff292933), 0, 0, Colour(0xff0e0e14), 0, 276, false));
-      g.fillAll();
-      for (int i = 0; i < 276; i += 3) {
-        g.setColour(Colour(0x08ffffff));
-        g.drawHorizontalLine(i, 0, 540);
-      }
-      g.setColour(gold);
-      g.drawImageWithin(kks::crownLogo(),230,5,80,80,RectanglePlacement::centred);
-      g.setFont(skin.font(41, true));
-      g.drawText("KINGK STUDIO", 0, 83, 540, 56, Justification::centred);
-      g.setColour(Colours::white);
-      g.setFont(skin.font(17));
-      g.drawText("DIGITAL AUDIO WORKSTATION     /     EST. 2014", 0, 139, 540, 24, Justification::centred);
-      g.drawText(stage, 38, 201, 380, 26, Justification::centredLeft);
-      g.drawText(String("Crown ") + JUCE_APPLICATION_VERSION_STRING, 372, 201, 130, 26, Justification::centredRight);
-      g.setColour(Colour(0xff41414c));
-      g.fillRect(38, 234, 464, 3);
-      g.setColour(gold);
-      g.fillRect(38, 234, int(464 * amount), 3);
+      static const auto artwork=ImageCache::getFromMemory(BinaryData::StartupCrown_png,
+                                                         BinaryData::StartupCrown_pngSize);
+      g.drawImageWithin(artwork,0,0,getWidth(),getHeight(),RectanglePlacement::centred);
+      const float s=getWidth()/420.f;
+      g.setColour(Colour(0xffffdc91));
+      g.setFont(skin.font(17*s,true));
+      g.drawText("KINGKSTUDIO 3",roundToInt(110*s),roundToInt(325*s),roundToInt(200*s),
+                 roundToInt(21*s),Justification::centred,true);
+      g.setColour(Colour(0xffead8ad));
+      g.setFont(skin.font(12*s,true));
+      g.drawText("VERSION 3.0",roundToInt(120*s),roundToInt(346*s),roundToInt(180*s),
+                 roundToInt(17*s),Justification::centred,true);
+      if(isShowing()&&getPeer()&&firstPaint==0)firstPaint=Time::getMillisecondCounter();
     }
-    void status(String s, float f) {
-      stage = s;
-      amount = f;
-      repaint();
-      if (auto peer = getPeer())
-        peer->performAnyPendingRepaintsNow();
-    }
+    void status(String s, float f) {stage=s;amount=f;repaint();}
   };
-  void launch(bool live) {
-    auto hold = std::make_shared<Splash>();
-    auto &splash = *hold;
-    splash.setSize(540, 276);
-    splash.addToDesktop(ComponentPeer::windowIsTemporary);
-    splash.centreWithSize(540, 276);
-    splash.setVisible(true);
-    splash.status("Loading audio engine and workspace", .2f);
+  static String splashCheckPath() {
+    if(SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1")
+      return SystemStats::getEnvironmentVariable("KKS_SPLASH_CHECK_DIR","");
+    auto marker=File::getSpecialLocation(File::currentExecutableFile).getSiblingFile("KingKStudio-splash-check.txt");
+    return marker.existsAsFile()?marker.loadFileAsString().trim():String();
+  }
+  // Opt-in startup verification captures the composed desktop under this window.
+  void captureSplash(Splash& splash) {
+    auto path=splashCheckPath();
+    if(!File::isAbsolutePath(path)||!splash.getPeer())return;
+    File dir(path);dir.createDirectory();
+    auto h=(HWND)splash.getPeer()->getNativeHandle();RECT r{};
+    if(!h||!GetWindowRect(h,&r))return;
+    int w=r.right-r.left,ht=r.bottom-r.top;
+    if(w<=0||ht<=0||w>2048||ht>2048)return;
+    HDC screen=GetDC(nullptr),mem=CreateCompatibleDC(screen);
+    BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);
+    info.bmiHeader.biWidth=w;info.bmiHeader.biHeight=-ht;
+    info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
+    void* pixels=nullptr;HBITMAP bmp=CreateDIBSection(screen,&info,DIB_RGB_COLORS,&pixels,nullptr,0);
+    if(bmp&&mem&&screen){
+      auto old=SelectObject(mem,bmp);
+      if(BitBlt(mem,0,0,w,ht,screen,r.left,r.top,SRCCOPY|CAPTUREBLT)){
+        GdiFlush();Image image(Image::RGB,w,ht,false);auto* bytes=(const uint8*)pixels;
+        for(int y=0;y<ht;y++)for(int x=0;x<w;x++){
+          auto* p=bytes+4*(y*w+x);image.setPixelAt(x,y,Colour::fromRGB(p[2],p[1],p[0]));
+        }
+        FileOutputStream out(dir.getChildFile("composed-splash.png"));out.setPosition(0);out.truncate();
+        PNGImageFormat().writeImageToStream(image,out);
+      }
+      SelectObject(mem,old);
+    }
+    if(bmp)DeleteObject(bmp);
+    if(mem)DeleteDC(mem);
+    if(screen)ReleaseDC(nullptr,screen);
+    dir.getChildFile("splash-timing.txt").replaceWithText(
+      "Visible at capture: "+String(int(IsWindowVisible(h)!=0))+"\nPaint age ms: "+
+      String(int(Time::getMillisecondCounter()-splash.firstPaint))+"\n");
+  }
+  static void dismissSplashWhenReady(std::shared_ptr<Splash> hold) {
+    auto age=Time::getMillisecondCounter()-hold->firstPaint;
+    if(age<2000){
+      Timer::callAfterDelay(int(2000-age),[hold]{dismissSplashWhenReady(hold);});
+      return;
+    }
+    auto path=splashCheckPath();
+    if(File::isAbsolutePath(path))File(path).getChildFile("splash-timing.txt").appendText(
+      "Dismiss age ms: "+String(int(age))+"\n");
+    hold->setVisible(false);
+  }
+  void finishLaunch(bool live,std::shared_ptr<Splash> hold) {
+    auto& splash=*hold;
+    if(live)captureSplash(splash);
     try {
       window = std::make_unique<Window>(live);
       splash.status("Restoring workspace focus", .9f);
@@ -77,7 +118,8 @@ struct StudioApp final : JUCEApplication {
       }
       window->frame->desk.grabKeyboardFocus();
       splash.status("Ready", 1);
-      if (live) { splash.setVisible(false); }
+      if(live)dismissSplashWhenReady(hold);
+      else splash.setVisible(false);
     } catch (...) {
       splash.setVisible(false);
       AlertWindow::showAsync(
@@ -87,6 +129,44 @@ struct StudioApp final : JUCEApplication {
               .withButton("Exit"),
           [this](int) { quit(); });
     }
+  }
+  void launchAfterSplashPaint(std::shared_ptr<Splash> hold) {
+    if(!hold->firstPaint){
+      Timer::callAfterDelay(16,[this,hold]{launchAfterSplashPaint(hold);});
+      return;
+    }
+    // Return to the message loop after the first paint before blocking on startup.
+    Timer::callAfterDelay(16,[this,hold]{finishLaunch(true,hold);});
+  }
+  void launch(bool live) {
+    auto hold=std::make_shared<Splash>();
+    auto& splash=*hold;
+    splash.setName("KingKStudio 3");
+    splash.setOpaque(false);
+    splash.setSize(420,420);
+    auto& displays=Desktop::getInstance().getDisplays();
+    auto* display=displays.getDisplayForPoint(Desktop::getInstance().getMousePosition());
+    if(!display)display=displays.getPrimaryDisplay();
+    auto centre=display->userArea.getCentre();
+    splash.setBounds(centre.x-210,centre.y-210,420,420);
+    splash.addToDesktop(ComponentPeer::windowIsTemporary|ComponentPeer::windowIgnoresMouseClicks);
+    if(auto* peer=splash.getPeer()){
+      // Direct2D can defer the first paint until startup has finished.
+      int software=peer->getAvailableRenderingEngines().indexOf("Software Renderer");
+      if(software>=0)peer->setCurrentRenderingEngine(software);
+      auto hwnd=(HWND)peer->getNativeHandle();
+      RECT r{};
+      if(hwnd&&GetClientRect(hwnd,&r)){
+        auto region=CreateEllipticRgn(0,0,r.right,r.bottom);
+        if(!SetWindowRgn(hwnd,region,TRUE))DeleteObject(region);
+      }
+    }
+    splash.setAlwaysOnTop(true);
+    splash.setVisible(true);
+    splash.toFront(false);
+    splash.status("Loading audio engine and workspace", .2f);
+    if(live)Timer::callAfterDelay(1,[this,hold]{launchAfterSplashPaint(hold);});
+    else finishLaunch(false,hold);
   }
   struct Window : DocumentWindow, KeyListener, Timer {
     // Native child windows are drawn above JUCE siblings. Clip them to the
@@ -182,7 +262,7 @@ struct StudioApp final : JUCEApplication {
         auto& d=self.frame->desk;
         if(r.right&&r.bottom){
           int x=MulDiv(p.x,d.getWidth(),r.right),y=MulDiv(p.y,d.getHeight(),r.bottom);
-          if(y<41&&(x<222||(x<d.getWidth()-105&&(y<8||y>=37||(x>=615&&x<d.getWidth()-656)))))return HTCAPTION;
+          if(y<41&&(x<288||(x<d.getWidth()-105&&(y<8||y>=37||x>=682))))return HTCAPTION;
         }
         return HTCLIENT;
       }
@@ -193,6 +273,28 @@ struct StudioApp final : JUCEApplication {
     bool kiosk = false;
     WINDOWPLACEMENT saved{sizeof(WINDOWPLACEMENT)};
     LONG_PTR style{};
+    Array<int> workspaceSizes(){
+      Array<int> result;
+      auto h=(HWND)getWindowHandle();MONITORINFO mi{sizeof(mi)};
+      if(!h||!GetMonitorInfo(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi))return result;
+      int w=mi.rcMonitor.right-mi.rcMonitor.left, height=mi.rcMonitor.bottom-mi.rcMonitor.top;
+      for(int n:{1080,1440,2160})if(n<=height&&n*16/9<=w)result.add(n);
+      return result;
+    }
+    bool applyWorkspaceSize(int height){
+      auto h=(HWND)getWindowHandle();if(!h)return false;
+      MONITORINFO mi{sizeof(mi)};
+      if(!GetMonitorInfo(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&mi))return false;
+      int mw=mi.rcMonitor.right-mi.rcMonitor.left,mh=mi.rcMonitor.bottom-mi.rcMonitor.top;
+      if(height&&(height>mh||height*16/9>mw))return false;
+      if(kiosk)screen();
+      if(!height){ShowWindow(h,SW_MAXIMIZE);return true;}
+      int width=height*16/9;
+      if(width==mw&&height==mh){screen();return true;}
+      ShowWindow(h,SW_RESTORE);
+      int x=mi.rcMonitor.left+(mw-width)/2,y=mi.rcMonitor.top+(mh-height)/2;
+      return SetWindowPos(h,nullptr,x,y,width,height,SWP_NOZORDER|SWP_NOACTIVATE)!=0;
+    }
     void screen() {
       auto hwnd = (HWND)getWindowHandle();
       if (!hwnd)
@@ -231,7 +333,7 @@ struct StudioApp final : JUCEApplication {
       removeKeyListener(this);
     }
     kks::Frame *frame;
-    Window(bool live = true) : DocumentWindow("KingKStudio DAW v" JUCE_APPLICATION_VERSION_STRING, Suite::base, allButtons) {
+    Window(bool live = true) : DocumentWindow("KingKStudio 3 v3.0", Suite::base, allButtons) {
       setUsingNativeTitleBar(true);
       setResizable(true, true);
       setResizeLimits(800, 450, 16384, 10000);
@@ -242,6 +344,8 @@ struct StudioApp final : JUCEApplication {
       addKeyListener(this);
       auto h=(HWND)getWindowHandle();
       auto& d=frame->desk;
+      d.availableResolutions=[this]{return workspaceSizes();};
+      d.applyResolution=[this](int height){return applyWorkspaceSize(height);};
       if(SetWindowSubclass(h,chrome,1,reinterpret_cast<DWORD_PTR>(this))){
         SetPropW(h,L"KingKStudio.KitReturns.1",HANDLE(1));
         for(int i=0;i<3;i++){
@@ -257,21 +361,113 @@ struct StudioApp final : JUCEApplication {
       }
       setVisible(true);
       ShowWindow(h,SW_MAXIMIZE);
+      if(live&&!kks::suiteProbe){
+        auto f=kks::root().getChildFile("display-resolution.txt");
+        int height=f.loadFileAsString().getIntValue();if(height)applyWorkspaceSize(height);
+      }
       startTimerHz(30);
       frame->desk.grabKeyboardFocus();
     }
     void closeButtonPressed() override { JUCEApplication::getInstance()->systemRequestedQuit(); }
   };
-  struct DiscoveryTimer : Timer {
-    std::function<void()> onTimer;
-    void timerCallback() override { onTimer(); }
-  } discovery;
   bool galleryMode=false;
   std::unique_ptr<Window> window;
   const String getApplicationName() override { return "KingKStudio Suite"; }
   const String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
   bool moreThanOneInstanceAllowed() override { return true; }
+  // Opt-in checks for the Crown processing and state paths.
+  void crownFunctionalCheck(){
+    auto root=File(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""));
+    auto log=root.getChildFile("Crown-functional-check.txt");log.replaceWithText("");
+    int failed=0;
+    auto check=[&](bool ok,String name){log.appendText(String(ok?"PASS ":"FAIL ")+name+"\n");failed+=!ok;};
+    auto exercise=[&](AudioProcessor& fx,RangedAudioParameter* parameter,float a,float b,String name){
+      if(!parameter){check(false,name+" parameter");return;}
+      fx.prepareToPlay(48000,256);
+      auto render=[&](float value){
+        parameter->setValueNotifyingHost(parameter->convertTo0to1(value));fx.reset();
+        std::vector<float> result(48000);
+        AudioBuffer<float> buffer(2,256);MidiBuffer midi;
+        for(int offset=0;offset<48000;offset+=256){
+          int n=jmin(256,48000-offset);buffer.setSize(2,n,false,false,true);
+          for(int i=0;i<n;++i)for(int c=0;c<2;++c){
+            double t=(offset+i)/48000.;
+            float s=float((.23+.14*std::sin(6.2831853*3*t))*
+              (std::sin(6.2831853*220*t)+.35*std::sin(6.2831853*7100*t)));
+            buffer.setSample(c,i,s*(c?.87f:1.f));
+          }
+          fx.processBlock(buffer,midi);
+          for(int i=0;i<n;++i)result[offset+i]=buffer.getSample(0,i);
+        }
+        return result;
+      };
+      auto x=render(a),y=render(b);double diff=0;bool finite=true;
+      for(size_t i=0;i<x.size();++i){finite&=std::isfinite(x[i])&&std::isfinite(y[i]);diff+=std::abs(x[i]-y[i]);}
+      check(finite&&diff>1.e-4,name+" processing");
+      MemoryBlock state;fx.getStateInformation(state);float saved=parameter->getValue();
+      parameter->setValueNotifyingHost(parameter->getDefaultValue());fx.setStateInformation(state.getData(),int(state.getSize()));
+      check(std::abs(parameter->getValue()-saved)<.001f,name+" state recall");
+      fx.releaseResources();
+    };
+    const float a[]={0,2,-60,-60,0,-30,20,1,0};
+    const float b[]={9,24,-12,-12,100,-10,900,2,-8};
+    const int ids[]={1,0,0,2,3,0,102,101,1};
+    for(int i=0;i<kks::RoyalFX::total;++i){
+      kks::RoyalFX fx(static_cast<kks::RoyalFX::Kind>(i));
+      int id=ids[i];auto* p=id>=100?fx.extra[id-100]:fx.p[id];
+      if(i==kks::RoyalFX::dynasty)fx.p[0]->setValueNotifyingHost(fx.p[0]->convertTo0to1(0));
+      exercise(fx,p,a[i],b[i],fx.getName());
+    }
+    for(bool delay:{true,false}){
+      kks::SpaceFX fx(delay);
+      exercise(fx,fx.params[kks::SpaceFX::Depth],delay?10.f:1.f,delay?75.f:4.f,fx.getName());
+    }
+    setApplicationReturnValue(failed);quit();
+  }
   void initialise(const String &args) override {
+    if(args=="--factory-master-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      auto path=SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","");
+      if(File::isAbsolutePath(path)){
+        kks::suiteProbe=true;
+        setApplicationReturnValue(kks::factoryMasterCheck(File(path)));quit();return;
+      }
+    }
+    if(args=="--mixer-correction-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      auto path=SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","");
+      if(File::isAbsolutePath(path)){
+        kks::suiteProbe=true;
+        setApplicationReturnValue(kks::mixerCorrectionCheck(File(path)));quit();return;
+      }
+    }
+    globalMenus.followWorkspace=true;
+    globalMenus.setColour(KksHd::menuBodyId,KksTheme::workspace(Colour(0xff242630)));
+    LookAndFeel::setDefaultLookAndFeel(&globalMenus);
+    if(args=="--hd-render-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){auto p=SystemStats::getEnvironmentVariable("KKS_HD_CHECK_DIR","");if(File::isAbsolutePath(p)){setApplicationReturnValue(kks::hdRenderCheck(File(p)));quit();return;}}
+    if(args=="--tiara-three-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      auto path=SystemStats::getEnvironmentVariable("KKS_TIARA_CHECK_DIR","");
+      if(File::isAbsolutePath(path)){setApplicationReturnValue(kks::tiaraThreeCheck(File(path)));quit();return;}
+    }
+    if(args=="--crown-four-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      auto path=SystemStats::getEnvironmentVariable("KKS_CROWN_FOUR_DIR","");
+      if(File::isAbsolutePath(path)){setApplicationReturnValue(kks::crownFourCheck(File(path)));quit();return;}
+    }
+    if(args=="--crown-target-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      auto path=SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","");
+      if(File::isAbsolutePath(path)){
+        setApplicationReturnValue(kks::crownTargetCheck(File(path).getChildFile("Crown-target-check.txt")));quit();return;
+      }
+    }
+    if(args=="--crown-final-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      auto path=SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","");
+      if(File::isAbsolutePath(path)){
+        File dir(path);dir.createDirectory();
+        setApplicationReturnValue(kks::crownFinalCheck(dir.getChildFile("Crown-final-check.txt")));quit();return;
+      }
+    }
+    if(args=="--crown-functional-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      crownFunctionalCheck();return;
+    }
     if(args=="--asio-diagnostic"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&
        File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
       launch(true);
@@ -444,6 +640,11 @@ struct StudioApp final : JUCEApplication {
 #include "../tests/DeviceFlow.h"
 #include "CrownFlow.h"
 #include "../tests/DrumReview.h"
+    if(args=="--automation-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      auto root=File(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""));
+      if(!File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){setApplicationReturnValue(1);quit();return;}
+      setApplicationReturnValue(kks::automationCheck(root.getChildFile("automation")));quit();return;
+    }
     if(args=="--gallery"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
       File::getCurrentWorkingDirectory().getChildFile("Verification").createDirectory();
       galleryMode=true;kks::suiteProbe=true;
@@ -1002,6 +1203,22 @@ struct StudioApp final : JUCEApplication {
     if(args=="--royal39"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
       kks::suiteProbe=true;setApplicationReturnValue(kks::royalCheck());quit();return;
     }
+
+    if(args=="--crown-visual-views"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      kks::suiteProbe=true;File::getCurrentWorkingDirectory().getChildFile("Verification").createDirectory();
+      launch(false);Timer::callAfterDelay(700,[this]{window->frame->desk.install(false,{});royalView39(0);});return;
+    }
+    if(args=="--crown-interaction"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      int index=jlimit(0,11,SystemStats::getEnvironmentVariable("KKS_CROWN_INDEX","0").getIntValue());
+      kks::suiteProbe=true;launch(false);
+      Timer::callAfterDelay(700,[this,index]{
+        auto& d=window->frame->desk;d.install(false,{});
+        auto desc=index==11?kks::description(kks::standard("Crown Compressor")):
+          index<9?kks::RoyalFX::describe(index):kks::SpaceFX::describe(index==10);
+        if(!d.installEffect(-100,desc)){setApplicationReturnValue(5);quit();return;}
+      });return;
+    }
     if(args=="--royal39-views"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
       kks::suiteProbe=true;File::getCurrentWorkingDirectory().getChildFile("Verification").createDirectory();
       launch(false);
@@ -1056,16 +1273,6 @@ struct StudioApp final : JUCEApplication {
       return;
     }
     launch(true);
-    if(SystemStats::getEnvironmentVariable("KKS_PREVIEW","")!="1"){
-      discovery.onTimer=[]{
-        File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory()
-            .getChildFile("CrownUpdates.exe").startAsProcess("--discover");
-      };
-      File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory()
-          .getChildFile("CrownUpdates.exe").startAsProcess("--startup");
-      discovery.onTimer();
-      discovery.startTimer(90000);
-    }
   }
   std::shared_ptr<kks::Slot> shot;
   void measureFit(String phase) {
@@ -1281,8 +1488,8 @@ struct StudioApp final : JUCEApplication {
     Timer::callAfterDelay(400,[this,index]{auto& d=window->frame->desk;auto& w=*d.editors.back();
         if(!captureHosted39(w,index==0?"Wrapper-native":"Wrapper-hosted"))
           capture39(w,index==0?"Wrapper-native":"Wrapper-hosted");
-      if(index==0){w.chrome.settings.setToggleState(true,sendNotificationSync);w.chrome.expanded=true;w.chrome.syncLayout();
-          capture39(w,"Wrapper-settings");w.chrome.expanded=false;w.chrome.settings.setToggleState(false,dontSendNotification);w.chrome.syncLayout();
+      if(index==0){w.chrome.expanded=true;w.chrome.syncLayout();
+          capture39(w,"Wrapper-settings");w.chrome.expanded=false;w.chrome.syncLayout();
           w.chrome.openMenu();Timer::callAfterDelay(300,[this]{
             if(auto* menu=Component::getCurrentlyModalComponent())capture39(*menu,"Wrapper-menu");
             PopupMenu::dismissAllActiveMenus();wrapperView39(1);
@@ -1291,17 +1498,109 @@ struct StudioApp final : JUCEApplication {
     });
   }
   void royalView39(int index){
+    if(SystemStats::getEnvironmentVariable("KKS_CROWN_TARGET_VIEWS","")=="1"){
+      if(index>=9){quit();return;}
+      if(index!=3&&index!=7&&index!=8){royalView39(index+1);return;}
+    }
+    if(SystemStats::getEnvironmentVariable("KKS_CROWN_QA_ONLY","")=="1"&&
+       (index<3||index==10)){royalView39(index+1);return;}
     auto& d=window->frame->desk;d.closeEditors();
     if(index==12){quit();return;}
-    if(index==11)d.openCompressor(-1);
-    else if(!d.installEffect(-100,index<9?kks::RoyalFX::describe(index):kks::SpaceFX::describe(index==10))){
+    if(!d.installEffect(-100,index==11?kks::description(kks::standard("Crown Compressor")):index<9?kks::RoyalFX::describe(index):kks::SpaceFX::describe(index==10))){
       setApplicationReturnValue(5);quit();return;
     }
-    Timer::callAfterDelay(350,[this,index]{
+    Timer::callAfterDelay(index==9?3000:350,[this,index]{
       String name=index<9?kks::RoyalFX::names[index]:index==9?"Crown Reverb":index==10?"Crown Delay":"Crown Compressor";
       auto& d=window->frame->desk;
-      if(index==11&&d.compPanel)capture39(*d.compPanel,"Native-"+name);
-      else if(!d.editors.empty())capture39(*d.editors.back(),"Native-"+name);
+
+        Component* editor=!d.editors.empty()?d.editors.back()->viewer.getViewedComponent():nullptr;
+        bool pass=editor!=nullptr;
+        if(editor){
+          if(auto* ed=dynamic_cast<AudioProcessorEditor*>(editor)){
+            if(auto* proc=ed->getAudioProcessor()){
+              proc->prepareToPlay(44100,512);
+              AudioBuffer<float> audio(2,512);MidiBuffer midi;
+              for(int k=0;k<(index==7?320:32);++k){
+                for(int c=0;c<2;++c)for(int i=0;i<512;++i)
+                  audio.setSample(c,i,.35f*std::sin(float((k*512+i)*6.28318530718*440/44100)));
+                proc->processBlock(audio,midi);
+              }
+              auto check=[&](Slider& slider,RangedAudioParameter* param){
+                if(!param||!slider.isVisible()||!slider.isEnabled())return false;
+                auto old=slider.getValue();
+                slider.setValue(slider.getMinimum()+.73*(slider.getMaximum()-slider.getMinimum()),sendNotificationSync);
+                bool ok=std::abs(param->convertFrom0to1(param->getValue())-slider.getValue())<.11;
+                slider.setValue(old,sendNotificationSync);return ok;
+              };
+
+              if(auto* v=dynamic_cast<kks::RoyalReferenceView*>(editor)){
+                int tested=0;pass=true;
+                for(int j=0;j<=200;++j)if(v->sliders[j]&&v->sliders[j]->isVisible()&&v->sliders[j]->isEnabled()){
+                  pass=check(*v->sliders[j],v->parameter(j))&&pass;++tested;
+                }
+                pass=pass&&tested>0;
+              }
+              if(auto* v=dynamic_cast<kks::RoyalView*>(editor)){
+                int tested=0;pass=true;
+                for(int j=0;j<=v->fx.count;++j){
+                  if(!v->knobs[j]->isVisible()||!v->knobs[j]->isEnabled())continue;
+                  auto* param=j==v->fx.count?static_cast<RangedAudioParameter*>(v->fx.mix):v->fx.p[j];
+                  pass=check(*v->knobs[j],param)&&pass;++tested;
+                }
+                pass=pass&&tested>0;
+              }
+              if(auto* v=dynamic_cast<kks::SpaceView*>(editor)){
+                pass=true;int tested=0;
+                for(int j=0;j<8;++j)if(v->dial[j].isVisible()&&v->dial[j].isEnabled()){
+                  pass=check(v->dial[j],v->fx.params[j])&&pass;++tested;
+                }
+                pass=pass&&tested>0;
+              }
+            }
+          }else if(auto* v=dynamic_cast<kks::CompView*>(editor)){
+            kks::CompDSP dsp;AudioBuffer<float> audio(2,512);
+            for(int c=0;c<2;++c)for(int i=0;i<512;++i)audio.setSample(c,i,.65f*std::sin(i*.0627f));
+            dsp.process(audio,nullptr,512,44100,v->current,false);v->stats=dsp.stats;
+            auto old=v->knobs[0].getValue();v->knobs[0].setValue(old+1,sendNotificationSync);
+            pass=std::abs(v->current.v[kks::Comp::Threshold]-v->knobs[0].getValue())<.11;
+            v->knobs[0].setValue(old,sendNotificationSync);
+          }
+          if(index==11){
+            std::function<kks::CompView*(Component&)> findPanel=[&](Component& c)->kks::CompView*{
+              if(auto* p=dynamic_cast<kks::CompView*>(&c))return p;
+              for(auto* child:c.getChildren())if(auto* p=findPanel(*child))return p;
+              return nullptr;
+            };
+            auto* panel=findPanel(*editor);pass=panel!=nullptr;
+            if(panel){auto& knob=panel->knobs[kks::Comp::Threshold];auto old=knob.getValue();
+              knob.setValue(old-1,sendNotificationSync);
+              pass=std::abs(panel->current.v[kks::Comp::Threshold]-knob.getValue())<.11;
+              knob.setValue(old,sendNotificationSync);}
+            else if(auto* ed=dynamic_cast<AudioProcessorEditor*>(editor)){
+              if(auto* proc=ed->getAudioProcessor())for(auto* p:proc->getParameters())if(p->getName(64).containsIgnoreCase("threshold")){
+                float old=p->getValue();p->setValueNotifyingHost(.37f);pass=std::abs(p->getValue()-.37f)<.02f;
+                p->setValueNotifyingHost(old);break;
+              }
+            }
+          }
+          if(index==11){
+            auto path=SystemStats::getEnvironmentVariable("KKS_CROWN_PREVIEW_DIR","");
+            if(pass&&File::isAbsolutePath(path))File(path).getChildFile("CrownCompressorCapture.request").replaceWithText("capture");
+            File::getCurrentWorkingDirectory().getChildFile("Verification/Crown-visual-check.txt").appendText(String(pass?"PASS ":"FAIL ")+name+"\n");
+            Timer::callAfterDelay(400,[this]{royalView39(12);});return;
+          }
+          capture39(*editor,"Native-"+name);
+          auto previewDir=SystemStats::getEnvironmentVariable("KKS_CROWN_PREVIEW_DIR","");
+          if(pass&&File::isAbsolutePath(previewDir)){
+            File dir(previewDir);dir.createDirectory();
+            String key=index<9?"Royal"+String(index):index==9?"Reverb":index==10?"Delay":"Compressor";
+            FileOutputStream out(dir.getChildFile(key+".png"));out.setPosition(0);out.truncate();
+            auto image=kks::capturePluginPreview(*editor);
+            if(image.isValid())PNGImageFormat().writeImageToStream(image,out);
+          }
+        }
+        File::getCurrentWorkingDirectory().getChildFile("Verification/Crown-visual-check.txt").appendText(
+          String(pass?"PASS ":"FAIL ")+name+"\n");
       royalView39(index+1);
     });
   }
@@ -1335,11 +1634,12 @@ struct StudioApp final : JUCEApplication {
             quit();
         });
   }
-  void shutdown() override { window.reset(); }
+  void shutdown() override { window.reset(); LookAndFeel::setDefaultLookAndFeel(nullptr); }
   void anotherInstanceStarted(const String &) override {
     if (window)
       window->toFront(true);
   }
 };
 START_JUCE_APPLICATION(StudioApp)
+
 

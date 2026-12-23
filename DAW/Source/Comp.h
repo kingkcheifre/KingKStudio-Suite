@@ -1,7 +1,7 @@
 // Shared by the native strip, mastering chain and VST3. Stable parameter keys are part of the session format.
 struct Comp {
   struct Definition {const char *key,*label,*unit;float low,high,initial,step;};
-  enum {Threshold,Ratio,Attack,Release,Knee,Input,Makeup,Mix,Low,High,Bass,Body,Air,Mode,Rms,External,Multi,Auto,On,Count};
+  enum {Threshold,Ratio,Attack,Release,Knee,Input,Makeup,Mix,Low,High,Bass,Body,Air,Mode,Rms,External,Multi,Auto,On,Tube,Count};
   static constexpr Definition spec[Count]={
     {"threshold","Threshold"," dB",-60,0,-18,.1f},{"ratio","Ratio"," : 1",1,30,3,.01f},
     {"attack","Attack"," ms",.05f,200,16,.05f},{"release","Release"," ms",10,2000,130,1},
@@ -10,7 +10,7 @@ struct Comp {
     {"lowHz","Low split"," Hz",30,800,170,1},{"highHz","High split"," Hz",900,16000,3600,1},
     {"bass","Low offset"," dB",-24,24,0,.1f},{"body","Mid offset"," dB",-24,24,0,.1f},{"air","High offset"," dB",-24,24,0,.1f},
     {"style","Circuit","",0,3,0,1},{"rms","RMS","",0,1,0,1},{"external","Sidechain","",0,1,0,1},
-    {"multi","Multiband","",0,1,0,1},{"adaptive","Auto","",0,1,0,1},{"active","Enabled","",0,1,0,1}};
+    {"multi","Multiband","",0,1,0,1},{"adaptive","Auto","",0,1,0,1},{"active","Enabled","",0,1,0,1},{"tube","Tube circuit","",0,1,0,1}};
   std::array<float,Count> v{};
   Comp(){for(int i=0;i<Count;i++)v[i]=spec[i].initial;}
   void set(int i,float x){auto& d=spec[i];v[i]=std::isfinite(x)?jlimit(d.low,d.high,d.step==1?std::round(x):x):d.initial;}
@@ -52,13 +52,13 @@ struct CompDSP {
     if(!on){*this={};return;}
     wasOn=true;
     auto& v=c.v;
-    int style=int(v[Comp::Mode]);bool multi=v[Comp::Multi]>0;
+    int style=v[Comp::Tube]>0?4:int(v[Comp::Mode]);bool multi=v[Comp::Multi]>0;
     bool external=v[Comp::External]>0;stats.keyed=external&&key;
     float pre=Decibels::decibelsToGain(v[Comp::Input]),post=Decibels::decibelsToGain(v[Comp::Makeup]),mix=v[Comp::Mix]*.01f;
     auto coef=[sr](double x){return float(-std::expm1(-x/sr));};
     float a=coef(6.283185*v[Comp::Low]),h=coef(6.283185*v[Comp::High]),smooth=coef(90),tail=coef(3);
-    float attack=coef(1000./(v[Comp::Attack]*(style==1?1.85:style==2?.23:style==3?.72:1)));
-    float release=coef(1000./(v[Comp::Release]*(style==2?.62:1)));
+    float attack=coef(1000./(v[Comp::Attack]*(style==1?1.85:style==2?.23:style==3?.72:style==4?1.4:1)));
+    float release=coef(1000./(v[Comp::Release]*(style==2?.62:style==4?1.5:1)));
     Buffer view(b.getArrayOfWritePointers(),2,start,n);
     if(external&&key&&key->getNumChannels()>=2){Buffer side(const_cast<Buffer*>(key)->getArrayOfWritePointers(),2,start,n);reading.push(side,n,sr);}else reading.push(view,n,sr);
     if(reading.frames>=.35*sr){
@@ -66,7 +66,7 @@ struct CompDSP {
     }
     if(v[Comp::Auto]&&stats.rms>-75){c.suggest(stats.rms+(external?0:v[Comp::Input]),stats.crest,stats.edge,stats.crest>14);attack=coef(1000./v[Comp::Attack]);release=coef(1000./v[Comp::Release]);}
     stats.threshold=v[Comp::Threshold];stats.in=stats.out=-100;
-    float pin=0,pout=0;
+    float pin=0,pout=0,blockReduction=0;
     for(int i=start;i<start+n;i++){
       float wet[2]{},src[2][3]{},side[2][3]{};
       for(int ch=0;ch<2;ch++){
@@ -85,10 +85,12 @@ struct CompDSP {
         float down=style==1?release/(1+.45f*memory[j]):release;
         env[j]+=(target-env[j])*(target>env[j]?up:down);
         stats.band[j]=env[j];stats.reduction=jmax(stats.reduction,env[j]);
+        blockReduction=jmax(blockReduction,env[j]);
         float g=Decibels::decibelsToGain(-env[j]);
         for(int ch=0;ch<2;ch++){
           float z=src[ch][j]*g;
           if(style==2)z=std::tanh(1.25f*z)*.8f;
+          if(style==4)z=std::tanh(1.6f*z)/1.6f;
           wet[ch]+=z;
         }
       }
@@ -100,6 +102,7 @@ struct CompDSP {
         pout=jmax(pout,std::abs(out));b.setSample(ch,i,out);
       }
     }
+    stats.reduction=blockReduction;
     stats.in=Decibels::gainToDecibels(pin,-100.f);stats.out=Decibels::gainToDecibels(pout,-100.f);
   }
 };

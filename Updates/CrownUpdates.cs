@@ -7,10 +7,10 @@ using System.Windows.Forms;
 using System.Security.Cryptography;
 using System.Collections.Generic;
 
-[assembly: System.Reflection.AssemblyVersion("2.0.39.0")]
-[assembly: System.Reflection.AssemblyFileVersion("2.0.39.0")]
+[assembly: System.Reflection.AssemblyVersion("3.0.0.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.0.0.0")]
 class Patcher {
- const string Version="2.0.39";
+ const string Version="3.0.0";
  // Only public RSA material may be provisioned here. An empty pin intentionally fails closed.
  static string Publisher="";
  static System.Version Parse(string value){
@@ -157,6 +157,9 @@ class Patcher {
   return Apply(file)?"Patch installed and verified.":"Cancelled.";
  }
  [STAThread] static int Main(string[] args){
+#if !TEST
+  if(args.Length!=1||args[0]!="--manual")return 0;
+#endif
   using(var m=new System.Threading.Mutex(false,"Local\\KingKStudioCrownUpdate")){
    if(!m.WaitOne(0))return 2;
    Application.EnableVisualStyles();

@@ -84,12 +84,12 @@ void selectRange(int lo,int hi,double a,double b){
 void drawPick(Graphics& g){
  Graphics::ScopedSaveState save(g);
  g.reduceClipRegion(x0,top,x1-x0,arrFloor()-top);
- g.setColour(Colours::white.withAlpha(.8f));
+ g.setColour(KksTheme::workspace(Colours::white.withAlpha(.8f)));
  for(auto p:items())if(p.row>=first&&p.row<trackCount()&&pickedItem(p.type,p.index)){
   int y=top;for(int k=first;k<p.row&&y<arrFloor();++k)y+=heightOf(k);
   if(y<arrFloor())g.drawRect(int(curveX(p.start)),y+1,jmax(2,int(curveX(p.end)-curveX(p.start))),heightOf(p.row)-3,2);
  }
- if(boxing){Rectangle<int> box(boxStart,boxEnd);g.setColour(Colours::white.withAlpha(.16f));g.fillRect(box);g.setColour(Colours::white);g.drawRect(box);}
+ if(boxing){Rectangle<int> box(boxStart,boxEnd);g.setColour(KksTheme::workspace(Colours::white.withAlpha(.16f)));g.fillRect(box);g.setColour(KksTheme::workspace(Colours::white));g.drawRect(box);}
 }
 void movePicks(double delta,int rows){
  for(auto p:picks){delta=jmax(delta,-p.start);rows=jlimit(-p.row,trackCount()-1-p.row,rows);}

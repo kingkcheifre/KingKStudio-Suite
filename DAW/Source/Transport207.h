@@ -24,7 +24,7 @@ struct PositionBar final : Component, SettableTooltipClient {
   }
   void paint(Graphics& g)override{
     auto track=getLocalBounds().toFloat().reduced(2,4);
-    g.setColour(Suite::steel);g.fillRoundedRectangle(track,2);
+    g.setColour(KksTheme::workspace(Suite::steel));g.fillRoundedRectangle(track,2);
     if(pixel<0)return;
     float x=jlimit(track.getX(),track.getRight(),float(pixel));
     g.setColour(findColour(Slider::trackColourId));

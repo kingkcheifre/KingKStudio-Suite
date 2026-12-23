@@ -110,10 +110,10 @@ struct Export : Thread {
     int count = stems ? 1 + int(song.lanes.size()) : 1;
     Buffer sum(2, 512);
     int channels=mono?1:2;
-    int64 first=int64(std::round(begin*sr));
-    int64 cutoff=int64(std::round((finish>0?finish:song.end())*sr));
+    int64 first=int64(std::round(graph.tempo.realAt(begin)*sr));
+    int64 cutoff=int64(std::round(graph.tempo.realAt(finish>0?finish:song.end())*sr));
     int64 target=cutoff+int64(std::round(tail*sr));
-    if(first<0||first>=cutoff||cutoff>int64(std::round(song.end()*sr))+1){result="Invalid range";return;}
+    if(first<0||first>=cutoff||cutoff>int64(std::round(graph.tempo.realAt(song.end())*sr))+1){result="Invalid range";return;}
     if (target * 2 * (bits / 8) > 4100000000LL) {
       result = "Mix exceeds standard WAV capacity.";
       return;
@@ -151,7 +151,7 @@ struct Export : Thread {
         input.reset(WavAudioFormat().createReaderFor(stage.getFile().createInputStream().release(),true));
         if(!input||input->lengthInSamples!=target-first){result="Temporary WAV failed";return;}
       }
-      OutputGuard guardFX;
+      ImperialMaster guardFX;
       if(stem<0&&(!normalize||pass))guardFX.setup(song.finalGuard(),sr);
       int totalDelay=(input?0:graph.pdc-(stem>=0?graph.masterDelay:0))+guardFX.delay;
       int n=0;
@@ -162,12 +162,13 @@ struct Export : Thread {
         }
         n = int(jmin<int64>(512, target + totalDelay - i));
         if(!input&&i<cutoff)n=int(jmin<int64>(n,cutoff-i));
+        if(!input)n=graph.tempo.quantum(double(i)/sr,sr,n);
         if(input){
           sum.clear();int available=int(jlimit<int64>(0,n,target-i));if(available&&!input->read(&sum,0,available,i-first,true,true)){result="Read failed";return;}
           if(maximum>0)sum.applyGain(.98855f/maximum);
         }else{
         graph.releaseAtEnd=i==cutoff;
-        graph.render(sum, double(i) / sr, sr, song.bpm, n, i<cutoff, -1, nullptr, nullptr, false, stem);
+        graph.render(sum, double(i) / sr, sr, graph.tempo.bpmAt(double(i)/sr), n, i<cutoff, -1, nullptr, nullptr, false, stem);
         sum.applyGain(Decibels::decibelsToGain(song.master, -60.f));
         if(mono){sum.addFrom(0,0,sum,1,0,n);sum.applyGain(.5f);}
         }

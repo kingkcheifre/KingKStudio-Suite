@@ -1,7 +1,9 @@
 #pragma once
 #include "Project.h"
+#include "../deps/signalsmith/signalsmith-stretch.h"
 namespace kks {
 #include "Engineer.h"
+#include "StretchRender.h"
 struct StripFilter {
   struct Peak {
     double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, z1[2]{}, z2[2]{};
@@ -127,11 +129,12 @@ struct MixGraph {
   bool measure=false;
   Comp comp;
   CompDSP compressor;
-  bool studioOn=true,guardFirst=false,tap=false;
+  bool studioOn=true,guardFirst=false,tap=false,independentMasterEQ=false;
   float tapInput[2][512]{};
   int studioIndex=0;
   void orderSuite(const Song& s){
     studioOn=s.suite.studioOn;studioIndex=s.studioBefore();
+    independentMasterEQ=s.suite.studioRow<0&&!s.suite.centralMaster;
     guardFirst=!s.suite.centralMaster&&(s.suite.studioRow<0||s.guardRow()<s.suite.studioRow);
   }
   CrownSplit finalBands;
@@ -140,6 +143,22 @@ struct MixGraph {
   Dynamics masterDynamics;
   float width=1,glue=0;
   std::vector<Envelope> masterCurves;
+  TempoMap tempo;
+  Envelope clockCurve(const Envelope& e)const {
+    if(tempo.segments.empty())return e;
+    Envelope out=e;out.start=tempo.realAt(e.start);
+    out.duration=tempo.realAt(e.start+e.duration)-out.start;
+    out.points.clear();out.curve=e.curve==2?2:0;
+    for(size_t i=1;i<e.points.size();++i){
+      auto a=e.points[i-1],b=e.points[i];
+      int count=e.curve==2?1:64;
+      for(int k=0;k<count;k++){
+        double t=e.start+e.duration*(a.x+(b.x-a.x)*k/count);
+        out.points.emplace_back((tempo.realAt(t)-out.start)/out.duration,e.curve==2?a.y:e.value(t));
+      }
+    }
+    out.points.emplace_back(1,e.points.back().y);return out;
+  }
   static void applyCurves(Buffer& b,const std::vector<Envelope>& curves,double pos,double rate,int n){
     if(curves.empty())return;
     auto* l=b.getWritePointer(0);auto* r=b.getWritePointer(1);
@@ -163,6 +182,8 @@ struct MixGraph {
     double skip=0;
     int delta=0,shape=0,range=2;
     double span=0;
+    double gate=-1;
+    double glide=0,glideTime=0;
     std::shared_ptr<Lane> sampleSettings;
     double pitchAt(double seconds)const{
       double t=jlimit(0.,1.,(seconds+skip)/jmax(.00001,span));
@@ -187,7 +208,48 @@ struct MixGraph {
   };
   #include "Paths.h"
   struct ParamLink { Slot* slot=nullptr; AudioProcessorParameter* parameter=nullptr; int envelope=-1; float original=0; bool applied=false; };
+  // A routed bus has no source clip or MIDI instrument to transpose. Its
+  // pitch stage uses two crossfaded delay taps and reports its centre delay
+  // to the same path compensation used by insert plugins.
+  struct RoutedPitch {
+    Buffer ring;int delay=0,head=0;double phase=.5,wet=0;
+    void prepare(double sr){
+      int d=jmax(1,roundToInt(sr*.02));
+      if(d==delay)return;
+      delay=d;ring.setSize(2,4*d+4);ring.clear();head=0;phase=.5;wet=0;
+    }
+    void process(Buffer& b,int n,double pos,double sr,const std::vector<Envelope>& curves,bool reset){
+      if(!delay)return;
+      if(reset){ring.clear();head=0;phase=.5;wet=0;}
+      int size=ring.getNumSamples();double window=2.*delay;
+      for(int i=0;i<n;i++){
+        double t=pos+i/sr,shift=0;
+        for(auto& e:curves)if(e.kind==6&&!e.mute&&t>=e.start&&t<e.start+e.duration)shift=(e.value(t)-.5)*48;
+        double target=std::abs(shift)>1.e-7?1.:0.;
+        wet+=jlimit(-1./jmax(1.,sr*.005),1./jmax(1.,sr*.005),target-wet);
+        if(wet<=0)phase=.5;
+        double p2=phase+.5;if(p2>=1)p2-=1;
+        double w=.5-.5*std::cos(MathConstants<double>::twoPi*phase);
+        auto tap=[&](int c,double back){
+          double x=head-back;while(x<0)x+=size;
+          int k=int(x);double f=x-k;
+          auto* a=ring.getReadPointer(c);return double(a[k]+(a[(k+1)%size]-a[k])*f);
+        };
+        for(int c=0;c<2;c++){
+          ring.setSample(c,head,b.getSample(c,i));
+          double dry=tap(c,delay),v=w*tap(c,phase*window)+(1-w)*tap(c,p2*window);
+          b.setSample(c,i,float(dry+(v-dry)*wet));
+        }
+        phase+=(1-std::exp2(shift/12))/window;phase-=std::floor(phase);
+        if(++head==size)head=0;
+      }
+    }
+  };
   struct Channel {
+    std::unique_ptr<RoutedPitch> routedPitch;
+    std::unique_ptr<Lane> automatedPrint;
+    std::shared_ptr<Lane> stretched;
+    size_t stretchKey=0;
     std::vector<ParamLink> links;
     MidiBuffer events,outputEvents;
     Timing time;
@@ -203,7 +265,7 @@ struct MixGraph {
     std::unique_ptr<Player> player;
     bool drumBus=false;
     int kitSource=-1;
-    bool keepPlayer=false,independent=false,hasTail=false;
+    bool keepPlayer=false,independent=false,hasTail=false,pitchActive=false;
 
     Buffer work;
     MidiBuffer midi;
@@ -244,7 +306,7 @@ struct MixGraph {
   std::unique_ptr<Channel> masterSpace;
   int guardIndex=-1,masterDelay=0;
   GuardSettings movedSettings;
-  OutputGuard movedGuard;
+  ImperialMaster movedGuard;
   int rackDelay()const{
     int delay=movedGuard.delay;
     if(masterSpace)for(auto& fx:masterSpace->lane.rack->slots)
@@ -280,6 +342,9 @@ struct MixGraph {
       auto it=song.playlist.find(row);
       return it==song.playlist.end()?!isolated:!it->second.mute&&(!isolated||it->second.solo);
     };
+    tempo.build(song.bpm,song.envelopes,[&](int row){
+      auto it=song.playlist.find(row);return it==song.playlist.end()||!it->second.mute;
+    });
     runInstruments=false;
     // Foreign plug-ins may generate sound at rest or report arbitrary tails.
     auto known=[](const Insert& fx){
@@ -291,7 +356,7 @@ struct MixGraph {
     canSleep=std::all_of(song.masterSpace->slots.begin(),song.masterSpace->slots.end(),known);
     for(auto& lane:song.lanes)canSleep&=std::all_of(lane.rack->slots.begin(),lane.rack->slots.end(),known);
     masterCurves.clear();
-    for(auto& e:song.envelopes)if(audibleRow(e.row)&&e.rack=="MASTER")masterCurves.push_back(e);
+    for(auto& e:song.envelopes)if(audibleRow(e.row)&&e.rack=="MASTER")masterCurves.push_back(clockCurve(e));
     masterSpace.reset();orderSuite(song);guardIndex=song.guardBefore();movedSettings=guardIndex<0?GuardSettings{}:song.guard;
     if(!song.masterSpace->slots.empty()){
       masterSpace=std::make_unique<Channel>();
@@ -300,13 +365,13 @@ struct MixGraph {
     }
     beats = song.numerator;
     unit = song.denominator;
-    end = song.end();
+    end = tempo.realAt(song.end());
     bool solo = false;
     for (auto &l : song.lanes)
       solo |= l.solo && !l.mute;
     for (auto &l : song.lanes) {
       auto &ch = *channels.emplace_back(std::make_unique<Channel>());
-      for(auto& e:song.envelopes)if(audibleRow(e.row)&&e.rack==l.rack->id)ch.curves.push_back(e);
+      for(auto& e:song.envelopes)if(audibleRow(e.row)&&e.rack==l.rack->id)ch.curves.push_back(clockCurve(e));
       for(auto& fx:l.rack->slots)
         if(fx->desc.isInstrument&&fx->plugin&&!fx->bypass&&!l.printed)runInstruments=true;
       ch.lane = l;
@@ -379,6 +444,11 @@ struct MixGraph {
         if(!midi&&bool(sample.getProperty("sampleEdited",false))){
           sampleSettings=std::make_shared<Lane>(item);
           applyBeatSample(sample,*sampleSettings);
+          if(!sampleSettings->edit.rateStretch&&(sampleSettings->edit.pitch!=0||sampleSettings->ratio()!=1)){
+            TempoMap straight;
+            if(auto rendered=StretchRender::make(*sampleSettings,straight,{},false,int(sample.getProperty("sampleStretchMode",2))==2))
+              sampleSettings=rendered;
+          }
         }
         Lane layer;
         auto path2 = sample["layer"].toString();
@@ -389,21 +459,61 @@ struct MixGraph {
         }
         int base = jlimit(0, 127, int(sample.getProperty("root", 60)));
         for (auto note : source) {
-          if (!note.hasType("Note"))
-            continue;
-          int key = jlimit(0, 127, int(note["pitch"])), vel = jlimit(1, 127, int(note["velocity"]));
+          if (!note.hasType("Note")) continue;
+          struct Trigger {double beat,len;int key,vel;float pan;bool echo=false;};
+          std::vector<Trigger> triggers;
+          const SamplerAdvanced empty;
+          const auto& settings=sampleSettings?sampleSettings->sampler:empty;
+          double beat=double(note["beat"])+settings.shift;
+          if(int(double(note["beat"])*4+.001)%2)beat+=settings.swing*.125;
+          int original=int(note["pitch"]),velocity=int(note["velocity"]);
+          const int chords[][4]={{0,-1,-1,-1},{0,4,7,-1},{0,3,7,-1},{0,12,-1,-1},{0,7,-1,-1}};
+          int chord=jlimit(0,4,settings.chord),range=jlimit(1,4,settings.arpRange);
+          int repeats=settings.arp?jlimit(1,8,settings.arpRepeat):1;
+          int count=settings.arp?(settings.arp==3&&range>1?2*range-2:range)*repeats:1;
+          for(int step=0;step<count;step++){
+            int pos=step/repeats;
+            if(settings.arp==2)pos=range-1-pos;
+            else if(settings.arp==3&&range>1&&pos>=range)pos=2*(range-1)-pos;
+            else if(settings.arp==4)pos=(step*7+original)%range;
+            for(int offset:chords[chord]){
+              if(offset<0)break;
+              int k=original+offset+(settings.arp?pos*12:0);
+              if(!isPositiveAndBelow(k,128))continue;
+              double at=beat+(settings.arp?step*settings.arpTime:0);
+              double dur=settings.arp?settings.arpTime*settings.arpGate:double(note["length"])*settings.gate;
+              triggers.push_back({at,jmax(.001,dur),k,velocity,0});
+            }
+          }
+          auto dry=triggers;
+          for(auto t:dry){
+            double strength=1;
+            for(int echo=1;echo<=jlimit(0,8,settings.echoes);echo++){
+              strength*=jlimit(0.,1.,settings.echoFeed);if(strength<.001)break;
+              auto e=t;e.beat+=echo*settings.echoTime;e.vel=jlimit(1,127,roundToInt(t.vel*strength));
+              e.key=jlimit(0,127,t.key+roundToInt(settings.echoPitch*echo));
+              e.pan=float(settings.echoPan*(settings.ping&&echo%2?-1:1));e.echo=true;
+              triggers.push_back(e);
+            }
+            if(settings.fat){auto e=t;e.beat+=.01;e.pan=.65f;e.vel=jmax(1,t.vel/2);triggers.push_back(e);}
+          }
+          for(auto trigger:triggers){
+          int key = jlimit(0, 127, trigger.key), vel = jlimit(1, 127, trigger.vel);
           if(layered){
             key+=LayerPart::transpose(sample);
             if(programmed.count({double(note["beat"]),key}))continue;
             vel=jlimit(0,127,roundToInt(vel*LayerPart::strength(source,sample)));
             if(!vel||!isPositiveAndBelow(key,128)||float(sample.getProperty("volume",1.))<=0)continue;
           }
-          double at = double(note["beat"]) * spb, len = double(note["length"]) * spb;
+          double at = trigger.beat * spb, len = trigger.len * spb;
           if (int(double(note["beat"]) * 4 + .001) % 2)
             at += double(pat["swing"]) * spb * .00125;
           if (!std::isfinite(at + len) || at < 0 || len <= 0 || at >= loop)
             continue;
-          double rate = item.rate * std::exp2((key - base) / 12.);
+          bool mainPitch=bool(sample.getProperty("samplerMainPitch",true));
+          double keyShift=mainPitch?key-base:0;
+          if(bool(sample.getProperty("samplerAddKey",false)))keyShift+=key-60;
+          double rate = item.rate * std::exp2(keyShift / 12.);
           int repeats = jlimit(1, 1024, int(std::ceil((l.length()+phase) / loop)));
           for (int j = 0; j < repeats; j++) {
             double t = at + j * loop - phase;
@@ -411,10 +521,11 @@ struct MixGraph {
             t = jmax(0.,t);
             if (t >= l.length() - 1.e-8)
               break;
-            double trans=std::exp2((key-base)/12.);
+            double trans=std::exp2(keyShift/12.);
             double sourceLength=sampleSettings?sampleSettings->length()/trans:
                                 midi?len:item.data->getNumSamples()/rate;
-            double duration = jmin(l.length() - t,sourceLength-skipped);
+            double duration = sampleSettings&&(sampleSettings->sampleLoop||settings.arp||settings.gate!=1)?
+              jmin(l.length()-t,jmax(0.,len-skipped)):jmin(l.length() - t,sourceLength-skipped);
             if (duration<=1.e-8) continue;
             ch.hits.push_back({item.data, rate, l.start + t, duration,
                                float(vel / 127.) * float(sample.getProperty("volume", 1.)),
@@ -422,13 +533,31 @@ struct MixGraph {
                                jlimit(1, 127, int(vel * double(sample.getProperty("volume", 1.)))),
                                midi ? sample["instrument"].toString() :
                                sample["sourceStrip"].toString().isNotEmpty()?sample["sourceStrip"].toString():sample["dest"].toString(),jlimit(0,19,int(note["technique"])),jlimit(0,2,int(note["stroke"]))});
-            auto& h=ch.hits.back();h.skip=skipped;
-            h.sampleSettings=sampleSettings;
+          auto& h=ch.hits.back();h.skip=skipped;h.gate=len;
+          h.pan=jlimit(-1.f,1.f,h.pan+trigger.pan);
+          h.sampleSettings=sampleSettings;
+          if(trigger.echo&&sampleSettings&&(settings.echoX!=0||settings.echoY!=0)){
+            h.sampleSettings=std::make_shared<Lane>(*sampleSettings);
+            h.sampleSettings->sampler.levelModX+=settings.echoX;
+            h.sampleSettings->sampler.levelModY+=settings.echoY;
+          }
             if(sampleSettings)h.audio=sampleSettings->data;
             if(sampleSettings)h.skip+=sampleSettings->offset/trans;
             h.range=jlimit(1,24,int(note.getProperty("bendLimit",2)));
             h.delta=jlimit(-h.range,h.range,int(note["delta"]));h.shape=int(note["shape"]);
             h.span=spb*double(note["span"]);
+            if(sampleSettings&&sampleSettings->sampleLoop&&sourceLength>1.e-6&&duration>sourceLength-skipped){
+              auto prototype=h;double done=sourceLength-skipped;
+              ch.hits.back().length=done;
+              for(int loopIndex=1;done<duration-1.e-8&&loopIndex<1024;++loopIndex){
+                auto part=prototype;part.start+=done;part.skip=sampleSettings->offset/trans;
+                part.length=jmin(sourceLength,duration-done);
+                if(sampleSettings->samplePingPong&&loopIndex%2){
+                  auto rev=std::make_shared<Lane>(*sampleSettings);rev->reverse=!rev->reverse;part.sampleSettings=rev;
+                }
+                ch.hits.push_back(part);done+=part.length;
+              }
+            }
             if (layer.data) {
               auto hit = ch.hits.back();
               hit.audio = layer.data;
@@ -438,6 +567,7 @@ struct MixGraph {
               hit.gain *= .7f;
               ch.hits.push_back(hit);
             }
+          }
           }
         }
       }
@@ -563,11 +693,96 @@ struct MixGraph {
       }
     }
     scheduled.resize(stems.size());
-    for(auto& ch:channels)ch->indexHits();
+    for(int i=0;i<int(channels.size());i++){
+      auto& ch=*channels[i];
+      bool pitch=std::any_of(ch.curves.begin(),ch.curves.end(),[](auto& e){return e.kind==6&&!e.mute;});
+      bool input=std::any_of(channels.begin(),channels.end(),[&](auto& c){return c->bus==i||c->send==i;});
+      if(pitch&&input&&!ch.lane.printed)ch.routedPitch=std::make_unique<RoutedPitch>();
+      if(ch.lane.printed&&(pitch||!tempo.segments.empty())){
+        auto& frozen=*(ch.automatedPrint=std::make_unique<Lane>());
+        frozen.data=ch.lane.printed;frozen.rate=ch.lane.printRate;
+        frozen.trim=frozen.data->getNumSamples()/frozen.rate;
+        frozen.clipGain=Decibels::gainToDecibels(16.f);
+      }
+      const Lane& source=ch.automatedPrint?*ch.automatedPrint:ch.lane;
+      if(source.data&&(!tempo.segments.empty()||(pitch&&!ch.routedPitch))){
+        size_t key=std::hash<const void*>{}(source.data.get());
+        auto hash=[&](auto value){size_t v=std::hash<decltype(value)>{}(value);key^=v+size_t(0x9e3779b9)+(key<<6)+(key>>2);};
+        for(double v:{source.start,source.rate,source.offset,source.length(),source.cutHead,source.cutTail,
+                      source.edit.speed,source.edit.stretch,source.edit.pitch,source.edit.balance,source.edit.width,
+                      source.edit.trem,source.edit.autoPan,source.edit.hz,source.fadeIn,source.fadeOut,
+                      source.fadeLead,source.fadeTrail,source.attack,source.decay,source.sustain,source.release,
+                      double(source.clipGain)})hash(v);
+        hash(source.reverse);hash(source.edit.bypass);hash(source.edit.rateStretch);hash(source.edit.invert);
+        hash(source.edit.normal);hash(source.edit.sync);hash(source.sampleAdsr);
+        for(auto& seg:tempo.segments)for(double v:{seg.a,seg.b,seg.r,seg.s,seg.v,seg.w})hash(v);
+        if(!ch.routedPitch)for(auto& e:ch.curves)if(e.kind==6){
+          hash(e.start);hash(e.duration);hash(e.curve);hash(e.mute);
+          for(auto pt:e.points){hash(pt.x);hash(pt.y);}
+        }
+        ch.stretchKey=key;
+        if(current&&i<int(current->channels.size())){
+          auto& old=*current->channels[i];
+          if(old.stretchKey==key)ch.stretched=old.stretched;
+        }
+        if(!ch.stretched)ch.stretched=StretchRender::make(source,tempo,ch.curves,!ch.routedPitch);
+      }
+    }
+    for(auto& ch:channels){
+      if(!tempo.segments.empty())for(auto& h:ch->hits){
+        double endAt=h.start+h.length;
+        h.start=tempo.realAt(h.start);
+        if(!h.audio)h.length=tempo.realAt(endAt)-h.start;
+      }
+      // No-bleeding modes release the previous hit at the next trigger
+      // of the same sampler. Other modes leave overlapping voices intact.
+      std::map<const Lane*,std::vector<size_t>> voices;
+      for(size_t j=0;j<ch->hits.size();++j){
+        auto& h=ch->hits[j];
+        if(h.sampleSettings&&h.sampleSettings->sampleDeclickMode>=0&&h.sampleSettings->sampleDeclickMode<=1)
+          voices[h.sampleSettings.get()].push_back(j);
+      }
+      for(auto& entry:voices){
+        auto& ids=entry.second;
+        std::stable_sort(ids.begin(),ids.end(),[&](size_t a,size_t b){return ch->hits[a].start<ch->hits[b].start;});
+        for(size_t j=1;j<ids.size();++j){auto& prev=ch->hits[ids[j-1]];
+          prev.length=jmin(prev.length,jmax(0.,ch->hits[ids[j]].start-prev.start));}
+      }
+      // Apply optional sampler voice limits, cut groups and legato glide.
+      std::vector<size_t> advancedHits;
+      for(size_t i=0;i<ch->hits.size();++i)if(ch->hits[i].sampleSettings){
+        const auto& s=ch->hits[i].sampleSettings->sampler;
+        if(s.mono||s.cutSelf||s.cut||s.cutBy||s.voices||s.porta||s.arpSlide)advancedHits.push_back(i);
+      }
+      std::stable_sort(advancedHits.begin(),advancedHits.end(),[&](size_t a,size_t b){return ch->hits[a].start<ch->hits[b].start;});
+      for(size_t j=0;j<advancedHits.size();++j){
+        auto& next=ch->hits[advancedHits[j]];auto& ns=next.sampleSettings->sampler;
+        int active=0;Hit* previous=nullptr;
+        for(size_t k=j;k-->0;){
+          auto& prev=ch->hits[advancedHits[k]];auto& ps=prev.sampleSettings->sampler;
+          bool same=prev.sampleSettings==next.sampleSettings;
+          if(same&&!previous)previous=&prev;
+          if(prev.start+prev.length<=next.start)continue;
+          bool cut=(same&&(ns.mono||ns.cutSelf))||(ns.cut>0&&ps.cutBy==ns.cut);
+          if(same&&ns.voices>0&&++active>=ns.voices)cut=true;
+          if(cut)prev.length=jmax(0.,next.start-prev.start);
+        }
+        if(previous&&(ns.porta||ns.arpSlide)&&ns.slide>0&&
+           (ns.fullPorta||previous->start+previous->length>=next.start)){
+          next.glide=previous->pitch-next.pitch;next.glideTime=ns.slide;
+        }
+      }
+      ch->indexHits();
+    }
     std::reverse(order.begin(), order.end());
     timing();
   }
+  void preparePitch(double sr){
+    for(auto& c:channels)if(c->routedPitch)c->routedPitch->prepare(sr);
+    if(latencyChanged())timing();
+  }
   void prepare(double sr) {
+    preparePitch(sr);
     movedGuard.setup(movedSettings,sr);movedGuard.clear();
     if(masterSpace)masterSpace->lane.rack->prepare(sr);
     for (auto &c : channels){
@@ -578,7 +793,8 @@ struct MixGraph {
   }
   static void mix(Buffer &b, Audio &data, double rate, double at, double len, double skip, float g,
                   float pan, double pos, double sr, int n, Lane *lane = nullptr, double tempo = 120,
-                  const std::vector<Envelope>* curves = nullptr) {
+                  const std::vector<Envelope>* curves = nullptr,bool sourcePitch=true,int noteKey=60,double gate=-1,
+                  double glide=0,double glideTime=0) {
     if (!data || pos + n / sr <= at || pos >= at + len)
       return;
     int first = jlimit(0, n, int(std::ceil((at - pos) * sr - 1.e-6)));
@@ -591,7 +807,7 @@ struct MixGraph {
     };
     if (lane && !lane->edit.bypass) {
       const auto &a = lane->edit;
-      double stride = lane->ratio(), pitch = (a.rateStretch ? stride : a.speed) * std::exp2(a.pitch / 12.),
+      double stride = lane->ratio(), basePitch = (a.rateStretch ? stride : a.speed) * std::exp2(a.pitch / 12.),
              omega = MathConstants<double>::twoPi * a.hz * (a.sync ? tempo / 60 : 1);
       double head=lane->cutHead, tail=lane->cutTail;
       double begin=jmax(0.,skip-(lane->reverse?tail:head)*stride);
@@ -603,9 +819,25 @@ struct MixGraph {
         if (t >= len - 1.e-6 / sr)
           break;
         double mod = (a.trem || a.autoPan) ? std::sin(omega * (t+head)) : 0;
-        double bal = jlimit(-1., 1., a.balance + a.autoPan * mod);
+        const auto& s=lane->sampler;
+        auto target=[&](int k){
+          const auto& m=s.mods[k];
+          if(!m.active())return 0.;
+          double v=m.value(t,gate>=0?gate:len,pos+i/sr,tempo);
+          return m.envelope?2.*v-1.:v-1.;
+        };
+        double tracking=(noteKey-s.mid)/60.;
+        double bal = jlimit(-1., 1., a.balance + a.autoPan * mod+target(0)+s.trackPan*tracking);
         double gain = level * (1 - a.trem * (1 - mod) * .5);
         gain *= lane->envelope(t)*clipVolume(pos+i/sr);
+        if(s.mods[1].active())gain*=jmax(0.,s.mods[1].value(t,gate>=0?gate:len,pos+i/sr,tempo));
+        double pitch=basePitch;
+        if(glide!=0&&glideTime>0&&t<glideTime)pitch*=std::exp2(glide*(1-t/glideTime)/12.);
+        if(s.mods[4].active())pitch*=std::exp2(target(4));
+        double fx=target(2)+s.levelModX+s.trackX*tracking;
+        double fy=target(3)+s.levelModY+s.trackY*tracking;
+        if(sourcePitch&&curves)for(auto& e:*curves)if(e.kind==6&&!e.mute&&pos+i/sr>=e.start&&pos+i/sr<e.start+e.duration)
+          pitch=basePitch*std::exp2((e.value(pos+i/sr)-.5)*4);
         double local = std::fmod(t+head, .04),
                weight =
                    pitch == stride ? 1 : .5 + .5 * std::cos(MathConstants<double>::pi * local / .04);
@@ -616,7 +848,18 @@ struct MixGraph {
             return 0.;
           int j = int(x);
           auto p = data->getReadPointer(jmin(c, data->getNumChannels() - 1));
-          return double(p[j] + (p[j + 1 < end ? j + 1 : j] - p[j]) * (x - j));
+          auto interp=[&](const float* q){return double(q[j]+(q[j+1<end?j+1:j]-q[j])*(x-j));};
+          double value=interp(p);
+          if((fx!=0||fy!=0)&&lane->modFilters[0]&&lane->modFilters[1]&&
+             lane->modFilters[0]->getNumSamples()==data->getNumSamples()&&
+             lane->modFilters[1]->getNumSamples()==data->getNumSamples()){
+            int c0=jmin(c,lane->modFilters[0]->getNumChannels()-1),c1=jmin(c,lane->modFilters[1]->getNumChannels()-1);
+            double low=interp(lane->modFilters[0]->getReadPointer(c0));
+            double high=interp(lane->modFilters[1]->getReadPointer(c1));
+            value+=jlimit(0.,1.,-fx)* (low-value)+jlimit(0.,1.,fx)*(high-value);
+            value+=jlimit(-1.,1.,fy)*(high-low)*.5;
+          }
+          return value;
         };
         auto voice = [&](int c) {
           if (pitch == stride)
@@ -660,6 +903,99 @@ struct MixGraph {
       }
     }
   }
+  static void mixHit(Buffer& out,const Hit& h,double pos,double sr,int n,const std::vector<Envelope>& curves,double bpm){
+    bool active=false;
+    for(auto& e:curves)if(e.kind==6&&!e.mute&&pos+n/sr>e.start&&pos<e.start+e.duration){active=true;break;}
+    if(!active){
+      auto data=h.audio;
+      mix(out,data,h.rate,h.start,h.length,h.skip,h.gain,h.pan,pos,sr,n,h.sampleSettings.get(),bpm,nullptr,true,h.pitch,h.gate,h.glide,h.glideTime);return;
+    }
+    if(!h.audio)return;
+    if(h.sampleSettings&&!h.sampleSettings->edit.bypass){
+      auto data=h.audio;
+      mix(out,data,h.rate,h.start,h.length,h.skip,h.gain,h.pan,pos,sr,n,h.sampleSettings.get(),bpm,&curves,true,h.pitch,h.gate,h.glide,h.glideTime);return;
+    }
+    auto& data=*h.audio;
+    int first=jlimit(0,n,int(std::ceil((h.start-pos)*sr-1.e-6)));
+    for(int i=first;i<n;i++){
+      double r=pos+i/sr,t=r-h.start;if(t>=h.length)break;
+      double shift=0;
+      for(auto& e:curves)if(e.kind==6&&!e.mute&&r>=e.start&&r<e.start+e.duration)shift=(e.value(r)-.5)*48;
+      double ratio=std::exp2(shift/12),phase=std::fmod(jmax(0.,r),.04);
+      double p1=phase,p2=phase<.02?phase+.02:phase-.02;
+      double weight=.5-.5*std::cos(MathConstants<double>::twoPi*phase/.04);
+      auto sample=[&](int c,double delta){
+        double x=(t+h.skip+delta*(ratio-1))*h.rate;
+        if(x<0||x>=data.getNumSamples())return 0.;
+        int k=int(x);auto* p=data.getReadPointer(jmin(c,data.getNumChannels()-1));
+        return double(p[k]+(p[jmin(k+1,data.getNumSamples()-1)]-p[k])*(x-k));
+      };
+      for(int c=0;c<2;c++){
+        double v=std::abs(shift)<1.e-10?sample(c,0):weight*sample(c,p1)+(1-weight)*sample(c,p2);
+        out.addSample(c,i,float(v*h.gain*jmin(1.f,1+(c?h.pan:-h.pan))));
+      }
+    }
+  }
+  static void mixClip(Buffer& out,Lane& l,double pos,double sr,int n,double bpm,
+                      const std::vector<Envelope>& curves,const TempoMap& clock,bool sourcePitch=true,bool clipGainAutomation=true){
+    const bool pitchAuto=sourcePitch&&std::any_of(curves.begin(),curves.end(),[](auto& e){return e.kind==6&&!e.mute;});
+    if(clipGainAutomation&&clock.segments.empty()&&(!pitchAuto||!l.edit.bypass)){
+      mix(out,l.data,l.rate,l.start,l.length(),l.offset,Decibels::decibelsToGain(l.clipGain),0,pos,sr,n,&l,bpm,&curves,sourcePitch);
+      return;
+    }
+    if(!l.data)return;
+    const auto& data=*l.data;
+    const auto a=l.edit.bypass?ClipParams{}:l.edit;
+    double stride=l.ratio(),head=l.cutHead,tail=l.cutTail;
+    double begin=jmax(0.,l.offset-(l.reverse?tail:head)*stride);
+    double end=jmin(double(data.getNumSamples()),(begin+(l.length()+head+tail)*stride)*l.rate);
+    double realStart=clock.realAt(l.start),realEnd=clock.realAt(l.start+l.length());
+    if(pos+n/sr<=realStart||pos>=realEnd)return;
+    float level=Decibels::decibelsToGain(l.clipGain)*(a.invert?-1:1)*
+      (a.normal&&l.sourcePeak>1.e-8f?.98f/l.sourcePeak:1.f);
+    // Tempo inverse at each grain origin is constant throughout that grain.
+    double cycle=-1,anchor1=0,anchor2=0,anchor3=0;
+    const double nominalBegin=clock.nominalAt(pos),nominalEnd=clock.nominalAt(pos+n/sr);
+    for(int i=0;i<n;i++){
+      double r=pos+i/sr;if(r<realStart||r>=realEnd)continue;
+      double t=nominalBegin+(nominalEnd-nominalBegin)*i/n-l.start,shift=0;
+      if(pitchAuto)for(auto& e:curves)if(e.kind==6&&!e.mute&&r>=e.start&&r<e.start+e.duration)shift=(e.value(r)-.5)*48;
+      double pitch=(a.rateStretch?stride:a.speed)*std::exp2((a.pitch+shift)/12.);
+      double mod=(a.trem||a.autoPan)?std::sin(MathConstants<double>::twoPi*a.hz*(a.sync?clock.bpmAt(r)/60:1)*(t+head)):0;
+      double bal=jlimit(-1.,1.,a.balance+a.autoPan*mod);
+      double gain=level*(1-a.trem*(1-mod)*.5)*l.envelope(t);
+      if(clipGainAutomation)for(auto& e:curves)if(e.kind==4&&!e.mute&&r>=e.start&&r<e.start+e.duration){
+        gain*=Decibels::decibelsToGain(-60.+84.*e.value(r)-(l.edit.bypass?0.f:l.clipGain));
+        break;
+      }
+      // Two overlapping Hann grains keep the source pitch independent of clock speed.
+      double phase=std::fmod(jmax(0.,r),.04);
+      auto sample=[&](int c,double u){
+        double x=l.reverse?end-1-u*l.rate:(begin+u)*l.rate;
+        if(x<begin*l.rate||x>=end||x<0||x>=data.getNumSamples())return 0.;
+        int k=int(x);auto* p=data.getReadPointer(jmin(c,data.getNumChannels()-1));
+        return double(p[k]+(p[jmin(k+1,data.getNumSamples()-1)]-p[k])*(x-k));
+      };
+      auto voice=[&](int c){
+        if(clock.segments.empty()&&std::abs(pitch-stride)<1.e-10)return sample(c,(t+head)*stride);
+        double p1=phase,p2=phase<.02?phase+.02:phase-.02;
+        double w=.5-.5*std::cos(MathConstants<double>::twoPi*phase/.04);
+        double origin=r-phase;
+        if(std::abs(origin-cycle)>1.e-9){
+          cycle=origin;
+          anchor1=clock.nominalAt(origin);
+          anchor2=clock.nominalAt(origin-.02);
+          anchor3=clock.nominalAt(origin+.02);
+        }
+        double u1=(anchor1-l.start+head)*stride+p1*pitch;
+        double u2=((phase<.02?anchor2:anchor3)-l.start+head)*stride+p2*pitch;
+        return w*sample(c,u1)+(1-w)*sample(c,u2);
+      };
+      double left=voice(0),right=voice(1),mid=(left+right)*.5,side=(left-right)*a.width*.5;
+      out.addSample(0,i,float((mid+side)*gain*jmin(1.,1-bal)));
+      out.addSample(1,i,float((mid-side)*gain*jmin(1.,1+bal)));
+    }
+  }
   void render(Buffer &sum, double pos, double sr, double bpm, int n, bool play, int armed,
               const float *inL, const float *inR, bool listen, int stem = -1, int live = -1,
               MidiBuffer *keys = nullptr, Buffer *played = nullptr, int output = -1,
@@ -691,7 +1027,12 @@ struct MixGraph {
       if(!offline||!offline->output[id].fetch(b,offline->offset,n)){
       if(l.printed){
         b.clear();
-        if(play)mix(b,l.printed,l.printRate,0,l.printed->getNumSamples()/l.printRate,0,16,0,pos,sr,n);
+        if(play){
+          const double length=l.printed->getNumSamples()/l.printRate;
+          if(ch.stretched){TempoMap linear;mixClip(b,*ch.stretched,pos,sr,n,bpm,ch.curves,linear,false,false);}
+          else if(ch.automatedPrint)mixClip(b,*ch.automatedPrint,pos,sr,n,bpm,ch.curves,tempo,true,false);
+          else mix(b,l.printed,l.printRate,0,length,0,16,0,pos,sr,n);
+        }
         timingState.local.process(b,n,reset);
       }else{
       auto* detector=ch.key<0?nullptr:&timingState.key;
@@ -720,8 +1061,8 @@ struct MixGraph {
             b.copyFrom(c, 0, parent, 2 * l.pair + c, 0, n);
       }
       if (play) {
-        mix(b, l.data, l.rate, l.start, l.length(), l.offset, Decibels::decibelsToGain(l.clipGain), 0,
-            pos, sr, n, &l, bpm, &ch.curves);
+        if(ch.stretched){TempoMap linear;mixClip(b,*ch.stretched,pos,sr,n,bpm,ch.curves,linear,false);}
+        else mixClip(b,l,pos,sr,n,bpm,ch.curves,tempo,!ch.routedPitch);
         const bool nativeStrings=ch.player&&ch.player->strings;
         const bool usePerformance=nativeStrings||(!rack.slots.empty()&&rack.slots.front()->crownStrings());
         const double beginWindow=pos-1./sr,endWindow=pos+(n+1.)/sr;
@@ -733,7 +1074,8 @@ struct MixGraph {
           auto& hit=ch.hits[hi];
           if(hit.start>endWindow||hit.start+hit.length<beginWindow)continue;
           if (hit.audio)
-            mix(b, hit.audio, hit.rate, hit.start, hit.length, hit.skip, hit.gain, hit.pan, pos, sr, n,hit.sampleSettings.get());
+            if(ch.routedPitch)mixHit(b,hit,pos,sr,n,{},tempo.bpmAt(pos));
+            else mixHit(b,hit,pos,sr,n,ch.curves,tempo.bpmAt(pos));
           else {
             auto on = int64(std::llround((hit.start - pos) * sr)),
                  off = int64(std::llround((hit.start + hit.length - pos) * sr));
@@ -759,6 +1101,35 @@ struct MixGraph {
         if(!part.sample&&part.target==id)part.process(*keys,&midi,b,sr,n);
       if (id == live && keys)
         midi.addEvents(*keys, 0, n, 0);
+      bool pitchPresent=false;
+      if(play)for(auto& e:ch.curves)if(e.kind==6&&!e.mute&&pos+n/sr>e.start&&pos<e.start+e.duration){pitchPresent=true;break;}
+      const bool pitchedInstrument=ch.player||(!rack.slots.empty()&&rack.slots.front()->desc.isInstrument);
+      if(pitchedInstrument&&((!ch.routedPitch&&pitchPresent)||ch.pitchActive)){
+        if(ch.routedPitch)pitchPresent=false;
+        if(!ch.pitchActive){
+          midi.addEvent(MidiMessage::controllerEvent(1,101,0),0);
+          midi.addEvent(MidiMessage::controllerEvent(1,100,0),0);
+          midi.addEvent(MidiMessage::controllerEvent(1,6,24),0);
+          midi.addEvent(MidiMessage::controllerEvent(1,38,0),0);
+          midi.addEvent(MidiMessage::controllerEvent(1,101,127),0);
+          midi.addEvent(MidiMessage::controllerEvent(1,100,127),0);
+        }
+        if(pitchPresent){
+          for(int j=0;j<n;j+=32){
+            double t=pos+j/sr,v=.5;
+            for(auto& e:ch.curves)if(e.kind==6&&!e.mute&&t>=e.start&&t<e.start+e.duration)v=e.value(t);
+            midi.addEvent(MidiMessage::pitchWheel(1,jlimit(0,16383,roundToInt(v*16384))),j);
+          }
+        }else{
+          midi.addEvent(MidiMessage::pitchWheel(1,8192),0);
+          midi.addEvent(MidiMessage::controllerEvent(1,101,0),0);
+          midi.addEvent(MidiMessage::controllerEvent(1,100,0),0);
+          midi.addEvent(MidiMessage::controllerEvent(1,6,2),0);
+          midi.addEvent(MidiMessage::controllerEvent(1,101,127),0);
+          midi.addEvent(MidiMessage::controllerEvent(1,100,127),0);
+        }
+        ch.pitchActive=pitchPresent;
+      }
       if (ch.player) {
         if(ch.player->strings)ch.player->strings->bpm=bpm;
         ch.player->process(b, midi, n, sr);
@@ -771,7 +1142,7 @@ struct MixGraph {
       if(kitOnly){
         auto& fx=*rack.slots.front();
         if(fx.plugin&&!fx.bypass){
-          fx.clock.update(pos,sr,bpm,play,beats,unit);
+          fx.clock.update(pos,sr,bpm,play,beats,unit,tempo.nominalAt(pos),tempo.base);
           Buffer block(b.getArrayOfWritePointers(),b.getNumChannels(),n);
           const bool metering=fx.measure.load();
           double t=metering?Time::getMillisecondCounterHiRes():0.;
@@ -785,12 +1156,13 @@ struct MixGraph {
       }
       timingState.local.process(b,n,reset);
       for(int c=0;c<2;c++)b.addFrom(c,0,timingState.arrivals,c,0,n);
+      if(ch.routedPitch)ch.routedPitch->process(b,n,pos-double(ch.time.arrival)/sr,sr,ch.curves,reset);
       if(detector)timingState.side.feed(channels[ch.key]->work,*detector,n,reset,1,false);
-      int stage=0,elapsedLatency=ch.time.arrival;
+      int stage=0,elapsedLatency=ch.time.arrival+(ch.routedPitch?ch.routedPitch->delay:0);
       for (auto &fx : rack.slots)
         if (auto *p = fx->plugin.get(); p && !fx->bypass&&(!ch.drumBus||fx!=rack.slots.front())) {
           if(reset&&CrownInsert::matches(fx->desc))p->reset();
-          fx->clock.update(pos, sr, bpm, play, beats, unit);
+          fx->clock.update(pos,sr,bpm,play,beats,unit,tempo.nominalAt(pos),tempo.base);
           int count = jmax(2, p->getTotalNumInputChannels(), p->getTotalNumOutputChannels());
           if (count > b.getNumChannels() || count > 30)
             continue;
@@ -912,7 +1284,10 @@ struct MixGraph {
         auto processMaster=[&]{
           if(offline&&offline->useStereo)offline->stereo.write(sum,offline->offset,n);
           if(tap)for(int c=0;c<2;c++)std::copy_n(sum.getReadPointer(c),jmin(512,n),tapInput[c]);
-          if(!studioOn)return;
+          if(!studioOn){
+            if(independentMasterEQ)outputEQ.apply(sum,masterEQ,sr,n,reset);
+            return;
+          }
         outputEQ.apply(sum, masterEQ, sr, n, reset);
         if(!crown.off[0])dynamicsAutomation(compressor,sum,nullptr,n,sr,comp,reset,masterCurves,pos-double(pdc)/sr);
         finalBands.apply(sum,crown,sr,n,reset);
@@ -933,7 +1308,7 @@ struct MixGraph {
           if(!masterSpace||index>=int(masterSpace->lane.rack->slots.size()))break;
           auto& fx=masterSpace->lane.rack->slots[index];
             if(!fx->plugin||fx->bypass)continue;
-            fx->clock.update(pos,sr,bpm,play,beats,unit);
+            fx->clock.update(pos,sr,bpm,play,beats,unit,tempo.nominalAt(pos),tempo.base);
             masterSpace->midi.clear();
             insertAutomation(*masterSpace,*fx,stereo,masterSpace->midi,pos-double(elapsed)/sr,sr,n);
             elapsed+=fx->latency();

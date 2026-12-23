@@ -38,3 +38,7 @@ Other external catalog entries link to publisher downloads. No rights to redistr
 
 ## Crown additions
 FreePats Electric Guitar FSBS (direct), 2022-09-11, and Finger Bass YR, 2019-09-30, bass samples by Andrea Biasior with FreePats integration edits. Both are CC0 1.0. See https://freepats.zenvoid.org/ and the original README.txt, LICENSE.txt and SFZ mappings beside each bank in KingKStudio DAW/Strings. The source archive includes the same files under Strings. KingKStudio supplies the playback mappings and performance MIDI. No manufacturer endorsement is implied.
+
+## LAME
+
+LAME 3.100 is a separate command-line encoder under the GNU Library General Public License v2. Its license and corresponding source accompany Media/LAME-3.100-x64 in the source archive and the installed LAME folder. See Media.md for provenance.

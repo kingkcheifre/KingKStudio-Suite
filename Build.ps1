@@ -28,6 +28,18 @@ try {
    if($key -eq "KKG"){Copy-Item "$art/VST3/KingKBass.vst3" "$stage/VST3" -Recurse}
   }
  }
+ foreach($part in 'Compressor','Space'){
+  $build="../build/$part"
+  cmake -S $part -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release
+  if($LASTEXITCODE){throw "Configure $part"}
+  cmake --build $build --parallel 2
+  if($LASTEXITCODE){throw "Build $part"}
+  $names=@(if($part -eq 'Compressor'){@('Crown Compressor')}else{@('Crown Reverb','Crown Delay')})
+  $targets=@(if($part -eq 'Compressor'){@('CrownCompressor')}else{@('CrownReverb','CrownDelay')})
+  for($i=0;$i -lt $names.Count;$i++){
+   Copy-Item "$build/$($targets[$i])_artefacts/Release/VST3/$($names[$i]).vst3" "$stage/VST3" -Recurse
+  }
+ }
  Push-Location mda
  try {
   & ./BuildMda.ps1

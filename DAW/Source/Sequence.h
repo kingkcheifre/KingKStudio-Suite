@@ -1,4 +1,4 @@
-TextButton pauseBtn{"Pause"}, modeBtn{"Song"}, magnet{"Snap"}, newStrip{"+ Strip"};
+TextButton pauseBtn{"Pause"}, modeBtn{"Pattern"}, songBtn{"Song"}, magnet{"Snap"}, newStrip{"+ Strip"};
 bool patternMode = false, paused = false, started = false;
 double returnPoint = 0, songCursor = 0, patternCursor = 0;
 bool stopArmed = false;
@@ -21,6 +21,7 @@ void ensureStrips(int count) {
 Song patternCue(){
   Song cue=song;
   cue.clips.clear();cue.playlist.clear();
+  std::erase_if(cue.envelopes,[](auto& envelope){return envelope.kind==5;});
   for(auto& l:cue.lanes){l.start=l.trim=0;l.file=File();l.data.reset();l.pattern.clear();}
   cue.clips.push_back({beat.pattern["id"].toString(),0,0,0,false});
   if(auditionSteps>beat.steps()){
@@ -81,6 +82,7 @@ void publish() {
 void activatePattern(ValueTree p,bool selectionOnly=false) {
   if (!p.isValid())
     return;
+  projectAudioMode=false;beat.setProjectView(false);
   audioSource.clear();automationSource=-1;placement={};
   blankAnchor=-1;auditionSteps=0;
   beat.choose(p);
@@ -100,8 +102,8 @@ void setMode(bool b) {
   stopArmed=false;
   paused = started = false;
   patternMode = b;auditionSteps=0;blankAnchor=-1;
-  modeBtn.setButtonText(b ? "Pattern" : "Song");
-  toggle(modeBtn, b);
+  toggle(modeBtn,b);
+  toggle(songBtn,!b);
   publish();
   engine.seek(b ? patternCursor : songCursor);
   returnPoint = engine.cursor;
@@ -167,6 +169,31 @@ void run() {
     playNow();
 }
 TextButton menubar[7];
+int activeHeading=-1,hoverHeading=-1,blockedHeading=-1,headingOpening=-1,headingGeneration=0;
+uint32 headingSince=0;
+int headingAtMouse() const {
+  auto p=Desktop::getInstance().getMainMouseSource().getScreenPosition().roundToInt();
+  for(int i=0;i<7;++i)if(menubar[i].isShowing()&&menubar[i].getScreenBounds().contains(p))return i;
+  return -1;
+}
+void openHeading(int i){
+  if(i<0||i>=7||job||settings||recording())return;
+  ++headingGeneration;
+  if(activeHeading>=0)PopupMenu::dismissAllActiveMenus();
+  activeHeading=i;headingOpening=i;
+  appMenu(i);
+  headingOpening=-1;
+}
+void pollHeadings(){
+  int h=headingAtMouse();
+  if(h!=blockedHeading)blockedHeading=-1;
+  if(h!=hoverHeading){hoverHeading=h;headingSince=Time::getMillisecondCounter();}
+  if(h<0||h==blockedHeading||job||settings||recording())return;
+  if(activeHeading>=0){if(h!=activeHeading)openHeading(h);return;}
+  auto* under=Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
+  if(under!=&menubar[h]||Component::getCurrentlyModalComponent())return;
+  if(Time::getMillisecondCounter()-headingSince>=200)openHeading(h);
+}
 #include "DeletePattern.h"
 struct PatternPicker : TextButton {
   std::function<void()> context;
@@ -183,9 +210,66 @@ struct PatternPicker : TextButton {
 void cyclePattern(int direction){
   if(job||settings||recording()||!song.patterns.getNumChildren())return;
   int i=song.patterns.indexOf(beat.pattern);
-  activatePattern(song.patterns.getChild(jlimit(0,song.patterns.getNumChildren()-1,i+direction)));
+  int next=jlimit(0,song.patterns.getNumChildren()-1,i+direction);
+  if(next!=i)activatePattern(song.patterns.getChild(next));
 }
+void unifiedOptions(){
+  PopupMenu rootMenu, midiMenu, resolutionMenu, themeMenu, startupMenu, generalMenu;
+  rootMenu.addItem(1,"Audio Setup");
+  auto midi=MidiInput::getAvailableDevices();
+  for(int i=0;i<midi.size();++i)
+    midiMenu.addItem(1000+i,midi[i].name,true,engine.devices.isMidiInputDeviceEnabled(midi[i].identifier));
+  if(midi.isEmpty())midiMenu.addItem(999,"No MIDI inputs available",false);
+  rootMenu.addSubMenu("MIDI Settings",midiMenu);
+  int selected=0;auto file=root().getChildFile("display-resolution.txt");
+  if(file.existsAsFile())selected=file.loadFileAsString().getIntValue();
+  resolutionMenu.addItem(2000,"Fit display",true,selected==0);
+  auto sizes=availableResolutions?availableResolutions():Array<int>{};
+  for(int h:sizes)resolutionMenu.addItem(2000+h,String(h)+"p",true,selected==h);
+  rootMenu.addSubMenu("Display Resolution",resolutionMenu);
+  for(int i=0;i<Suite::themes().size();++i)
+    themeMenu.addItem(3000+i,Suite::themes()[i],true,palette.getSelectedItemIndex()==i);
+  rootMenu.addSubMenu("Color Themes",themeMenu);
+  startupMenu.addItem(4000,"Startup & Layout...");
+  startupMenu.addItem(4001,"Save Layout");
+  startupMenu.addItem(4002,"Restore Factory Layout");
+  rootMenu.addSubMenu("Startup & Layout",startupMenu);
+  generalMenu.addItem(5000,"Production",true,browser&&!guide);
+  generalMenu.addItem(5001,"Guided recording",true,guide);
+  generalMenu.addItem(5002,"Full width",true,!browser&&!guide);
+  generalMenu.addItem(5003,"Snap windows",true,snapping);
+  generalMenu.addItem(5004,"Typing keyboard",true,typing.getToggleState());
+  generalMenu.addItem(5005,"Refresh browser");
+  generalMenu.addItem(5006,"Manage Plugins");
+  generalMenu.addItem(5007,"Recovery projects");
+  rootMenu.addSubMenu("General Preferences",generalMenu);
+  menu(rootMenu,[this,midi,file](int n){
+    if(n==1){setup(true);return;}
+    if(n>=1000&&n<1000+midi.size()){
+      auto id=midi[n-1000].identifier;
+      engine.devices.setMidiInputDeviceEnabled(id,!engine.devices.isMidiInputDeviceEnabled(id));return;
+    }
+    if(n>=2000&&n<3000){
+      if(applyResolution&&applyResolution(n-2000)){
+        file.getParentDirectory().createDirectory();file.replaceWithText(String(n-2000));
+      }else message="Display size is unavailable on this monitor";
+      return;
+    }
+    if(n>=3000&&n<3000+palette.getNumItems()){palette.setSelectedItemIndex(n-3000,sendNotificationSync);return;}
+    if(n==4000){workspaceOptions();return;}
+    if(n==4001){saveLayout();saveLayout(userWorkspace());message="Layout saved";return;}
+    if(n==4002){resetLayout();saveLayout();drawPage();return;}
+    if(n>=5000&&n<=5002){browser=n==5000;guide=n==5001;return;}
+    if(n==5003){magnet.triggerClick();return;}
+    if(n==5004){typing.triggerClick();return;}
+    if(n==5005){tree();return;}
+    if(n==5006){managePlugins();return;}
+    if(n==5007){auto f=sub("Recovery");f.revealToUser();}
+  });
+}
+
 void appMenu(int i) {
+  if(i==5){unifiedOptions();return;}
   PopupMenu m;
   StringArray list;
   const char *groups[] = {"New|Open|Save|Save as|Demo|Export|Takes",
@@ -260,7 +344,7 @@ void appMenu(int i) {
       }
       if (n == 3) {
         openView(2);
-        patName.showEditor();
+        renameActivePattern();
       }
       if (n == 4)
         setMode(!patternMode);
@@ -314,12 +398,12 @@ void appMenu(int i) {
       }
       if (n == 4) {
         AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon, "About KingKStudio",
-                                         "KingKStudio DAW\nCrown v" JUCE_APPLICATION_VERSION_STRING);
+                                         "KingKStudio DAW\nv" JUCE_APPLICATION_VERSION_STRING);
         return;
       }
       if(n==3){
         auto helper=File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory().getChildFile("CrownUpdates.exe");
-        if(!helper.existsAsFile()||!helper.startAsProcess())message="CrownUpdates.exe missing or unavailable.";
+        if(!helper.existsAsFile()||!helper.startAsProcess("--manual"))message="CrownUpdates.exe missing or unavailable.";
         return;
       }
       if (n == 1)
@@ -333,7 +417,7 @@ void appMenu(int i) {
 void initSequence() {
   roll.seekRuler=[this](double beatTime){seekRoll(beatTime);};
   addAndMakeVisible(positionBar);
-  positionBar.setBounds(226,68,196,14);
+  positionBar.setBounds(380,71,146,12);
   positionBar.setTooltip("Song position  /  Click or drag to seek by measure");
   positionBar.setMouseCursor(MouseCursor::LeftRightResizeCursor);
   positionBar.jump=[this](double f){seekSong(f);};
@@ -347,12 +431,15 @@ void initSequence() {
     auto title = StringArray{"File", "Edit", "Add", "Patterns", "View", "Options", "Help"}[i];
     menubar[i].setComponentID("menu");
     menubar[i].setButtonText(title);
-    btn(menubar[i], {223 + 56 * i, 9, 55, 27}, title, [this, i] { appMenu(i); });
+    btn(menubar[i], {290 + 56 * i, 9, 55, 27}, title, [this, i] { openHeading(i); });
   }
-  btn(pauseBtn, {6, 47, 33, 29}, "Pause and retain position", [this] { pauseNow(); });
+  btn(pauseBtn,{6,44,56,54},"Pause and retain position",[this]{pauseNow();});
   pauseBtn.setComponentID("transport");
-  btn(modeBtn, {142, 47, 78, 29}, "Switch between the active pattern and Playlist",
-      [this] { setMode(!patternMode); });
+  btn(songBtn,{254,43,56,54},"Song arrangement",[this]{if(patternMode)setMode(false);});
+  btn(modeBtn,{315,43,56,54},"Pattern sequencer",[this]{if(!patternMode)setMode(true);});
+  songBtn.setComponentID("mode-icon");songBtn.getProperties().set("pattern",false);
+  modeBtn.setComponentID("mode-icon");modeBtn.getProperties().set("pattern",true);
+  toggle(songBtn,!patternMode);toggle(modeBtn,patternMode);
   btn(magnet, {1176, 92, 94, 27}, "Magnetic window alignment", [this] {
     snapping = !snapping;
     toggle(magnet, snapping);
@@ -484,6 +571,7 @@ void instanceMenu(int i) {
   for (int j = 0; j < 6; j++)
     m.addColouredItem(10 + j, "Color " + String(j + 1), tintFor(j));
   menu(m, [this, i](int n) {
+    if(n>=31000&&n<32000){createClipAutomation(false,i,n-31000,true);return;}
     if(n>=30000){createClipAutomation(false,i,n-30000);return;}
     if(n==31){createClipAutomation(false,i);return;}
     if(n>=20000){assignClip(false,i,n);return;}
@@ -504,7 +592,7 @@ void instanceMenu(int i) {
       requestUnique(false,i);
     if (n == 3) {
       openView(2);
-      patName.showEditor();
+      renameActivePattern();
     }
     if (n == 4)
       removeClip(i);
@@ -688,7 +776,7 @@ struct StripColourPicker : Component {
     }
     float x=area.getX()+saturation*189,y=area.getY()+(1-value)*129;
     g.setColour(Colours::black);g.drawEllipse(x-5,y-5,10,10,3);
-    g.setColour(Colours::white);g.drawEllipse(x-5,y-5,10,10,1.5f);
+    g.setColour(KksTheme::workspace(Colours::white));g.drawEllipse(x-5,y-5,10,10,1.5f);
     g.drawVerticalLine(hueArea.getX()+roundToInt(hue*189),146,168);
     g.setColour(selected);g.fillRoundedRectangle(12,177,190,23,3);
   }
@@ -721,9 +809,8 @@ void masterStripMenu(){
 int mixerStripAt(Point<int> p){
   if(p.y<159||p.y>=jmax(670,int(windows[1].body.getHeight()))||p.x<L()||p.x>=L()+(visible+1)*strip)return -2;
   int k=(p.x-L())/strip;if(!k)return -1;
-  auto layout=mixerLayout();int pos=bankStart+k-1;
-  int i=pos<int(layout.size())?layout[pos]:pos;
-  return i>=0&&i<consoleCount()?i:-2;
+  const int pos=bankStart+k-1;
+  return isPositiveAndBelow(pos,consoleCount())?mixerIndexAt(pos,mixerLayout(true)):-2;
 }
 void selectMixerStrip(int i){
   masterSelected=i<0;
@@ -736,8 +823,8 @@ void mixerMenu(int i){
   auto id=lane().rack->id;
   sync();
   PopupMenu m,properties,routing,processing,automation,render,organize,reset;
-  m.addSectionHeader(lane().name);presetItems(m);
-  properties.addItem(1,"Rename channel");properties.addItem(10,"Channel color...");
+  m.addSectionHeader(lane().name);m.addItem(1,"Rename");m.addItem(10,"Channel Color...");m.addSeparator();presetItems(m);
+
   routing.addItem(4,"Output and sends...");routing.addItem(9,"Sidechain input...");
   processing.addItem(8,"Crown Compressor...",true,lane().comp.v[Comp::On]!=0);
   processing.addItem(7,"Channel compression   "+String(100*lane().compression,0)+"%...");
@@ -875,12 +962,18 @@ void allocateSample(ValueTree c){
 // Public strip numbers follow the visible mixer order. Routing remains keyed
 // by rack UUID, including projects with a previously reordered mixer.
 int displayChannel(int raw)const{if(raw>0&&raw<=int(song.lanes.size())&&song.lanes[raw-1].hiddenInstrument)return 0;return raw>0&&raw<=int(song.lanes.size())?mixerPosition(raw-1)+1:raw;}
+// A virtual strip is appended after the existing lanes, including hidden instruments.
+int mixerIndexAt(int position,const std::vector<int>& layout)const{
+  if(position<int(layout.size()))return layout[position];
+  return int(song.lanes.size())+position-int(layout.size());
+}
 int channelAt(int display)const{
-  auto order=mixerLayout();
-  return display>0&&display<=int(order.size())?order[display-1]+1:display;
+  if(display==0)return 0;
+  if(display<0||display>consoleCount())return -1;
+  return mixerIndexAt(display-1,mixerLayout(true))+1;
 }
 void setAssignment(ValueTree c, int i,bool reroute=false) {
-  if (!c.getParent().isValid() || i < 0 || i > 512)
+  if (!c.getParent().isValid() || i < 0)
     return;
   int ins = number(c["instrument"].toString());
   int from=(ins?ins:number(c["sourceStrip"].toString())?number(c["sourceStrip"].toString()):number(c["dest"].toString()))-1;
@@ -954,6 +1047,13 @@ void openChannelColour(ValueTree c){
 }
 void channelEdit(ValueTree c, int n) {
   if(n==46){openChannelColour(c);return;}
+  if(n==47||n==48){
+    auto channels=beat.channels();int from=channels.indexOf(c),to=from+(n==47?-1:1);
+    if(from>=0&&to>=0&&to<channels.getNumChildren()){
+      remember();channels.moveChild(from,to,&bank.undo);beat.selected=to;changed();
+    }
+    return;
+  }
   if (!c.isValid() || c.getParent() != beat.channels())
     return;
   if (n == 20 || n == 21) {
@@ -1169,10 +1269,10 @@ void channelAction(ValueTree c, int op) {
   }
   if (op == 6 || op == 7) {
     auto a = new AlertWindow(op == 6 ? "Mixer assignment" : "Channel name",
-                             op == 6 ? "0 = Master, 1 to 512" : "", MessageBoxIconType::NoIcon, this);
+                             op == 6 ? String("0 = Master, 1 to ")+String(consoleCount()) : String(), MessageBoxIconType::NoIcon, this);
   a->addTextEditor("value", op == 6 ? String(beat.displayAssignment?beat.displayAssignment(c):ix) : c["name"].toString());
     if (op == 6)
-      a->getTextEditor("value")->setInputRestrictions(3, "0123456789");
+      a->getTextEditor("value")->setInputRestrictions(String(consoleCount()).length(), "0123456789");
     a->addButton("Apply", 1, KeyPress(KeyPress::returnKey));
     a->addButton("Cancel", 0, KeyPress(KeyPress::escapeKey));
     a->enterModalState(
@@ -1206,6 +1306,8 @@ void channelAction(ValueTree c, int op) {
   m.addItem(10, "Split KKD to Mixer", ins > 0 && !song.lanes[ins - 1].sound.valid());
   PopupMenu notes, fill;
   m.addItem(46,"Channel color...");
+  m.addItem(47,"Move channel up",beat.channels().indexOf(c)>0);
+  m.addItem(48,"Move channel down",beat.channels().indexOf(c)+1<beat.channels().getNumChildren());
   m.addItem(24, "Clone channel", !ins || !song.lanes[ins - 1].rack->split);
   m.addItem(25, c.hasProperty("layer") ? "Replace sample layer" : "Add sample layer");
   if (c.hasProperty("layer"))
@@ -1307,6 +1409,11 @@ void channelAction(ValueTree c, int op) {
   });
 }
 struct Secondary : TextButton {
+  std::function<void(int)> patternWheel;
+  void mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w)override{
+    if(patternWheel){if(w.deltaY!=0&&!w.isInertial)patternWheel(w.deltaY<0?1:-1);return;}
+    TextButton::mouseWheelMove(e,w);
+  }
   using TextButton::TextButton;
   std::function<void()> renameMixer;
   std::function<void(bool)> secondary;
@@ -1317,12 +1424,20 @@ struct Secondary : TextButton {
     g.setFont(Font(FontOptions(15.f,Font::bold)));
     g.drawFittedText(getButtonText(),getLocalBounds().reduced(2,1),Justification::centred,1,.7f);
   }
+  bool contextDown=false;
   void mouseDown(const MouseEvent &e) override {
     if(renameMixer&&e.mods.isLeftButtonDown()&&e.getNumberOfClicks()==2){renameMixer();return;}
-    if (secondary && (e.mods.isMiddleButtonDown() || e.mods.isRightButtonDown()))
-      secondary(e.mods.isRightButtonDown());
-    else
-      TextButton::mouseDown(e);
+    if(secondary&&e.mods.isRightButtonDown()){contextDown=true;return;}
+    if(secondary&&e.mods.isMiddleButtonDown()){secondary(false);return;}
+    TextButton::mouseDown(e);
+  }
+  void mouseUp(const MouseEvent& e) override {
+    if(contextDown){
+      contextDown=false;
+      if(secondary&&!e.mouseWasDraggedSinceMouseDown())secondary(true);
+      return;
+    }
+    TextButton::mouseUp(e);
   }
 };
 void forkRack() {
@@ -1351,18 +1466,25 @@ void routeToFreeStrip(ValueTree c){
   }
   message="No free Mixer track available";
 }
-int drumBlock()const{
-  // Measure distance from the parent to the closest edge of the block.
-  // Search forward first at each distance so the next 12 always win ties.
-  int forward=0,backward=0;
-  for(int distance=1;distance<512;++distance){
-    int right=chosen+distance,left=chosen-distance;
-    forward=freeDrumStrip(right)?forward+1:0;
-    if(forward==12)return right-11;
-    backward=freeDrumStrip(left)?backward+1:0;
-    if(backward==12)return left;
+std::vector<int> drumBlock()const{
+  // Resolve displayed destinations to stable lane IDs without moving existing strips.
+  auto layout=mixerLayout(true);
+  int parentIndex=chosen;
+  if(chosen>=0&&chosen<int(song.lanes.size())){
+    const auto& instrument=song.lanes[chosen];
+    if(instrument.hiddenInstrument&&instrument.bus.isNotEmpty())parentIndex=number(instrument.bus)-1;
+    else if(instrument.hiddenInstrument)return {};
   }
-  return -1;
+  auto parent=std::find(layout.begin(),layout.end(),parentIndex);
+  if(parent==layout.end())return {};
+  int position=int(parent-layout.begin())+1;
+  std::vector<int> targets;
+  for(int j=0;j<12;++j){
+    int index=mixerIndexAt(position+j,layout);
+    if(!freeDrumStrip(index))return {};
+    targets.push_back(index);
+  }
+  return targets;
 }
 bool drumTarget(int i)const{
   if(!isPositiveAndBelow(i,512)||i==chosen)return false;
@@ -1380,10 +1502,10 @@ struct DrumRoutes : Component {
   DrumRoutes(Desk& desk,Insert fx){
     setSize(526,302);
     StringArray names;
-    const int first=desk.drumBlock();
+    const auto defaults=desk.drumBlock();
     std::vector<int> eligible;
     for(int i=0;i<jmin(512,int(desk.song.lanes.size())+12);++i)
-      if(desk.drumTarget(i)){
+      if(desk.freeDrumStrip(i)){
         names.add("Insert "+String(i+1)+(i<int(desk.song.lanes.size())&&!desk.song.lanes[i].rack->slots.empty()?" + FX":""));
         eligible.push_back(i);
       }
@@ -1394,22 +1516,22 @@ struct DrumRoutes : Component {
       label.setBounds(x,y,116,28);box.setBounds(x+116,y,136,28);
       label.setText(fx->plugin->getBus(false,j+1)->getName(),dontSendNotification);
       for(int k=0;k<names.size();++k)box.addItem(names[k],eligible[k]+1);
-      if(first>=0)box.setSelectedId(first+j+1,dontSendNotification);
+      if(defaults.size()==12)box.setSelectedId(defaults[j]+1,dontSendNotification);
       box.onChange=[this]{validate();};
     }
     addAndMakeVisible(hint);hint.setBounds(6,225,512,30);
     addAndMakeVisible(confirm);addAndMakeVisible(cancel);
     confirm.setBounds(282,264,110,30);cancel.setBounds(400,264,116,30);
     validate();
-    if(first<0)hint.setText("No 12 consecutive empty inserts. Free a block or route manually.",dontSendNotification);
+
     cancel.onClick=[this]{if(auto* box=findParentComponentOfClass<CallOutBox>())box->dismiss();};
-    confirm.onClick=[this,owner=SafePointer<Desk>(&desk),fx,first]{
+    confirm.onClick=[this,owner=SafePointer<Desk>(&desk),fx]{
       if(!owner||!owner->projectLoaded()||owner->job||owner->recording()||owner->lane().rack->slots.empty()||
          owner->lane().rack->slots.front()!=fx)return;
       std::vector<int> targets;
       for(auto& box:boxes){
         int id=box.getSelectedId()-1;
-        if(id<0||!owner->drumTarget(id)||(first>=0&&id==first+int(targets.size())&&!owner->freeDrumStrip(id))){hint.setText("Routing changed. Reopen to refresh.",dontSendNotification);return;}
+        if(id<0||!owner->freeDrumStrip(id)){hint.setText("Routing changed. Reopen to refresh.",dontSendNotification);return;}
         targets.push_back(id);
       }
       if(auto* box=findParentComponentOfClass<CallOutBox>())box->dismiss();
@@ -1428,6 +1550,8 @@ void chooseDrumOutputs(){
   if(!f->plugin||f->desc.name!="KingKDrums"||f->plugin->getBusCount(false)!=13){
     message="Select a compatible KingKDrums instrument.";return;
   }
+  if(lane().hiddenInstrument&&number(lane().bus)==0){message="Assign KKD to a numbered mixer channel before splitting.";return;}
+  if(drumBlock().size()!=12){message="KKD needs 12 empty mixer channels immediately after its parent.";return;}
   CallOutBox::launchAsynchronously(std::make_unique<DrumRoutes>(*this,f),getScreenBounds().withSizeKeepingCentre(1,1),nullptr);
 }
 void splitDrums(std::vector<int> targets={}) {
@@ -1437,12 +1561,11 @@ void splitDrums(std::vector<int> targets={}) {
     message="This kit already has mixer returns.";return;
   }
   if(targets.empty()){
-    const int first=drumBlock();
-    if(first<0){message="KKD needs 12 consecutive empty mixer channels.";return;}
-    for(int j=0;j<12;++j)targets.push_back(first+j);
+    targets=drumBlock();
+    if(targets.size()!=12){message="KKD needs 12 empty mixer channels immediately after its parent.";return;}
   }
   if(targets.size()!=12||std::set<int>(targets.begin(),targets.end()).size()!=12||
-     !std::all_of(targets.begin(),targets.end(),[this](int i){return drumTarget(i);})){
+     !std::all_of(targets.begin(),targets.end(),[this](int i){return freeDrumStrip(i);})){
     message="Routing changed. Choose twelve available inserts.";return;
   }
   remember();
@@ -1453,7 +1576,7 @@ void splitDrums(std::vector<int> targets={}) {
   auto f = s.front();
   if (f->plugin && f->split()) {
     rack->split = true;
-    lane().hiddenInstrument=false;
+    // Keep the instrument lane and its existing mixer assignment unchanged.
     ensureStrips(*std::max_element(targets.begin(),targets.end())+1);
     for (int j = 1; j < f->plugin->getBusCount(false); j++) {
       Lane t;

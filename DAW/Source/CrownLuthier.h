@@ -34,8 +34,8 @@ struct Luthier {
     g.drawImageTransformed(plate,AffineTransform::scale(ratio).translated(15-(bass?87:fixed()?146:139)*ratio,210-(bass?244:fixed()?255:252)*ratio));
     Colour cream(0xffead29f),dark(0xff151516),alloy(0xffb4b6b3);
     auto metal=[&](float x,float y,float w,float h,float radius=2.f){
-      ColourGradient m(Colour(0xff21212a),x,y,Colour(0xff393835),x+w*.2f,y+h,false);
-      m.addColour(.15,alloy);m.addColour(.27,Colours::white);m.addColour(.45,Colour(0xff474849));m.addColour(.76,Colour(0xffded8ca));
+      ColourGradient m(KksTheme::workspace(Colour(0xff21212a)),x,y,KksTheme::workspace(Colour(0xff393835)),x+w*.2f,y+h,false);
+      m.addColour(.15,alloy);m.addColour(.27,Colours::white);m.addColour(.45,KksTheme::workspace(Colour(0xff474849)));m.addColour(.76,Colour(0xffded8ca));
       g.setGradientFill(m);g.fillRoundedRectangle(x,y,w,h,radius);
       g.setColour(dark);g.drawRoundedRectangle(x,y,w,h,radius,.8f);
     };
@@ -64,7 +64,7 @@ struct Luthier {
     g.drawText("CROWN",int(u)+40,bass?219:202,80,17,Justification::centred);
     Path neck;neck.startNewSubPath(start,wire(count-1,start)-7);neck.lineTo(u,210-half);
     neck.lineTo(u,210+half);neck.lineTo(start,wire(0,start)+7);neck.closeSubPath();
-    g.setGradientFill(ColourGradient(Colour(0xff241813),start,160,Colour(0xff614334),start,246,false));g.fillPath(neck);
+    g.setGradientFill(ColourGradient(KksTheme::workspace(Colour(0xff241813)),start,160,Colour(0xff614334),start,246,false));g.fillPath(neck);
     {
       Graphics::ScopedSaveState guard(g);g.reduceClipRegion(neck);Random grain(6326);
       for(int i=0;i<450;i++){
@@ -93,15 +93,15 @@ struct Luthier {
     for(float x:{s+(bass?84.f:65.f),start-(bass?35.f:34.f)}){
       float y=wire(count-1,x)-14;
       ++parts.pickups;
-      g.setColour(Colour(0x90000000));g.fillRoundedRectangle(x-(bass?11:27),y+4,bass?26:58,420-2*y,5);
-      ColourGradient cover(Colour(0xff595759),x,y,dark,x+6,420-y,false);
-      cover.addColour(.12,Colour(0xff171616));cover.addColour(.84,Colour(0xff302f30));
+      g.setColour(KksTheme::workspace(Colour(0x90000000)));g.fillRoundedRectangle(x-(bass?11:27),y+4,bass?26:58,420-2*y,5);
+      ColourGradient cover(KksTheme::workspace(Colour(0xff595759)),x,y,dark,x+6,420-y,false);
+      cover.addColour(.12,KksTheme::workspace(Colour(0xff171616)));cover.addColour(.84,KksTheme::workspace(Colour(0xff302f30)));
       g.setGradientFill(cover);g.fillRoundedRectangle(x-(bass?13:29),y,bass?26:58,420-2*y,5);
       for(float sy:{y+6,414-y}){pin(x,sy,3);g.setColour(dark);g.drawLine(x-2,sy,x+2,sy,1);}
       g.setColour(alloy);g.drawRoundedRectangle(x-(bass?13:29),y,bass?26:58,420-2*y,5,1);
       for(int side:{-1,1}){
         float px=x+side*(bass?4:12);
-        if(!bass){g.setColour(Colour(0xff28282a));g.fillRoundedRectangle(px-11,y+5,22,410-2*y,8);}
+        if(!bass){g.setColour(KksTheme::workspace(Colour(0xff28282a)));g.fillRoundedRectangle(px-11,y+5,22,410-2*y,8);}
         for(int i=0;i<count;i++)pin(px,wire(i,px),bass?2.6f:3.7f);
       }
     }
@@ -128,7 +128,7 @@ struct Luthier {
       ++parts.saddles;
       float height=bass?16.f:10.f;
       metal(s-(fixed()?7:16),y-height*.5f,fixed()?14:29,height);
-      g.setColour(Colour(0xff323032));g.drawLine(s-5,y,s+6,y,2);
+      g.setColour(KksTheme::workspace(Colour(0xff323032)));g.drawLine(s-5,y,s+6,y,2);
       for(float offset:{-.28f,.28f})pin(s-3,y+height*offset,bass?2.4f:1.55f);
       if(bass)for(int j=0;j<5;j++)metal(s+13+j*1.8f,y-2,1.65f,4,.3f);
       if(!fixed())pin(s-(bass?24:44),y,5);
@@ -157,7 +157,7 @@ struct Luthier {
     if(muted)g.fillRoundedRectangle(saddle()+4,wire(i,saddle())-4,22,8,3);
     if(art==13)g.drawEllipse(x-10,y-10,20,20,2);
     g.setGradientFill(ColourGradient(c,x,y,c.withAlpha(0.f),x+21,y,true));g.fillEllipse(x-21,y-21,42,42);
-    g.setColour(Colours::white);g.fillEllipse(x-5,y-5,10,10);
+    g.setColour(KksTheme::workspace(Colours::white));g.fillEllipse(x-5,y-5,10,10);
   }
 };
 

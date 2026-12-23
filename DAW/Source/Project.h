@@ -1,6 +1,7 @@
 #pragma once
 #include "Host.h"
 #include "OutputGuard.h"
+#include "ImperialMaster.h"
 #include "Factory.h"
 #include "Session.h"
 #include <map>
@@ -53,6 +54,72 @@ struct ClipParams {
 #include "MixReading.h"
 #include "Comp.h"
 #include "CrownBands.h"
+// Optional sampler modulation. Missing properties retain legacy behavior.
+struct SamplerMod {
+  bool envelope=false,tempo=false,lfoTempo=false,global=false;
+  double delay=0,attack=0,hold=0,decay=0,sustain=1,release=0;
+  double attackCurve=0,decayCurve=0,releaseCurve=0;
+  double lfoDelay=0,lfoAttack=0,amount=0,rate=4;
+  int shape=0;
+  bool active()const{return envelope||amount!=0;}
+  double value(double t,double gate,double absolute,double bpm)const{
+    double scale=tempo?60./jmax(20.,bpm):1.;
+    double v=1.,d=delay*scale,a=attack*scale,h=hold*scale,dec=decay*scale,rel=release*scale;
+    if(envelope){
+      auto bend=[](double x,double curve){return std::pow(jlimit(0.,1.,x),std::exp2(jlimit(-2.,2.,curve)));};
+      auto held=[&](double x){
+        if(x<d)return 0.;
+        x-=d;if(x<a&&a>0)return bend(x/a,attackCurve);
+        x-=a;if(x<h)return 1.;
+        x-=h;if(x<dec&&dec>0)return 1.-(1.-sustain)*bend(x/dec,decayCurve);
+        return sustain;
+      };
+      v=t<gate?held(t):rel>0?held(gate)*(1.-bend((t-gate)/rel,releaseCurve)):0.;
+    }
+    if(amount!=0){
+      double unit=lfoTempo?60./jmax(20.,bpm):1.;
+      double x=jmax(0.,t-lfoDelay*unit),fade=lfoAttack>0?jmin(1.,x/(lfoAttack*unit)):1.;
+      double phase=(global?absolute:t)*rate/unit;
+      phase-=std::floor(phase);
+      double wave=shape==1?1.-4.*std::abs(phase-.5):shape==2?(phase<.5?1.:-1.):
+                  shape==3?2.*phase-1.:std::sin(MathConstants<double>::twoPi*phase);
+      if(t>=lfoDelay*unit)v+=amount*fade*wave;
+    }
+    return v;
+  }
+};
+struct SamplerAdvanced {
+  std::array<SamplerMod,5> mods;
+  double levelModX=0,levelModY=0,slide=0,gate=1,shift=0,swing=0;
+  double trackPan=0,trackX=0,trackY=0,mid=60;
+  double arpTime=.25,arpGate=.8,echoFeed=0,echoPan=0,echoX=0,echoY=0,echoPitch=0,echoTime=.25;
+  int voices=0,cut=0,cutBy=0,arp=0,arpRange=1,arpRepeat=1,chord=0,echoes=0;
+  bool mono=false,porta=false,fullPorta=false,cutSelf=false,arpSlide=false,ping=false,fat=false;
+};
+inline void readSamplerAdvanced(ValueTree c,SamplerAdvanced& s){
+  for(int i=0;i<5;i++){
+    auto& m=s.mods[i];String prefix="samplerMod"+String(i);
+    auto num=[&](const char* k,double v){return double(c.getProperty(Identifier(prefix+k),v));};
+    auto flag=[&](const char* k){return bool(c.getProperty(Identifier(prefix+k),false));};
+    m.envelope=flag("Env");m.tempo=flag("Tempo");m.lfoTempo=flag("LfoTempo");m.global=flag("Global");
+    m.delay=num("Delay",0);m.attack=num("Attack",0);m.hold=num("Hold",0);
+    m.decay=num("Decay",0);m.sustain=num("Sustain",1);m.release=num("Release",0);
+    m.attackCurve=num("AttackCurve",0);m.decayCurve=num("DecayCurve",0);m.releaseCurve=num("ReleaseCurve",0);
+    m.lfoDelay=num("LfoDelay",0);m.lfoAttack=num("LfoAttack",0);
+    m.amount=num("Amount",0);m.rate=num("Rate",4);m.shape=int(num("Shape",0));
+  }
+  auto n=[&](const char* k,double v){return double(c.getProperty(Identifier(String("sampler")+k),v));};
+  auto f=[&](const char* k){return bool(c.getProperty(Identifier(String("sampler")+k),false));};
+  s.levelModX=n("LevelX",0);s.levelModY=n("LevelY",0);s.slide=n("Slide",0);s.gate=n("Gate",1);
+  s.shift=n("Shift",0);s.swing=n("Swing",0);s.trackPan=n("TrackPan",0);s.trackX=n("TrackX",0);
+  s.trackY=n("TrackY",0);s.mid=n("Mid",60);s.arpTime=n("ArpTime",.25);s.arpGate=n("ArpGate",.8);
+  s.echoFeed=n("EchoFeed",0);s.echoPan=n("EchoPan",0);s.echoX=n("EchoX",0);s.echoY=n("EchoY",0);
+  s.echoPitch=n("EchoPitch",0);s.echoTime=n("EchoTime",.25);
+  s.voices=int(n("Voices",0));s.cut=int(n("Cut",0));s.cutBy=int(n("CutBy",0));s.arp=int(n("Arp",0));
+  s.arpRange=int(n("ArpRange",1));s.arpRepeat=int(n("ArpRepeat",1));s.chord=int(n("Chord",0));s.echoes=int(n("Echoes",0));
+  s.mono=f("Mono");s.porta=f("Porta");s.fullPorta=f("FullPorta");s.cutSelf=f("CutSelf");
+  s.arpSlide=f("ArpSlide");s.ping=f("Ping");s.fat=f("Fat");
+}
 struct Lane {
   bool hiddenInstrument=false;
   bool kitMainMuted=false; // Legacy split: mute applied only to VST output pair zero.
@@ -90,9 +157,15 @@ struct Lane {
   }
   float ramp = 0, wet = 0, clipGain = 0;
   bool reverse = false;
+  int sampleDeclickMode=-1;
+  bool sampleLoop=false,samplePingPong=false;
+  double sampleCrossfade=0;
   bool sampleAdsr=false;
   double attack=0,decay=0,sustain=1,release=0,sampleFilterHz=0,sampleResonance=.707;
   int sampleFilterType=-1;
+  SamplerAdvanced sampler;
+  ValueTree clipSampler; // Optional per-clip sampler settings, copied on edit.
+  std::array<Audio,2> modFilters;
   std::shared_ptr<Rack> rack = std::make_shared<Rack>();
   File file;
   Audio data;
@@ -155,19 +228,57 @@ inline void prepareSampleFilter(Lane& l){
   l.data=filtered;l.analyse();
 }
 inline void applyBeatSample(ValueTree c, Lane& l) {
+  readSamplerAdvanced(c,l.sampler);
   if(!c.getProperty("sampleEdited",false)||!l.data)return;
   l.offset=jlimit(0.,l.duration(),double(c.getProperty("sampleStart",0.)));
   double end=double(c.getProperty("sampleEnd",0.));
+  double threshold=jlimit(0.,100.,double(c.getProperty("sampleTrim",0.)))*.01;
+  if(threshold>0&&l.sourcePeak>0){
+    float gate=float(l.sourcePeak*threshold);int first=0,last=l.data->getNumSamples();
+    while(first<last&&l.data->getMagnitude(first,1)<gate)++first;
+    while(last>first&&l.data->getMagnitude(last-1,1)<gate)--last;
+    l.offset=jmax(l.offset,double(first)/l.rate);
+    if(end<=0)end=double(last)/l.rate;
+  }
   l.reverse=bool(c.getProperty("sampleReverse",false));
   l.edit.normal=bool(c.getProperty("sampleNormal",false));
-  l.edit.pitch=jlimit(-24.,24.,double(c.getProperty("samplePitch",0.)));
+  l.sampleLoop=bool(c.getProperty("sampleLoop",false));
+  l.samplePingPong=bool(c.getProperty("samplePingPong",false));
+  l.sampleCrossfade=jmax(0.,double(c.getProperty("sampleCrossfade",0.)));
+  l.sampleDeclickMode=int(c.getProperty("sampleDeclickMode",-1));
+  bool dc=bool(c.getProperty("sampleDC",false)),invert=bool(c.getProperty("sampleInvert",false)),
+       swap=bool(c.getProperty("sampleSwap",false)),fade=bool(c.getProperty("sampleStereoFade",false));
+  if(dc||invert||swap||fade){
+    auto processed=std::make_shared<Buffer>(*l.data);int n=processed->getNumSamples(),ch=processed->getNumChannels();
+    if(dc)for(int k=0;k<ch;k++){
+      auto* p=processed->getWritePointer(k);double mean=0;for(int i=0;i<n;i++)mean+=p[i];
+      mean/=jmax(1,n);for(int i=0;i<n;i++)p[i]-=float(mean);
+    }
+    if(invert)processed->applyGain(-1.f);
+    if(ch>=2&&(swap||fade)){
+      auto* lft=processed->getWritePointer(0);auto* rgt=processed->getWritePointer(1);
+      for(int i=0;i<n;i++){if(swap)std::swap(lft[i],rgt[i]);
+        if(fade){float u=float(i)/jmax(1,n-1);lft[i]*=1-u;rgt[i]*=u;}}
+    }
+    l.data=processed;l.analyse();
+  }
+  l.edit.pitch=bool(c.getProperty("samplerMainPitch",true))?
+    jlimit(-24.,24.,double(c.getProperty("samplePitch",0.)))+double(c.getProperty("samplerFine",0.))*.01:0.;
   l.fadeIn=jmax(0.,double(c.getProperty("sampleFadeIn",0.)));
   l.fadeOut=jmax(0.,double(c.getProperty("sampleFadeOut",0.)));
+  if(l.sampleLoop&&l.sampleCrossfade>0){
+    l.fadeIn=jmax(l.fadeIn,l.sampleCrossfade);l.fadeOut=jmax(l.fadeOut,l.sampleCrossfade);
+  }
   // Short declick fades are independent of the user-drawn fades.
   int declick=jlimit(0,3,int(c.getProperty("sampleDeclick",0)));
   const double declickTimes[]={0.,.002,.005,.010};
-  l.fadeIn=jmax(l.fadeIn,declickTimes[declick]);
-  l.fadeOut=jmax(l.fadeOut,declickTimes[declick]);
+  if(l.sampleDeclickMode>=0){
+    const double in[]={0.,.001,.001,.004,.010,.020},out[]={.002,.002,.002,.004,.010,.020};
+    int mode=jlimit(0,5,l.sampleDeclickMode);
+    l.fadeIn=jmax(l.fadeIn,in[mode]);l.fadeOut=jmax(l.fadeOut,out[mode]);
+  }else{
+    l.fadeIn=jmax(l.fadeIn,declickTimes[declick]);l.fadeOut=jmax(l.fadeOut,declickTimes[declick]);
+  }
   l.sampleAdsr=bool(c.getProperty("sampleEnv",false));
   l.attack=jmax(0.,double(c.getProperty("sampleAttack",0.)));
   l.decay=jmax(0.,double(c.getProperty("sampleDecay",0.)));
@@ -178,16 +289,38 @@ inline void applyBeatSample(ValueTree c, Lane& l) {
     l.edit.autoPan=l.edit.trem;l.edit.trem=0;
   }
   l.edit.hz=jlimit(.1,20.,double(c.getProperty("sampleRate",4.)));
-  l.edit.stretch=jlimit(.25,4.,double(c.getProperty("sampleStretch",1.)));
+  l.edit.stretch=jlimit(.25,4.,double(c.getProperty("sampleStretch",1.))*double(c.getProperty("sampleMultiplier",1.)));
   l.edit.rateStretch=bool(c.getProperty("sampleRateStretch",false));
   if(end>0)l.trim=jmax(1./l.rate,(jmin(end,l.duration())-l.offset)/l.ratio());
   if(bool(c.getProperty("sampleFilter",false))){
     l.sampleFilterHz=jlimit(20.,20000.,double(c.getProperty("sampleCutoff",12000.)));
     l.sampleFilterType=int(c.getProperty("sampleFilterType",-1));
     l.sampleResonance=double(c.getProperty("sampleResonance",.707));
+    bool mod=l.sampler.mods[2].active()||l.sampler.mods[3].active()||
+             l.sampler.levelModX!=0||l.sampler.levelModY!=0||l.sampler.trackX!=0||l.sampler.trackY!=0||
+             l.sampler.echoX!=0||l.sampler.echoY!=0;
+    if(mod){
+      for(int i=0;i<2;i++){
+        Lane f=l;f.sampleFilterHz=jlimit(20.,20000.,l.sampleFilterHz*(i?2.:.5));
+        f.sampleResonance=jlimit(.5,10.,l.sampleResonance*(i?2.:.5));
+        prepareSampleFilter(f);l.modFilters[i]=f.data;
+      }
+    }
     prepareSampleFilter(l);
   }
   if(l.edit.normal)l.analyse();
+}
+inline void prepareClipSampler(Lane& lane, const Lane& raw) {
+  if(!lane.clipSampler.isValid()||!raw.data)return;
+  Lane processed=raw;
+  processed.sampleFilterHz=0;processed.sampleFilterType=-1;processed.sampleResonance=.707;
+  auto settings=lane.clipSampler.createCopy();
+  settings.setProperty("sampleEdited",true,nullptr);
+  processed.modFilters={};
+  applyBeatSample(settings,processed);
+  lane.data=processed.data;lane.modFilters=processed.modFilters;lane.sampler=processed.sampler;
+  lane.sampleFilterHz=processed.sampleFilterHz;lane.sampleFilterType=processed.sampleFilterType;
+  lane.sampleResonance=processed.sampleResonance;
 }
 struct Instance {
   String pattern;
@@ -220,8 +353,16 @@ struct Envelope {
     return a->y+(b->y-a->y)*u;
   }
 };
+#include "TempoMap.h"
 #include "MixRecall.h"
+struct BrowserProjectState {
+  bool saved=false, visible=true, plugins=true, thumbnails=true;
+  int width=206, scroll=0;
+  StringArray expanded, folded;
+  String query;
+};
 struct Song {
+  BrowserProjectState browser;
   MixRecall suite;
   bool switchNative(bool on){
     if(suite.nativeMoves.empty())return true;
@@ -387,6 +528,14 @@ struct Library {
     auto snapshotDoc=std::make_unique<XmlElement>("KINGK_SESSION");
     auto& doc=*snapshotDoc;
     doc.setAttribute("schema", 4);
+    if(song.browser.saved){
+      auto& b=song.browser;auto* x=doc.createNewChildElement("VisualBrowser");
+      x->setAttribute("visible",b.visible);x->setAttribute("plugins",b.plugins);
+      x->setAttribute("thumbnails",b.thumbnails);x->setAttribute("width",b.width);
+      x->setAttribute("scroll",b.scroll);x->setAttribute("query",b.query);
+      for(auto& v:b.expanded)x->createNewChildElement("Expanded")->setAttribute("key",v);
+      for(auto& v:b.folded)x->createNewChildElement("Folded")->setAttribute("key",v);
+    }
     for (auto &[index, r] : song.playlist) {
       auto e = doc.createNewChildElement("PlaylistRow");
       e->setAttribute("index", index);
@@ -443,6 +592,7 @@ struct Library {
     doc.setAttribute("limCeiling",song.guard.ceiling);
     doc.setAttribute("limAttack",song.guard.attack);
     doc.setAttribute("limRelease",song.guard.release);
+    doc.setAttribute("imperialMaster",song.guard.imperialState);
     doc.setAttribute("click", int(song.click));
     doc.setAttribute("loop", int(song.loop));
     for (auto &l : song.lanes) {
@@ -450,6 +600,7 @@ struct Library {
       t->setAttribute("autoLabel",l.autoLabel);
       t->setAttribute("name", l.name);
       l.sound.save(*t);
+      if(l.clipSampler.isValid())if(auto xml=l.clipSampler.createXml())t->addChildElement(xml.release());
       if(l.printed)t->setAttribute("freeze",l.printPath.getFullPathName());
       t->setAttribute("align",l.alignSamples);t->setAttribute("keySource",l.keySource);l.comp.save(*t);l.crown.save(*t);l.eq.save(*t);t->setAttribute("compression",l.compression);
       t->setAttribute("kind", l.kind);
@@ -569,13 +720,21 @@ struct Library {
       return false;
     Song song;
     song.title = doc->getStringAttribute("title", f.getFileNameWithoutExtension());
+    if(auto* x=doc->getChildByName("VisualBrowser")){
+      auto& b=song.browser;b.saved=true;b.visible=x->getBoolAttribute("visible",true);
+      b.plugins=x->getBoolAttribute("plugins",true);b.thumbnails=x->getBoolAttribute("thumbnails",true);
+      b.width=jlimit(116,540,x->getIntAttribute("width",206));b.scroll=jmax(0,x->getIntAttribute("scroll"));
+      b.query=x->getStringAttribute("query");
+      for(auto* v:x->getChildWithTagNameIterator("Expanded"))b.expanded.add(v->getStringAttribute("key"));
+      for(auto* v:x->getChildWithTagNameIterator("Folded"))b.folded.add(v->getStringAttribute("key"));
+    }
     auto num = [](XmlElement &e, String key, double a, double b, double fallback) {
       auto v = e.getDoubleAttribute(key, fallback);
       return std::isfinite(v) ? jlimit(a, b, v) : fallback;
     };
     for(auto e:doc->getChildWithTagNameIterator("Envelope")){
       Envelope a;a.rack=e->getStringAttribute("rack");a.name=e->getStringAttribute("label");
-      a.row=jlimit(0,511,e->getIntAttribute("row"));a.kind=jlimit(0,4,e->getIntAttribute("kind"));a.plugin=e->getStringAttribute("insert");a.parameter=e->getStringAttribute("parameter");a.native=e->getIntAttribute("native",-1);
+      a.row=jlimit(0,511,e->getIntAttribute("row"));a.kind=jlimit(0,6,e->getIntAttribute("kind"));a.plugin=e->getStringAttribute("insert");a.parameter=e->getStringAttribute("parameter");a.native=e->getIntAttribute("native",-1);
       a.mute=e->getBoolAttribute("mute");a.curve=jlimit(0,2,e->getIntAttribute("curve"));
       a.start=num(*e,"start",0,864000,0);a.duration=num(*e,"duration",.001,864000,4);
       a.points.clear();
@@ -608,6 +767,7 @@ struct Library {
     }
     song.comp.read(*doc);song.crown.read(*doc);song.eq.read(*doc);song.width=float(num(*doc,"stereoWidth",0,2,1));song.glue=float(num(*doc,"glue",0,1,0));
     song.guard={doc->getBoolAttribute("limiter",false),float(num(*doc,"limInput",-18,18,0)),float(num(*doc,"limThreshold",-24,0,-1)),float(num(*doc,"limCeiling",-12,0,-1)),float(num(*doc,"limAttack",.1,4,.6)),float(num(*doc,"limRelease",10,1000,110))};
+    song.guard.imperialState=doc->getStringAttribute("imperialMaster");
     song.inPoint = num(*doc, "loopIn", 0, 864000, 0);
     song.outPoint = num(*doc, "loopOut", 0, 864000, 0);
     for (auto m : doc->getChildWithTagNameIterator("Marker"))
@@ -650,6 +810,7 @@ struct Library {
       l.mixerTint=readTint(t->getStringAttribute("mixTint"));
       l.colour = jlimit(0, 5, t->getIntAttribute("colour"));
       l.sound.read(*t);
+      if(auto* x=t->getChildByName("ClipSampler"))l.clipSampler=ValueTree::fromXml(*x);
       l.alignSamples=jlimit(0,8192,t->getIntAttribute("align"));l.keySource=t->getStringAttribute("keySource");l.comp.read(*t);l.crown.read(*t);l.eq.read(*t);l.compression=float(num(*t,"compression",0,1,0));
       l.kind = t->getStringAttribute("kind", "audio");
       l.hiddenInstrument=t->getBoolAttribute("hiddenInstrument");
@@ -710,7 +871,8 @@ struct Library {
       }
       l.file = path.isEmpty()?File(source):resolveMedia(f,path,source);
       read(l);
-      prepareSampleFilter(l);
+      if(l.clipSampler.isValid()){Lane raw=l;prepareClipSampler(l,raw);}
+      else prepareSampleFilter(l);
       song.lanes.push_back(std::move(l));
     }
     for(auto& l:song.lanes)if(l.kind=="return"&&l.bus.isEmpty()&&l.parent.isNotEmpty())

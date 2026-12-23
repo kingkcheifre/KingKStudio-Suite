@@ -54,7 +54,7 @@ struct Suggestions final:ListBoxModel {
     if(s.chosen[i]){g.drawLine(18,31,23,37,2);g.drawLine(23,37,32,26,2);}
     g.setFont(Font(16.f,Font::bold));g.drawFittedText(name,50,6,202,24,Justification::centredLeft,1);
     g.setColour(s.soft);g.setFont(Font(14.f));g.drawText(role,50,31,200,22,Justification::centredLeft);
-    g.setColour(Colours::white);g.drawFittedText(why,260,4,w-275,23,Justification::centredLeft,1);
+    g.setColour(KksTheme::workspace(Colours::white));g.drawFittedText(why,260,4,w-275,23,Justification::centredLeft,1);
     g.setColour(s.gold);g.drawFittedText(values,260,26,w-275,h-32,Justification::centredLeft,2);
   }
   void listBoxItemClicked(int i,const MouseEvent& e)override{

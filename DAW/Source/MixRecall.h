@@ -69,10 +69,10 @@ struct MixPoint {
   }
 };
 struct MixRecall {
-  int engineerRow=0,studioRow=8;
-  bool engineerOn=true,studioOn=true;
+  int engineerRow=-1,studioRow=-1;
+  bool engineerOn=false,studioOn=false;
   bool engineerApproved=false;
-  bool centralMaster=true;
+  bool centralMaster=false;
   std::set<String> protectedRacks;
   std::vector<NativeControl> nativeMoves;
   float level[2]{};
@@ -93,7 +93,11 @@ struct MixRecall {
   }
   void read(XmlElement& doc){
     *this={};auto* x=doc.getChildByName("MixRecall");
-    if(!x){engineerRow=studioRow=-1;centralMaster=false;return;}
+    if(!x){
+      // Projects predating MixRecall used the central mastering path by default.
+      engineerRow=studioRow=-1;centralMaster=false;
+      engineerOn=studioOn=true;return;
+    }
     engineerRow=jlimit(-1,10,x->getIntAttribute("engineer"));studioRow=jlimit(-1,10,x->getIntAttribute("master"));
     engineerOn=x->getBoolAttribute("mixOn",true);studioOn=x->getBoolAttribute("masterOn",true);
     engineerApproved=x->getBoolAttribute("engineerApproved",false);

@@ -31,7 +31,7 @@ struct Ruler final:Component{
   void paint(Graphics& g)override{
     auto& d=ui.d;auto end=jmax(.001,d.song.end());auto pos=d.engine.cursor.load();
     auto x=[&](double t){return float(getWidth()*jlimit(0.,1.,t/end));};
-    g.setColour(Colour(0xff303947));g.fillRoundedRectangle(0,9,float(getWidth()),14,4);
+    g.setColour(KksTheme::workspace(Colour(0xff303947)));g.fillRoundedRectangle(0,9,float(getWidth()),14,4);
     g.setColour(ui.gold.withAlpha(.45f));
     if(d.hasPlaybackRange())g.fillRect(x(d.song.inPoint),6.f,x(d.song.outPoint)-x(d.song.inPoint),20.f);
     g.setColour(ui.gold);g.fillRect(x(pos)-1,2.f,3.f,28.f);

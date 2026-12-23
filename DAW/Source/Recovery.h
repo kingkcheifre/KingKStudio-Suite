@@ -44,6 +44,7 @@ void recoveryTick(){
     now-autosaved<uint32(60000*autosaveMinutes)||Desktop::getInstance().getMainMouseSource().isDragging())return;
  autosaved=now;
  auto target=recoveryTarget();
+ captureBrowserState();
  auto doc=lib.snapshot(song,target);
  doc->setAttribute("recoveryOf",session==File()?unsavedId:session.getFullPathName());
  recovery=std::make_unique<RecoveryWrite>(target,std::move(doc));

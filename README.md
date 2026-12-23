@@ -1,42 +1,30 @@
-# KingKStudio Suite v2.0.39 — The Crown Update
+# KingKStudio 3
 
-A Windows x64 production workspace for recording, arranging, programming drums and mixing with the KingK and Crown suites.
+KingKStudio 3 is a free, versatile digital audio workstation for producing music across genres. Its 3.0 interface brings an HD workspace, adaptive mixing and a more flexible sequencing workflow together.
 
-[Download Windows installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/KingKStudio-Suite-V2.0.39.exe) · [Matching source](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/KingKStudio-Suite-V2.0.39-Source.zip) · [SHA-256](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/SHA256SUMS.txt)
+![KingKStudio 3 workspace](docs/kingkstudio3/gallery/screenshots/workspace/kingkstudio3-workspace-hero.png)
 
-![KingKStudio workspace](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Workspace.png)
+## Download
 
-## Feature Showcase
+[Download Windows x64 installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0/KingKStudio-3.0-Windows-Setup.exe) · [Matching source](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0/KingKStudio-3.0-Source.zip) · [SHA-256 checksums](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0/SHA256SUMS.txt) · [Official release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v3.0)
 
-![Royal Suite](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Royal-Suite.png)
+## Explore the update
 
-![Royal and Crown FX](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Royal-and-Crown-FX.png)
+- [Release notes](RELEASE-3.0.md)
+- [Screenshot gallery](docs/kingkstudio3/gallery/README.md)
+- [Feature coverage](docs/kingkstudio3/FEATURE-COVERAGE.md)
 
-### Editing and navigation
+The adaptive Mixer provides integrated channel insert racks, live EQ and Compact, Standard and Wide views. The Beat Map keeps its step cells fixed in size as the rack expands. The Visual Browser displays effect names and thumbnails together.
 
-![Piano Roll](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Piano-Roll.png)
-[Tools](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Piano-Tools.png) · [Playlist tools](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Playlist-Tools.png) · [Clip actions](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Project-Audio-Unique.png) · [Mixer menu](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Mixer-Context.png)
+## Installation
 
-### Crown engineering
+On Windows x64, download the official installer and checksum file. Compare the installer SHA-256 with the entry in SHA256SUMS.txt. Save your work and close KingKStudio before running Setup. Keep backups of personal projects, recordings, presets and custom samples.
 
-![Engineer review](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Crown-Engineer-Review.png)
-![Master preview](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Crown-Master-Preview.png)
+After installation, select your audio device in Audio setup. Third-party plugins require their own installation and licenses.
 
-### Plugin hosting and samples
+## Licensing and support
 
-![Hosted plugin](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Wrapper-hosted.png)
-[Native wrapper](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Wrapper-native.png) · [Plugin menu](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Wrapper-menu.png) · [Wrapper settings](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Wrapper-settings.png)
+The application source is distributed under AGPL-3.0-only. Bundled components and assets retain their respective terms. See LICENSE, COPYRIGHT.md, TRADEMARKS.md and Notices/THIRD-PARTY-NOTICES.md in the source distribution.
 
-![Sample editor](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Sample-1.png)
-[Envelope and filter](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Sample-2.png) · [Sample settings](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Sample-3.png)
+Report issues through the [official repository](https://github.com/kingkcheifre/KingKStudio-Suite/issues). Include the application version, audio device details and steps to reproduce the issue.
 
-### Learning Center
-
-![Learning Center](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Learning-Center.png)
-[Interactive mixer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Learning-Mixer.png) · [Panning](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Learning-Panning.png) · [Wrapper lesson](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Learning-Wrapper.png) · [Expand Your Studio](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v2.0.39/Expand-Your-Studio.png)
-
-## Getting started
-
-Install the suite, open Audio setup, and select your device. Use headphones before enabling monitoring. Add a sound in the Beat Rack, write notes in Piano Roll and place patterns or audio in the Playlist. Use the Mixer for level, routing and effects. The Learning Center includes 15 chapters and 127 lessons with isolated visual demonstrations.
-
-See [installation](INSTALL.md), [changes](CHANGELOG.md), [limitations](LIMITATIONS.md), [feature showcase](GALLERY.md) and [third-party notices](THIRD-PARTY-NOTICES.md). The original software is AGPL-3.0-only. The KingKStudio name and Crown mark have separate terms in TRADEMARKS.md. Third-party materials retain their respective licenses.

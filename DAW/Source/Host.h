@@ -8,12 +8,13 @@ using namespace juce;
 struct Clock : AudioPlayHead {
   PositionInfo info;
   Optional<PositionInfo> getPosition() const override { return info; }
-  void update(double pos, double rate, double bpm, bool play, int beats = 4, int unit = 4) {
+  void update(double pos, double rate, double bpm, bool play, int beats = 4, int unit = 4,
+              double musicalSeconds = -1, double baseBpm = 0) {
     info.setTimeSignature(AudioPlayHead::TimeSignature{beats, unit});
     info.setBpm(bpm);
     info.setTimeInSeconds(pos);
     info.setTimeInSamples(int64(pos * rate + .5));
-    info.setPpqPosition(pos * bpm / 60);
+    info.setPpqPosition((musicalSeconds>=0?musicalSeconds*baseBpm:pos*bpm)/60);
     info.setIsPlaying(play);
   }
 };
@@ -26,8 +27,9 @@ struct Native : DocumentWindow, private Timer {
     skin.theme(Suite::read("KingKStudio DAW",0));setLookAndFeel(&skin);
     setUsingNativeTitleBar(false);setTitleBarHeight(30);
     setResizable(e->isResizable(), false);
+    e->setScaleFactor(2.f/3.f);
     setContentOwned(e, true);
-    centreWithSize(getWidth(), getHeight());
+    centreWithSize(roundToInt(e->getWidth()*2.f/3.f),roundToInt(e->getHeight()*2.f/3.f)+30);
     setVisible(true);startTimerHz(4);
   }
   ~Native()override{stopTimer();setLookAndFeel(nullptr);}

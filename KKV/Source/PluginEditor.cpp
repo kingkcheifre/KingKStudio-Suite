@@ -10,7 +10,7 @@ struct Skin:Suite::Style {
   float cx=x+w*.5f;g.setColour(well);g.fillRoundedRectangle(cx-4,y,8,h,4);
   g.setColour(accent);g.fillRect(cx-1,v,2.f,jmax(0.f,y+h-v));
   for(int i=0;i<27;i++){g.setColour(muted.darker());g.fillRect(cx-21,y+h*i/26.f,i%3?7.f:12.f,1.f);}
-  ColourGradient cap(white,cx,v-18,steel,cx,v+18,false);cap.addColour(.22,Colour(0xff737380));cap.addColour(.7,Colour(0xffc2c3ce));
+  ColourGradient cap(white,cx,v-18,steel,cx,v+18,false);cap.addColour(.22,KksTheme::workspace(Colour(0xff737380)));cap.addColour(.7,Colour(0xffc2c3ce));
   g.setGradientFill(cap);g.fillRoundedRectangle(cx-16,v-18,32,36,3);
   g.setColour(well);g.fillRect(cx-16,v-3,32.f,6.f);g.setColour(accent);g.fillRect(cx-16,v-1,32.f,2.f);
  }
@@ -59,7 +59,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
  TextButton *ab=nullptr,*on=nullptr;
  int startBin=-1,endBin=0,initialShift=0,basePitch=48;
  int partPage=0;
- int active=Pitch,theme=3,monitor=0,drag=-1,hover=-1,edit=-1,lastRevision=-1;
+ int active=Pitch,theme=3,monitor=0,drag=-1,hover=-1,edit=-1,lastRevision=-1,appearanceTick=0;
  bool simple=false;
  bool alternate=false,dragging=false;
  float meters[5]{},peak[2]{};
@@ -68,7 +68,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
  Suite::PresetBank bankMenu;
  Panel(Processor& processor):p(processor){
   bankMenu.attach(p,*this,"KingKVox",{318,671,119,27},[this]{later();});
-  theme=Suite::read("KingKVox",3);
+  theme=KksTheme::resolve(Suite::pref("KingKVox"),Suite::read("KingKStudio DAW",0),3);
   skin.theme(theme);setLookAndFeel(&skin);
   Random rnd(325);
   for(int y=0;y<120;y++){int k=rnd.nextInt(9);for(int x=0;x<160;x++){
@@ -99,7 +99,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
  void dial(String id,Rect r,bool fader=false){
   auto s=put(new Slider,r);s->setName(id);s->setTooltip(p.parameters.getParameter(id)->getName(60)+" • Shift for fine adjustment, double-click to reset");s->setSliderStyle(fader?Slider::LinearVertical:Slider::RotaryHorizontalVerticalDrag);
   s->setTextBoxStyle(Slider::TextBoxBelow,false,jmin(86,r.getWidth()-3),21);
-  s->setColour(Slider::textBoxOutlineColourId,Colour(0xff474753));
+  s->setColour(Slider::textBoxOutlineColourId,KksTheme::workspace(Colour(0xff474753)));
   auto* a=p.parameters.getParameter(id);
   s->setDoubleClickReturnValue(true,a->convertFrom0to1(a->getDefaultValue()));
   s->addMouseListener(this,true);
@@ -207,9 +207,11 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
   ab=button(alternate?"B  /  A":"A  /  B",{710,18,65,34},[this]{auto now=p.snapshot();p.restore(compare);compare=now;alternate=!alternate;later();},alternate);
   button("Undo",{781,18,59,34},[this]{history(true);});
   button("Redo",{846,18,59,34},[this]{history(false);});
-  themes=put(new ComboBox,{924,18,139,34});themes->addItemList(Suite::themes(),1);themes->setTooltip("Interface theme");
-  themes->setSelectedItemIndex(theme,dontSendNotification);
-  themes->onChange=[this]{theme=themes->getSelectedItemIndex();skin.theme(theme);Suite::save("KingKVox",theme);sendLookAndFeelChange();later();};
+  themes=put(new ComboBox,{924,18,139,34});
+  KksTheme::bind(*themes,Suite::pref("KingKVox"),3,[this]{
+    theme=KksTheme::resolve(Suite::pref("KingKVox"),Suite::read("KingKStudio DAW",0),3);
+    skin.theme(theme);sendLookAndFeelChange();later();
+  });
   toggle("fxEnabled","FX ON",{1073,18,89,34});
   dial("input",{16,386,88,124});dial("output",{1070,137,94,373},true);
   button("Artist styles",{136,244,155,30},[this]{browseStyles();});
@@ -354,6 +356,9 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
   drag=hover=-1;dragging=false;later();
  }
  void timerCallback()override{
+  if(++appearanceTick>=30){appearanceTick=0;
+   int t=KksTheme::resolve(Suite::pref("KingKVox"),Suite::read("KingKStudio DAW",0),3);
+   if(t!=theme){theme=t;skin.theme(t);sendLookAndFeelChange();repaint();}}
   if(observing){
    auto gain=p.inputPeak.load();
    if(gain>.002f){
@@ -392,7 +397,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
   g.setColour(ink);g.setFont(skin.font(height,title));g.drawFittedText(text,r,align,1,.72f);
  }
  void box(Graphics& g,Rect r,Colour col,float radius=6){
-  g.setColour(col);g.fillRoundedRectangle(r.toFloat(),radius);g.setGradientFill(ColourGradient(Colour(0xff60616c),0,r.getY(),Colour(0xff32323b),0,r.getBottom(),false));g.drawRoundedRectangle(r.toFloat().reduced(.5f),radius,1);
+  g.setColour(col);g.fillRoundedRectangle(r.toFloat(),radius);g.setGradientFill(ColourGradient(KksTheme::workspace(Colour(0xff60616c)),0,r.getY(),KksTheme::workspace(Colour(0xff32323b)),0,r.getBottom(),false));g.drawRoundedRectangle(r.toFloat().reduced(.5f),radius,1);
  }
  void bolt(Graphics& g,int x,int y){
   g.setGradientFill(ColourGradient(muted,x-5,y-5,well,x+4,y+4,false));g.fillEllipse(x-5,y-5,10,10);g.setColour(well);g.drawLine(x-2,y+2,x+2,y-2,1.5f);
@@ -400,8 +405,8 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
  void graph(Graphics& g){
   auto r=plot();auto a=skin.accent;
   Graphics::ScopedSaveState saved(g);g.reduceClipRegion(r.expanded(6));
-  for(int j=0;j<=12;j++){g.setColour(Colour(0xff262633));g.drawVerticalLine(r.getX()+r.getWidth()*j/12,r.getY(),r.getBottom());}
-  for(int j=0;j<=6;j++){g.setColour(Colour(0xff252531));g.drawHorizontalLine(r.getY()+r.getHeight()*j/6,r.getX(),r.getRight());}
+  for(int j=0;j<=12;j++){g.setColour(KksTheme::workspace(Colour(0xff262633)));g.drawVerticalLine(r.getX()+r.getWidth()*j/12,r.getY(),r.getBottom());}
+  for(int j=0;j<=6;j++){g.setColour(KksTheme::workspace(Colour(0xff252531)));g.drawHorizontalLine(r.getY()+r.getHeight()*j/6,r.getX(),r.getRight());}
   if(monitor==4){
     auto& f=p.phrase;int size=f.count,lo=127,hi=0;
     for(int i=0;i<size;i++)if(auto k=f.note(i)){lo=jmin(lo,k);hi=jmax(hi,k);}
@@ -467,7 +472,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
  }
  void paint(Graphics& g)override{
   auto a=skin.accent;g.fillAll(base);
-  g.setGradientFill(ColourGradient(Colour(0xff24242c),0,0,base,0,70,false));g.fillRect(0,0,1180,68);
+  g.setGradientFill(ColourGradient(KksTheme::workspace(Colour(0xff24242c)),0,0,base,0,70,false));g.fillRect(0,0,1180,68);
   skin.brand(g,"VOX","Vocal Processor");
   g.setColour(a);g.fillRect(0,68,1180,2);
   box(g,{119,82,942,240},well);
@@ -498,7 +503,7 @@ struct KingKVoxAudioProcessorEditor::Panel final:Component,Timer{
   }
   label(g,p.hostBpm>0?"HOST    "+String(p.hostBpm.load(),1)+" BPM":"LOCAL    "+String(p.val("bpm"),0)+" BPM",{858,298,184,17},13,muted);
   for(int j=0;j<2;j++){
-   int x=j?1069:10;box(g,{x,82,101,454},Colour(0xff1c1c24));
+   int x=j?1069:10;box(g,{x,82,101,454},KksTheme::workspace(Colour(0xff1c1c24)));
    label(g,j?"OUTPUT":"INPUT",{x+2,96,96,25},17,white,true);
    int steps=j?52:40;
    for(int i=0;i<steps;i++){

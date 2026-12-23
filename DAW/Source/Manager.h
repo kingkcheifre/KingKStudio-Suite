@@ -174,7 +174,7 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
       i++;
     }
     table.setRowHeight(25);
-    table.setColour(ListBox::backgroundColourId, Colour(0xff15161d));
+    table.setColour(ListBox::backgroundColourId, KksTheme::workspace(Colour(0xff15161d)));
     query.onTextChange = [this] { refresh(); };
     paths.onChange = [this] { updatePath(); if(filter.getSelectedId()==6)refresh(); };
     add.onClick = [this] {
@@ -405,7 +405,7 @@ struct Manager09 : Component, TableListBoxModel, private Timer {
     paths.setBounds(11,11,getWidth()-22,28);
     table.setBounds(r);
   }
-  void paint(Graphics &g) override { Suite::Style::finish(g,getLocalBounds().toFloat(),Colour(0xff171820),5); }
+  void paint(Graphics &g) override { Suite::Style::finish(g,getLocalBounds().toFloat(),KksTheme::workspace(Colour(0xff171820)),5); }
 };
 String managerStatus;
 std::unique_ptr<Manager09> manager;

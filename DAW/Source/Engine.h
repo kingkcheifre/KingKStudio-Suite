@@ -25,7 +25,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       data[i%size]=x;write.store(i+1,std::memory_order_release);
     }
   } feed;
-  OutputGuard guardFX;
+  ImperialMaster guardFX;
   GuardSettings guardConfig;
   std::atomic<float> reduction{0};
   Buffer sum{2, 512};
@@ -51,7 +51,8 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   float master = 1;
   int numerator = 4, denominator = 4;
   int input = 0, mode = 0;
-  std::atomic<double> cursor{0}, countLeft{0};
+  std::atomic<double> cursor{0}, countLeft{0},effectiveTempo{110};
+  std::atomic<bool> tempoAutomated{false};
   std::atomic<bool> playing{false}, monitor{false}, interrupted{false};
   std::atomic<float> inPeak{0}, left{0}, right{0};
   std::atomic<int> drops{0};
@@ -275,7 +276,8 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     if(next.stems.size()>=3&&!stemWorkers)stemWorkers=std::make_unique<StemWorkers>();
     next.workers=stemWorkers.get();
     for(auto& c:next.channels)c->room.prepare(sr,c->lane.crown.room);
-    double duration = s.end();
+    next.preparePitch(sr);
+    double duration = next.tempo.realAt(s.end());
     const ScopedLock guard(devices.getAudioCallbackLock());
     bool same = graph.channels.size() == next.channels.size();
     for (int i = 0; i < int(jmin(graph.channels.size(),next.channels.size())); i++) {
@@ -288,6 +290,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
         }
         if(a.lane.crown.room==b.lane.crown.room&&!graph.reset)
           a.room.fx.swap(b.room.fx);
+        b.pitchActive=a.pitchActive;
         if (b.keepPlayer && b.lane.sound.valid() && !b.lane.printed) {
           a.player->sound = b.lane.sound;
           a.player.swap(b.player);
@@ -301,7 +304,10 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     next.setupGuard(s,sr);
     next.spaceTail=graph.spaceTail;
     quietSamples=0;
+    double editPosition=graph.tempo.nominalAt(position);
     graph.releaseAutomation();std::swap(graph, next);++publishedGraph;
+    position=graph.tempo.realAt(editPosition);cursor=editPosition;
+    tempoAutomated=!graph.tempo.segments.empty();effectiveTempo=graph.tempo.bpmAt(position);
     if(naturalEnd!=duration||s.loop||s.rangeOnly)seekThrough=0;
     naturalEnd=duration;
     end=jmax(duration,seekThrough);
@@ -313,9 +319,9 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     click = s.click;
     loop = s.loop;
     loopIn = 0;
-    if ((loop||s.rangeOnly) && s.outPoint > s.inPoint && s.outPoint <= duration+1.e-6) {
-      loopIn = s.inPoint;
-      end = s.outPoint;
+    if ((loop||s.rangeOnly) && s.outPoint > s.inPoint && s.outPoint <= s.end()+1.e-6) {
+      loopIn = graph.tempo.realAt(s.inPoint);
+      end = graph.tempo.realAt(s.outPoint);
     }
   }
   void route(int channel, int format) {
@@ -333,17 +339,18 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     const ScopedLock guard(devices.getAudioCallbackLock());
     if (!rec) {
       if(seekThrough>0){end=naturalEnd;seekThrough=0;}
-      if(extent>0&&end>0&&end==naturalEnd&&!loop&&t>=end){
+      if(extent>0&&end>0&&end==naturalEnd&&!loop&&graph.tempo.realAt(t)>=end){
         // Permit audition in the silent part of a measure without lengthening the project.
         const double bar=240.*numerator/(bpm*denominator);
-        end=seekThrough=jmax(extent,(std::floor(t/bar)+1)*bar);
+        end=seekThrough=graph.tempo.realAt(jmax(extent,(std::floor(t/bar)+1)*bar));
       }
       if(running){
         seekFrom[0]=lastTransport[0];seekFrom[1]=lastTransport[1];
         seekRamp=seekLength=jmax(1,int(sr*.003));
       }else seekRamp=0;
       guardFX.clear();
-      cursor = position = jmax(0., t);
+      cursor = jmax(0.,t);position=graph.tempo.realAt(cursor.load());
+      effectiveTempo=graph.tempo.bpmAt(position);
       graph.chase=running;
       graph.reset = true;
     }
@@ -362,7 +369,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       seekRamp=0;graph.releaseAutomation();
     }
     playing = running = on;
-    cursor = position;
+    cursor = graph.tempo.nominalAt(position);
   }
   bool begin(File folder, String name, bool count, int latency) {
     if (rec || folder.createDirectory().failed() || folder.getBytesFreeOnVolume() < 16777216)
@@ -571,6 +578,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
           int len = jmin(512, n - i);
           if (running && !rec && end > position)
             len = jmin(len, jmax(1, int(jmin(512., std::ceil((end - position) * sr - 1.e-6)))));
+          if(running)len=graph.tempo.quantum(position,sr,len);
           if (voiceCount) {
             sampleBus.clear();
             for (int j = 0; j < voiceCount; j++) {
@@ -598,7 +606,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
           }
           graph.releaseAtEnd=!loop&&!rec&&end>0&&std::abs(position-end)<1./sr;
           graph.tap=feed.active.load(std::memory_order_relaxed);
-          graph.render(sum, position, sr, bpm, len, running&&(rec||end<=0||position<end-1.e-10), arm, mono ? mono + i : nullptr,
+          graph.render(sum, position, sr, graph.tempo.bpmAt(position), len, running&&(rec||end<=0||position<end-1.e-10), arm, mono ? mono + i : nullptr,
                        other ? other + i : nullptr, listen, -1, live, &pending,
                        voiceCount ? &sampleBus : nullptr, sampleStrip, panicStrip,live==-2?&layerParts:nullptr,
                        loopWrapped);
@@ -623,7 +631,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
         }
         if (running) {
           if (click&&(rec||end<=0||position<end)) {
-            auto tone = tick(position, bpm * denominator / 4, numerator);
+            auto tone = tick(graph.tempo.nominalAt(position), bpm * denominator / 4, numerator);
             met += tone;
           }
           position += 1 / sr;
@@ -668,7 +676,8 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       countLeft = rec->remaining / sr;
     }
     if(playing&&!running)graph.releaseAutomation();
-    cursor = position;
+    cursor = graph.tempo.nominalAt(position);
+    if(tempoAutomated)effectiveTempo=graph.tempo.bpmAt(position);
     playing = running;
     reduction=-Decibels::gainToDecibels(guardFX.gain*graph.movedGuard.gain,-90.f);
     peak(left, li);

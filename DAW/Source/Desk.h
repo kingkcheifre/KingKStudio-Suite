@@ -4,6 +4,7 @@
 #include "Suite.h"
 #include "Export.h"
 #include "PatternEditor.h"
+#include "PluginPreviewCapture.h"
 namespace kks {
 using R = Rectangle<int>;
 inline Image crownLogo(){
@@ -15,23 +16,44 @@ inline Image crownLogo(){
 #include "CompView.h"
 struct Desk : Component, Timer, FileDragAndDropTarget {
   struct Metal : Suite::Style {
+    Font getComboBoxFont(ComboBox& box) override {
+      return box.getComponentID()=="workspace-theme"?font(13):Suite::Style::getComboBoxFont(box);
+    }
     void drawButtonBackground(Graphics &g, Button &b, const Colour &col, bool hover,
                               bool down) override {
+      if(b.getComponentID()=="transport"){
+        int kind=int(b.getProperties()["transportKind"]);
+        Colour signal=kind==3?red:kind==0?KksTheme::playback(visualTheme,accent):accent;
+        auto r=b.getLocalBounds().toFloat().reduced(1.f);
+        if(kind==3)r=r.withSizeKeepingCentre(r.getHeight(),r.getHeight());
+        auto body=KksTheme::workspace(Suite::steel);
+        if(b.getToggleState()||down)body=body.interpolatedWith(signal,down?.32f:.23f);
+        else if(hover)body=body.interpolatedWith(signal,.12f);
+        KksUi::finish(g,r,body,kind==3?r.getHeight()*.5f:5.f,down);
+        g.setColour(signal.withAlpha(b.getToggleState()? .95f : hover?.65f:.22f));
+        if(kind==3)g.drawEllipse(r.reduced(.5f),1);
+        else g.drawRoundedRectangle(r.reduced(.5f),4,1);
+        if(b.getToggleState()){
+          if(kind==3)g.drawEllipse(r.reduced(2),1.5f);
+          else g.fillRect(r.getX()+5,r.getBottom()-2,r.getWidth()-10,1.5f);
+        }
+        return;
+      }
       if (b.getComponentID() == "strip") {
         if (hover || down || b.getToggleState()) {
-          g.setColour(b.getToggleState() ? accent.darker(.7f) : Colour(0xff454852));
+          g.setColour(b.getToggleState() ? accent.darker(.7f) : KksTheme::workspace(Colour(0xff454852)));
           g.fillRoundedRectangle(b.getLocalBounds().toFloat().reduced(.5f), 2);
         }
         return;
       }
-      if (b.getComponentID() == "menu" || b.getComponentID() == "workspace" ||
+      if (b.getComponentID() == "menu" || b.getComponentID() == "workspace" || b.getComponentID() == "mode-icon" ||
           b.getComponentID() == "transport") {
         auto area = b.getLocalBounds().toFloat().reduced(1);
         if (b.getToggleState() || hover || down || b.getComponentID() == "transport") {
           g.setColour(down                 ? accent.darker(.35f)
                       : b.getToggleState() ? accent.darker(.85f)
-                      : hover              ? Colour(0xff42434e)
-                                           : Colour(0xff252631));
+                      : hover              ? KksTheme::workspace(Colour(0xff42434e))
+                                           : KksTheme::workspace(Colour(0xff252631)));
           g.fillRoundedRectangle(area, 4);
         }
         if (b.getToggleState()) {
@@ -46,30 +68,35 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       auto s = b.getButtonText();
       int w = b.getWidth(), h = b.getHeight();
       if (b.getComponentID() == "strip") {
-        g.setColour(b.getToggleState() ? Colours::white : ink);
+        g.setColour(b.getToggleState() ? Colours::white : KksTheme::workspace(ink));
         g.setFont(font(s.length() == 1 ? 16 : 14, true));
         g.drawFittedText(s, b.getLocalBounds().reduced(1, 0), Justification::centred, 1, .72f);
         return;
       }
+      if(b.getComponentID()=="mode-icon"){
+        Graphics::ScopedSaveState saved(g);
+        g.addTransform(AffineTransform::scale(1.5f,1.5f,w*.5f,h*.5f));
+        g.setColour(b.getToggleState()?accent:KksTheme::workspace(ink));
+        float x=w*.5f-8,y=h*.5f-7;
+        if(bool(b.getProperties()["pattern"])){
+          for(int i=0;i<9;++i)g.fillRoundedRectangle(x+(i%3)*6,y+(i/3)*5,4,3,1);
+        }else{
+          for(int i=0;i<3;++i)g.fillRoundedRectangle(x+i*3,y+i*5,13-i*3,3,1);
+        }
+        return;
+      }
       if (b.getComponentID() == "transport") {
-        auto c = s == "Play" ? mint : s == "Pause" ? Colour(0xffffc46b) : s == "Record" ? red : ink;
+        int kind=int(b.getProperties()["transportKind"]);
+        auto c=kind==3?red:b.getToggleState()?(kind==0?KksTheme::playback(visualTheme,accent):accent):KksTheme::workspace(ink);
         g.setColour(c);
-        float y = h * .5f;
-        if (s == "Play") {
-          Path p;
-          p.addTriangle(9, y - 6, 9, y + 6, 19, y);
-          g.fillPath(p);
-        } else if (s == "Pause") {
-          g.fillRect(8.f, y - 5, 3.f, 10.f);
-          g.fillRect(14.f, y - 5, 3.f, 10.f);
-        } else if (s == "Record")
-          g.fillEllipse(7, y - 5, 10, 10);
-        else
-          g.fillRect(8.f, y - 5, 10.f, 10.f);
-        if (w < 45)
-          return;
-        g.setFont(font(14));
-        g.drawText(s, 20, 0, w - 22, h, Justification::centred);
+        float y=h*.5f,x=w*.5f;
+        Graphics::ScopedSaveState saved(g);
+        g.addTransform(AffineTransform::scale(1.5f,1.5f,x,y));
+        if(kind==0){Path p;p.addTriangle(x-4,y-6,x-4,y+6,x+6,y);g.fillPath(p);}
+        else if(kind==1){g.fillRoundedRectangle(x-5,y-6,3,12,1);g.fillRoundedRectangle(x+2,y-6,3,12,1);}
+        else if(kind==3){g.fillEllipse(x-5.5f,y-5.5f,11,11);}
+        else g.fillRoundedRectangle(x-5,y-5,10,10,1.5f);
+
         return;
       }
       int index =
@@ -79,9 +106,13 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
         Suite::Style::drawButtonText(g, b, hover, down);
         return;
       }
+      if(b.getComponentID()=="workspace"&&w==45){
+        g.addTransform(AffineTransform::scale(1.25f));
+        w=36;h=22;
+      }
       if (w < 68)
         g.addTransform(AffineTransform::translation(6, 0));
-      g.setColour(b.getToggleState() ? ink : accent);
+      g.setColour(b.getToggleState() ? KksTheme::workspace(ink) : accent);
       if (index == 0) {
         for (int i = 0; i < 3; i++)
           g.fillRect(7 + i % 2 * 4, 7 + 5 * i, 10 - i * 2, 3);
@@ -97,7 +128,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       if (index == 3) {
         for (int i = 0; i < 5; i++)
           g.fillRect(6 + i * 3, 7, 2, 13);
-        g.setColour(Suite::base);
+        g.setColour(KksTheme::workspace(Suite::base));
         for (int i : {1, 2, 4})
           g.fillRect(5 + i * 3, 7, 2, 7);
       }
@@ -115,7 +146,7 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       }
       if (w < 68)
         return;
-      g.setColour(ink);
+      g.setColour(KksTheme::workspace(ink));
       g.setFont(font(14));
       g.drawText(s, 22, 0, w - 24, h, Justification::centred);
     }
@@ -129,32 +160,27 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
           float yy = y + h * n * .05f;
           g.drawHorizontalLine(int(yy), x, x + (n % 5 ? 3 : 6));
         }
-        g.setColour(Suite::well);
+        g.setColour(KksTheme::workspace(Suite::well));
         g.fillRoundedRectangle(cx - 4, y, 8, h, 3);
         g.setColour(accent);
         g.fillRect(cx - 1, p, 2.f, y + h - p);
-        ColourGradient m(Colour(0xffeeeeef), 0, p - 13, Colour(0xff666671), 0, p + 13, false);
-        m.addColour(.3, Colour(0xff737583));
-        m.addColour(.65, Colours::white);
-        g.setGradientFill(m);
-        g.fillRoundedRectangle(cx - 13, p - 13, 26, 26, 3);
-        g.setColour(Suite::base);
-        g.fillRect(cx - 13, p - 2, 26.f, 4.f);
+        KksUi::finish(g,Rectangle<float>(cx-13,p-13,26,26),
+          KksTheme::workspace(Suite::steel).interpolatedWith(Colours::white,.22f),3);
         g.setColour(accent);
-        g.fillRect(cx - 13, p - 1, 26.f, 2.f);
+        g.fillRoundedRectangle(cx-10,p-1,20,2,1);
         return;
       }
       float cy = y + h * .5f;
-      g.setColour(Suite::well);
+      g.setColour(KksTheme::workspace(Suite::well));
       g.fillRoundedRectangle(float(x), cy - 4, float(w), 8.f, 3.f);
       g.setColour(accent);
       g.fillRect(float(x), cy - 1.5f, jmax(0.f, p - x), 3.f);
-      ColourGradient cap(Suite::white, p - 10, cy, Colour(0xff51515e), p + 10, cy, false);
-      cap.addColour(.3, Colour(0xff767681));
+      ColourGradient cap(KksTheme::workspace(Suite::white), p - 10, cy, KksTheme::workspace(Colour(0xff51515e)), p + 10, cy, false);
+      cap.addColour(.3, KksTheme::workspace(Colour(0xff767681)));
       cap.addColour(.7, Colour(0xffe0e0e6));
       g.setGradientFill(cap);
       g.fillRoundedRectangle(p - 10, cy - 13, 20, 26, 3);
-      g.setColour(Suite::base);
+      g.setColour(KksTheme::workspace(Suite::base));
       g.fillRect(p - 2, cy - 12, 4.f, 24.f);
       g.setColour(accent);
       g.fillRect(p - 1, cy - 12, 2.f, 24.f);
@@ -185,10 +211,20 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     engine.clickLevel=jlimit(0,200,percent)*.01f;
     metro.setTooltip("Metronome "+String(percent)+"% / Right-click for volume");
   }
-  TextButton play{"Play"}, stop{"Stop"}, record{"Record"}, loop{"Loop"}, minus{"-"},
+  struct RecordControl : TextButton {
+    RecordControl():TextButton("Record"){}
+    bool hitTest(int x,int y) override {
+      float r=getHeight()*.5f,dx=x-getWidth()*.5f,dy=y-getHeight()*.5f;
+      return dx*dx+dy*dy<=r*r;
+    }
+  };
+  RecordControl record;
+  TextButton play{"Play"}, stop{"Stop"}, loop{"Loop"}, minus{"-"},
       plus{"+"}, monitor{"Monitor"}, count{"Count in"}, start{"Record vocals"}, fit{"Fit"}, zin{"+"},
       zout{"-"}, erase{"Remove"}, link{"Relink"}, folder{"Takes"}, done{"Use these settings"};
   ComboBox palette, source, kind;
+  std::function<Array<int>()> availableResolutions;
+  std::function<bool(int)> applyResolution;
   struct WheelTempo : TextEditor {
     std::function<void(int)> change;
     void mouseWheelMove(const MouseEvent &, const MouseWheelDetails &d) override {
@@ -196,9 +232,19 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
         change(d.deltaY > 0 ? 1 : -1);
     }
   } tempo;
+  String shownTempo;
   TextButton tap{"Tap"}, signature{"4/4"};
   double lastTap = 0;
   ValueControl gain, pan, master;
+  bool compactMaster=false;
+  struct ToolbarOutput {int groupX,groupW,meterW,masterX,masterW,exportX;bool compact;};
+  ToolbarOutput toolbarOutput() const {
+    int ex=getWidth()-76, end=ex-6, gx=jmax(1118,end-384), gw=jmax(1,end-gx);
+    bool compact=gw<300;
+    int mw=compact?gw:jmin(150,gw*38/100);
+    int mx=compact?gx:gx+mw+62;
+    return {gx,gw,mw,mx,compact?gw:gw-mw-62,ex,compact};
+  }
   Label trackName;
   String message = "Drop an audio file on the timeline or choose Demo.";
   String deviceName, details;
@@ -207,12 +253,66 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
   int chosen = -1, first = 0, tint = 0, latency = 0, outCount = 0;
   double zoom = 1, origin = 0;
   float meters[3]{}, hold[3]{};
+  VBlankAttachment visualFrames;
+  double lastVisualFrame=0;
+  int lastPlayPixel=-1;
+  float ghostAngle=0,ghostVelocity=0;
+  Point<int> ghostLast;
+  Image ghostImage;
+  bool ghostActive=false;
+  void visualFrame(double time){
+    if(!isShowing()||time-lastVisualFrame<.0075)return;
+    double dt=lastVisualFrame>0?jlimit(.001,.1,time-lastVisualFrame):1./60.;
+    lastVisualFrame=time;
+    float values[]={engine.inPeak.exchange(0),engine.left.exchange(0),engine.right.exchange(0)};
+    bool changed=false;
+    for(int i=0;i<3;++i){
+      float before=meters[i],oldHold=hold[i];
+      meters[i]=jmax(before*std::pow(.81f,float(dt*25)),values[i]);
+      hold[i]=values[i]>=.9999f?32.f:jmax(0.f,hold[i]-float(dt*25));
+      changed|=std::abs(before-meters[i])>1.e-6f||oldHold!=hold[i];
+    }
+    if(changed){
+      repaint(789,52,jmax(0,getWidth()-1186),24);
+      repaint(1047,278,215,14);
+      if(windows[1].isShowing())windows[1].body.repaint();
+    }
+    if(engine.playing&&!patternMode&&windows[0].isShowing()){
+      int x=int(x0+(engine.cursor.load()-origin)*(x1-x0)/span());
+      if(x!=lastPlayPixel){
+        auto& body=windows[0].body;
+        if(lastPlayPixel>=x0&&lastPlayPixel<x1)body.repaint(lastPlayPixel-3,top-24,7,body.getHeight()-top+24);
+        if(x>=x0&&x<x1)body.repaint(x-3,top-24,7,body.getHeight()-top+24);
+        lastPlayPixel=x;
+      }
+    }else lastPlayPixel=-1;
+    if(dragging&&draggingAudio){
+      if(!ghostActive){ghostActive=true;ghostLast=badge;ghostAngle=ghostVelocity=0;
+        if(draggingNative>=0)ghostImage=previewImage(draggingNative);
+        else if(isPositiveAndBelow(draggingPlugin,int(catalog.size())))ghostImage=thirdPreview(catalog[draggingPlugin]);
+        else if(waveFile==picked&&wave.size()>0){
+          ghostImage=Image(Image::ARGB,144,80,true);Graphics g(ghostImage);
+          g.setColour(skin.accent);int n=int(wave.size());
+          for(int i=0;i<144;++i){float v=wave[jmin(n-1,i*n/144)];g.drawVerticalLine(i,40-v,40+v);}
+        }else ghostImage={};
+      }
+      float dx=float(badge.x-ghostLast.x);
+      ghostVelocity+=jlimit(-2.f,2.f,dx*.045f);
+      float step=float(dt);
+      ghostVelocity+=(-95.f*ghostAngle-19.f*ghostVelocity)*step;
+      ghostAngle=jlimit(-.10f,.10f,ghostAngle+ghostVelocity*step);
+      ghostLast=badge;
+      repaint();
+    }else if(ghostActive){ghostActive=false;ghostImage={};ghostAngle=ghostVelocity=0;repaint();}
+  }
   int lanes = 8, top = 184, row = 60, x0 = 364, x1 = 1272;
   static inline const Colour panel{0xff1d1d25}, bg{0xff101015}, dim{0xffb8b7c6}, ink{0xfff3f2fa},
       mint{0xff69d8b0}, red{0xffff7289};
+  static Colour browserInk(Colour c) {return c;}
   bool projectLoaded() const { return isPositiveAndBelow(chosen, int(song.lanes.size())); }
   bool recording() const { return engine.rec != nullptr; }
   void themeChanged() {
+    KksTheme::setWorkspace(palette.getSelectedItemIndex());
     skin.theme(palette.getSelectedItemIndex());
     start.setColour(TextButton::buttonColourId, skin.accent.darker(.85f));
     sendLookAndFeelChange();
@@ -229,10 +329,10 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
         g.setColour(kind==2?Colours::firebrick:Colours::white.withAlpha(down?.22f:.12f));
         g.fillRoundedRectangle(getLocalBounds().toFloat(),4.f);
       }
-      g.setColour(Colours::white.withAlpha(over?1.f:.85f));
+      g.setColour(KksTheme::workspace(Colours::white.withAlpha(over?1.f:.85f)));
       if(kind==0)g.drawLine(9,18,21,18,1.5f);
       else if(kind==2){g.drawLine(10,9,20,19,1.6f);g.drawLine(10,19,20,9,1.6f);}
-      else if(getToggleState()){g.drawRect(12,8,10,10);g.setColour(Suite::base);g.fillRect(9,11,10,10);g.setColour(Colours::white);g.drawRect(9,11,10,10);}
+      else if(getToggleState()){g.drawRect(12,8,10,10);g.setColour(KksTheme::workspace(Suite::base));g.fillRect(9,11,10,10);g.setColour(KksTheme::workspace(Colours::white));g.drawRect(9,11,10,10);}
       else g.drawRect(10,9,11,11);
     }
   } caption[3]{{0},{1},{2}};
@@ -242,8 +342,8 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
     b.setTooltip(tip);
     b.setClickingTogglesState(toggle);
     b.onClick = [this, fn] {
-      fn();
       grabKeyboardFocus();
+      fn();
       repaint();
     };
   }
@@ -283,6 +383,21 @@ void showStudioGuide(bool learning=false){
 #include "CompPanel.h"
 #include "AssistPanel.h"
   Desk(bool useHardware) : hardware(useHardware) {
+    // Startup is also a new project, before the New Project command is used.
+    song.guard.enabled=true;song.limiterRow=8;
+    windows[0].body.acceptsFiles=[this](const StringArray& files){
+      if(job||settings||recording()||files.isEmpty())return false;
+      for(auto& f:files)if(File(f).hasFileExtension("wav;aif;aiff;mp3;flac;ogg"))return true;
+      return false;
+    };
+    windows[0].body.dropFiles=[this](const StringArray& files,int x,int y){
+      if(x<x0||x>=x1||laneAt(y)<0)return;
+      if(files.size()>1)importPlaylistDrop(files,laneAt(y),snapTime(secondsAt(x)));
+      else{
+        picked=File(files[0]);
+        dropAt(getLocalPoint(&windows[0].body,Point<int>{x,y}));
+      }
+    };
     roll.learnTool=[this](String title){
       showStudioGuide(true);
       if(learningGuide)learningGuide->openLesson(title);
@@ -307,12 +422,17 @@ void showStudioGuide(bool learning=false){
     if(!startupType)seed();else{bind();ensureStrips(10);syncRoll();}
     if(startupType==2||preferWorkspace)applyWorkspace(true);
     else if(preferencesFile().existsAsFile())resetLayout();
-    for (auto b : {&play, &stop, &record})
+    int transportKind=0;
+    for (auto b : std::initializer_list<TextButton*>{&play, &pauseBtn, &stop, &record}){
       b->setComponentID("transport");
+      b->getProperties().set("transportKind",transportKind++);
+    }
     int theme = Suite::read("KingKStudio DAW", 0);
+    KksTheme::setWorkspace(theme);
     skin.theme(theme);
     setLookAndFeel(&skin);
     addAndMakeVisible(palette);
+    palette.setComponentID("workspace-theme");
     palette.setBounds(981, 16, 144, 34);
     palette.addItemList(Suite::themes(), 1);
     palette.setSelectedItemIndex(theme, dontSendNotification);
@@ -329,10 +449,11 @@ void showStudioGuide(bool learning=false){
     btn(undo, {629, 16, 63, 34}, "Undo the last track change", [this] { history(false); });
     btn(redo, {698, 16, 63, 34}, "Redo the last change", [this] { history(true); });
     btn(folder, {769, 16, 65, 34}, "Show recorded WAV files", [] { sub("Recordings").revealToUser(); });
-    btn(prefs, {1135, 16, 125, 34}, "Choose driver, channels and latency", [this] { setup(!settings); });
-    btn(play, {20, 82, 77, 42}, "Play or resume", [this] { playNow(); });
-    btn(stop, {103, 82, 70, 42}, "Return to playback start. Stop again for the beginning.", [this] { stopButton(); });
-    btn(record, {179, 82, 87, 42}, "Record dry audio using the right panel", [this] { capture(); });
+    btn(prefs, {1135, 16, 125, 34}, "Return to arrangement", [this] { setup(false); });
+    prefs.setVisible(false);
+    btn(play, {67, 44, 56, 54}, "Play or resume", [this] { playNow(); });
+    btn(stop, {128, 44, 56, 54}, "Return to playback start. Stop again for the beginning.", [this] { stopButton(); });
+    btn(record, {189, 44, 60, 54}, "Record dry audio using the right KksTheme::workspace(panel)", [this] { capture(); });
     record.setColour(TextButton::buttonColourId, Colour(0xff92364b));
     btn(minus, {516, 86, 28, 34}, "Reduce tempo by one", [this] { setTempo(song.bpm - 1); });
     btn(plus, {620, 86, 28, 34}, "Increase tempo by one", [this] { setTempo(song.bpm + 1); });
@@ -378,6 +499,7 @@ void showStudioGuide(bool learning=false){
     tempo.setSelectAllWhenFocused(true);
     tempo.onReturnKey = [this] { grabKeyboardFocus(); };
     tempo.onFocusLost = [this] {
+      if(shownTempo.isNotEmpty()&&tempo.getText()==shownTempo)return;
       auto n = tempo.getText().getDoubleValue();
       setTempo(n > 0 ? n : song.bpm);
     };
@@ -509,8 +631,10 @@ void showStudioGuide(bool learning=false){
     sync();
     drawPage();
     startTimerHz(25);
+    visualFrames=VBlankAttachment(this,[this](double time){visualFrame(time);});
   }
   ~Desk() override {
+    visualFrames={};
     closeAssistants();
     stopTimer();
     releaseKeys();
@@ -628,8 +752,8 @@ void showStudioGuide(bool learning=false){
       if(child!=writer.get()&&child!=compPanel.get()&&child!=studio.get()&&child!=&caption[0]&&child!=&caption[1]&&child!=&caption[2])child->setVisible(!show);
     ports.setVisible(show);
     done.setVisible(show);
-    prefs.setVisible(true);
-    palette.setVisible(true);
+    prefs.setVisible(show);
+    palette.setVisible(false);
     prefs.setButtonText(show ? "Back" : "Audio setup");
     cancelJob.setVisible(false);
     beat.setVisible(true);
@@ -692,6 +816,7 @@ void showStudioGuide(bool learning=false){
     tempo.setText(String(song.bpm, song.bpm == int(song.bpm) ? 0 : 2), false);
   }
   void changed(int splitSource=-1) {
+    if(projectAudioMode)refreshProjectSources();
     song.suite.engineerApproved=false;
     ++projectRevision;
     refreshNames();
@@ -855,13 +980,13 @@ void showStudioGuide(bool learning=false){
     void paint(Graphics& g)override{
       g.fillAll(Colours::black.withAlpha(.32f));
       auto box=getLocalBounds().toFloat().withSizeKeepingCentre(366,106);
-      g.setColour(d.panel);g.fillRoundedRectangle(box,8);
+      g.setColour(KksTheme::workspace(d.panel));g.fillRoundedRectangle(box,8);
       g.setColour(d.skin.accent);g.drawRoundedRectangle(box,8,1);
       auto content=box.reduced(18,13);
       g.setFont(d.skin.font(16,true));g.drawText("Loading project",content.removeFromTop(27),Justification::centredLeft);
-      g.setColour(d.ink);g.setFont(d.skin.font(14));g.drawText(status,content.removeFromTop(30),Justification::centredLeft);
+      g.setColour(KksTheme::workspace(d.ink));g.setFont(d.skin.font(14));g.drawText(status,content.removeFromTop(30),Justification::centredLeft);
       auto bar=content.removeFromBottom(6);
-      g.setColour(d.ink.withAlpha(.16f));g.fillRoundedRectangle(bar,3);
+      g.setColour(KksTheme::workspace(d.ink).withAlpha(.16f));g.fillRoundedRectangle(bar,3);
       g.setColour(d.skin.accent);g.fillRoundedRectangle(bar.withWidth(bar.getWidth()*amount),3);
       if(suiteProbe&&isShowing()&&getPeer()&&getScreenBounds().contains(d.getScreenBounds().getCentre()))++d.loadPaints;
     }
@@ -897,7 +1022,7 @@ void showStudioGuide(bool learning=false){
     }
     if (demoMode)
       next = demo(lib);
-    else if(file==File())next.guard.enabled=true;
+    else if(file==File()){next.guard.enabled=true;next.limiterRow=8;}
     closeEditors();
     selectedClip = -1;
     page = 0;
@@ -959,6 +1084,22 @@ void showStudioGuide(bool learning=false){
     syncRoll();
     setMode(!demoMode && file == File());
     sync();
+    if(song.browser.saved){
+      auto& b=song.browser;
+      bool geometry=browser!=b.visible||bw!=b.width;
+      browser=b.visible;bw=b.width;pluginsPage=b.plugins;showThumbnails=b.thumbnails;
+      expanded=b.expanded;foldedNative=b.folded;search.setText(b.query,false);
+      tree();scroll=jlimit(0,browserEnd(),b.scroll);
+      if(geometry)drawPage();
+      repaint();
+    }else{
+      resetBrowserFolders();tree();
+    }
+  }
+  void captureBrowserState(){
+    auto& b=song.browser;b.saved=true;b.visible=browser;b.plugins=pluginsPage;
+    b.thumbnails=showThumbnails;b.width=bw;b.scroll=scroll;b.query=search.getText();
+    b.expanded=expanded;b.folded=foldedNative;
   }
   void store(File file = {}) {
     if (recording())
@@ -977,6 +1118,7 @@ void showStudioGuide(bool learning=false){
     auto before = song.title;
     song.title = file.getFileNameWithoutExtension();
     engine.suspend();
+    captureBrowserState();
     auto saved = lib.save(song, file);
     engine.resume();
     if (!saved) {
@@ -1051,28 +1193,43 @@ void showStudioGuide(bool learning=false){
     std::vector<Lane> batch;
     for(auto& path:files){
       Lane l;l.file=File(path);
-      if(!lib.read(l))continue;
-      if(rowIndex>=trackCount()||song.lanes.size()+batch.size()>=512){
-        message="Not enough lanes for this drop";return;
-      }
-      l.start=start;l.playlistRow=rowIndex++;l.name=l.file.getFileNameWithoutExtension();
+      if(!lib.read(l)){message="Unable to read "+l.file.getFileName();return;}
+      l.start=start;l.name=l.file.getFileNameWithoutExtension();
       l.colour=int((song.lanes.size()+batch.size())%6);
       batch.push_back(std::move(l));
     }
     if(batch.empty()){message="No supported audio to import";return;}
+    auto occupied=[&](int row,double end){
+      for(auto& l:song.lanes)if(l.playlistRow==row&&l.start<end&&l.start+l.length()>start)return true;
+      for(auto& c:song.clips)if(c.track==row&&c.start<end&&c.start+song.length(c)>start)return true;
+      for(auto& e:song.envelopes)if(e.row==row&&e.start<end&&e.start+e.duration>start)return true;
+      return false;
+    };
+    int firstRow=rowIndex;
+    for(int j=0;j<int(batch.size());++j)
+      if(occupied(firstRow+j,start+batch[j].length())){
+        message="A destination track contains clips. Choose an empty consecutive range.";return;
+      }
+    if(firstRow+int(batch.size())>trackCount()||song.lanes.size()+batch.size()>512){
+      message="Not enough consecutive tracks for this drop";return;
+    }
+    for(int j=0;j<int(batch.size());++j)batch[j].playlistRow=firstRow+j;
     remember();
     for(auto& l:batch)song.lanes.push_back(std::move(l));
-    engine.seek(start);selectLast();changed();openView(0);
+    selectLast();changed();openView(0);
     message=String(int(batch.size()))+" aligned tracks / "+String(files.size()-int(batch.size()))+" skipped";
+  }
+  void importPlaylistDrop(const StringArray& files,int row,double start){
+    StringArray audio;
+    for(auto& path:files)
+      if(File(path).hasFileExtension("wav;aif;aiff;mp3;flac;ogg"))audio.add(path);
+    if(audio.isEmpty())return;
+    importAligned(audio,row,start);
   }
   void filesDropped(const StringArray &files, int x, int y) override {
     if(files.size()>1&&audioTarget({x,y})==0){
-      StringArray audio;
-      for(auto& path:files)if(File(path).hasFileExtension("wav;aif;aiff;mp3;flac;ogg"))audio.add(path);
-      if(audio.size()==files.size()){
-        auto pt=windows[0].body.getLocalPoint(this,Point<int>{x,y});
-        importAligned(audio,laneAt(pt.y),snapTime(secondsAt(pt.x)));return;
-      }
+      auto pt=windows[0].body.getLocalPoint(this,Point<int>{x,y});
+      importPlaylistDrop(files,laneAt(pt.y),snapTime(secondsAt(pt.x)));return;
     }
     for (auto &path : files) {
       picked = File(path);
@@ -1487,6 +1644,7 @@ void showStudioGuide(bool learning=false){
       if(n>=20000){assignClip(true,number(id)-1,n);return;}
       if(n>=700){arrangeCommand(n);return;}
       if(!n||!projectLoaded()||lane().rack->id!=id)return;
+      if(n==40){createClipAutomation(true,chosen,-1,true);return;}
       if(n>=600&&n<604){chop(true,chosen,n-600);return;}
       if(n==31){createClipAutomation(true,chosen);return;}
       if(n==32||n==33){requestUnique(true,chosen,n==33);return;}
@@ -1537,6 +1695,13 @@ void showStudioGuide(bool learning=false){
   double snappedRuler(int x){return jlimit(0.,song.end(),snapTime(secondsAt(jlimit(x0,x1,x))));}
   void rangeCommand(int cmd){
     if(!cmd||job||recording()||song.outPoint<=song.inPoint)return;
+    if(cmd==5){
+      if(patternMode)setMode(false);
+      Envelope a;a.kind=5;a.rack="TEMPO";a.name="Project / Tempo";
+      a.start=song.inPoint;a.duration=song.outPoint-song.inPoint;
+      double v=jlimit(0.,1.,(song.bpm-30.)/270.);a.points={{0,v},{1,v}};
+      addAutomation(a);return;
+    }
     if(cmd==3){renderMenu(&song);return;}
     if(patternMode)setMode(false);
     remember();
@@ -1547,8 +1712,9 @@ void showStudioGuide(bool learning=false){
   }
   void arrDown(const MouseEvent &e,bool click=false) {
     if(!job&&!settings&&!recording()&&tool==0&&e.x>=x0&&e.x<x1&&e.y>=158&&e.y<top){
-      if(e.mods.isPopupMenu()&&song.outPoint>song.inPoint){
-        Highlight::menu(this,[s=SafePointer<Desk>(this)](int cmd){if(s)s->rangeCommand(cmd);});return;
+      if((e.mods.isPopupMenu()||e.mods.isMiddleButtonDown())&&song.outPoint>song.inPoint){
+        Highlight::menu(this,[s=SafePointer<Desk>(this)](int cmd){if(s)s->rangeCommand(cmd);},true,e.getScreenPosition());
+        return;
       }
       if(e.mods.isLeftButtonDown()){
         arrangeRange.begin(snappedRuler(e.x),song.inPoint,song.outPoint,6*span()/(x1-x0));return;
@@ -2004,7 +2170,24 @@ void showStudioGuide(bool learning=false){
     repaint();
   }
   int packRows() const { return jmax(1, (getHeight() - 270) / 23); }
+  bool hoverableBrowserEntry(int i)const{
+    if(i<0||i>=int(entries.size()))return false;
+    const auto& t=entries[i];
+    return t.f.isDirectory()||(t.plugin<0&&t.factory<0&&t.native<0&&t.group.isNotEmpty()&&t.group!="No matching plugins");
+  }
+  void setBrowserHover(int i){
+    if(i==browserHover)return;
+    browserHover=i;
+    if(browser)repaint(8,190,jmax(0,bw-12),jmax(0,getHeight()-269));
+  }
+  void mouseExit(const MouseEvent&)override{setBrowserHover(-1);}
   void mouseMove(const MouseEvent &e) override {
+    int h=-1;
+    if(browser&&e.x>=9&&e.x<bw-4&&e.y>=190&&e.y<getHeight()-79){
+      int i=browserIndex(e.y);
+      if(hoverableBrowserEntry(i))h=i;
+    }
+    setBrowserHover(h);
     bool edge = browser && e.y > 124 && e.y < getHeight() - 47 && std::abs(e.x - bw) <= 5;
     setMouseCursor(edge ? MouseCursor::LeftRightResizeCursor : MouseCursor::NormalCursor);
     if (browser && e.x < bw && e.y >= 190) {
@@ -2033,8 +2216,8 @@ void showStudioGuide(bool learning=false){
   bool draggingAudio=false;
   int rackRow(Point<int> pt){
     auto p=beat.getLocalPoint(this,pt);
-    if(p.y<60||!beat.getLocalBounds().contains(p))return -1;
-    int ix=beat.row0+(p.y-60)/33;return beat.channels().getChild(ix).isValid()?ix:-1;
+    if(p.y<beat.rowTop()||!beat.getLocalBounds().contains(p))return -1;
+    int ix=beat.channelIndex(beat.row0+(p.y-beat.rowTop())/33);return beat.channels().getChild(ix).isValid()?ix:-1;
   }
   bool targetDrop(Point<int> pt){
     int ix=rackRow(pt);if(ix<0)return false;
@@ -2069,7 +2252,7 @@ void showStudioGuide(bool learning=false){
   int sampleRow(Point<int> p){
     auto b=beat.getLocalPoint(this,p);
     if(b.x<139||b.x>=239||b.y<60)return -1;
-    int i=beat.row0+(b.y-60)/33;
+    int i=beat.channelIndex(beat.row0+(b.y-beat.rowTop())/33);
     auto c=beat.channels().getChild(i);
     return c.isValid()&&c["instrument"].toString().isEmpty()?i:-1;
   }
@@ -2081,7 +2264,21 @@ void showStudioGuide(bool learning=false){
     if(windows[0].isParentOf(hit) && local.x>=x0-1 && local.x<x1 && local.y>=top && local.y<arrFloor() && laneAt(local.y)>=0)return 0;
     return -1;
   }
+  std::pair<int,int> consoleTarget(Point<int> pt){
+    auto* hit=getComponentAt(pt);
+    if(!hit||!windows[1].isParentOf(hit))return {-2,-1};
+    for(auto* c=hit;c&&c!=this;c=c->getParentComponent()){
+      auto tag=c->getComponentID();
+      if(tag.startsWith("console:")){
+        auto parts=StringArray::fromTokens(tag,":","");
+        if(parts.size()==3)return {parts[1].getIntValue(),parts[2].getIntValue()};
+      }
+    }
+    return {-2,-1};
+  }
   int mixerDrop(Point<int> pt){
+    auto target=consoleTarget(pt);
+    if(target.first>=-1)return target.second;
     if(masterSelected||!projectLoaded())return -1;
     auto* hit=getComponentAt(pt);
     if(!hit||!windows[1].isParentOf(hit))return -1;
@@ -2096,6 +2293,20 @@ void showStudioGuide(bool learning=false){
     return -1;
   }
   void paintOverChildren(Graphics &g) override {
+    bool effectDrag=draggingNative>=0||draggingPlugin>=0||draggingFactory>=0;
+    if(dragging&&draggingAudio&&ghostActive){
+      Graphics::ScopedSaveState saved(g);
+      g.setImageResamplingQuality(Graphics::highResamplingQuality);
+      auto box=Rectangle<float>(float(badge.x)-60,float(badge.y)-34,120,68);
+      g.addTransform(AffineTransform::rotation(ghostAngle,float(badge.x),float(badge.y)));
+      if(effectDrag&&ghostImage.isValid()){
+        g.setOpacity(.76f);g.drawImageWithin(ghostImage,int(box.getX()),int(box.getY()),120,68,RectanglePlacement::centred);
+      }else if(!effectDrag){
+        g.setColour(skin.accent.withAlpha(.72f));
+        constexpr int heights[]={3,7,12,5,17,10,22,13,18,7,12,4};
+        for(int i=0;i<12;++i){float h=float(heights[i]);g.drawLine(float(badge.x-22+i*4),badge.y-h*.5f,float(badge.x-22+i*4),badge.y+h*.5f,2.4f);}
+      }
+    }
     if(!dragging || !draggingAudio)return;
     int dest=audioTarget(badge);
     if(dest==0){
@@ -2115,10 +2326,11 @@ void showStudioGuide(bool learning=false){
     }else if(dest==2){
       int rowIndex=rackRow(badge);
       if(rowIndex>=0){
-        auto a=getLocalPoint(&beat,Point<int>(0,60+(rowIndex-beat.row0)*33));
+        auto a=getLocalPoint(&beat,Point<int>(0,beat.rowTop()+(beat.visibleIndex(rowIndex)-beat.row0)*33));
         g.setColour(skin.accent.withAlpha(.55f));g.drawRect(a.x,a.y,beat.getWidth(),33,2);
       }
     }
+    if(effectDrag)return;
     R b(jlimit(0,jmax(0,getWidth()-226),badge.x+12),jlimit(0,jmax(0,getHeight()-32),badge.y+10),224,30);
     bool plugin=isPositiveAndBelow(draggingPlugin,int(catalog.size())),native=draggingFactory>=0;
     String hint;
@@ -2139,11 +2351,11 @@ void showStudioGuide(bool learning=false){
       }
       if(dest<0)hint=native||catalog[draggingPlugin].isInstrument?"Drop on Beat Rack":"Drop on mixer FX slot";
     }
-    g.setColour(Colour(0xff181a20));g.fillRoundedRectangle(b.toFloat(),5);
+    g.setColour(KksTheme::workspace(Colour(0xff181a20)));g.fillRoundedRectangle(b.toFloat(),5);
     g.setColour(dest<0?Colours::salmon:skin.accent);g.drawRoundedRectangle(b.toFloat(),5,2);
     if(hint.isNotEmpty()){g.drawFittedText(hint,b.reduced(6,0),Justification::centredLeft,1);return;}
     if(waveFile==picked){
-      g.setColour(ink.withAlpha(.24f));
+      g.setColour(KksTheme::workspace(ink).withAlpha(.24f));
       for(int i=0;i<int(wave.size());i++)g.drawVerticalLine(b.getX()+4+i,float(b.getCentreY()-wave[i]),float(b.getCentreY()+wave[i]));
       g.setColour(dest<0?Colours::salmon:skin.accent);
     }
@@ -2151,7 +2363,7 @@ void showStudioGuide(bool learning=false){
   }
   void mouseDrag(const MouseEvent &e) override {
     if(panBrowser){scroll=jlimit(0,browserEnd(),panScroll-e.getDistanceFromDragStartY()/23);repaint();return;}
-    if(dragging && (draggingNative>=0||draggingFactory>=0||draggingPlugin>=0||picked.hasFileExtension("wav;aif;aiff;mp3;flac;ogg")) && e.mouseWasDraggedSinceMouseDown()){
+    if(dragging && (draggingNative>=0||draggingFactory>=0||draggingPlugin>=0||picked.hasFileExtension("wav;aif;aiff;mp3;flac;ogg;mid;midi;kks")) && e.mouseWasDraggedSinceMouseDown()){
       draggingAudio=true;badge=e.getPosition();repaint();
     }
     if (splitter) {
@@ -2180,7 +2392,10 @@ void showStudioGuide(bool learning=false){
         insertFx(d);
       } else if (!d.isInstrument && windows[1].isParentOf(target) && projectLoaded()) {
         int j=mixerDrop(pt);
-        if (j>=0)
+        auto target=consoleTarget(pt);
+        if(target.first>=-1)
+          installEffect(target.first<0?-100-target.second:target.second,d,target.first);
+        else if (j>=0)
           installEffect(j, d);
         else
           message = "Drop on an insert slot";
@@ -2306,6 +2521,7 @@ void showStudioGuide(bool learning=false){
   }
   void mouseWheelMove(const MouseEvent &e, const MouseWheelDetails &w) override {
     if (browser && e.x <= bw) {
+      setBrowserHover(-1);
       scroll = jlimit(0, browserEnd(), scroll + (w.deltaY < 0 ? 3 : -3));
       repaint();
     }
@@ -2318,6 +2534,13 @@ void showStudioGuide(bool learning=false){
     return value;
   }
   void timerCallback() override {
+    pollHeadings();
+    if(!tempo.hasKeyboardFocus(true)&&(engine.tempoAutomated||shownTempo.isNotEmpty())){
+      double value=engine.tempoAutomated?engine.effectiveTempo.load():song.bpm;
+      auto text=String(value,std::abs(value-std::round(value))<.005?0:2);
+      if(tempo.getText()!=text)tempo.setText(text,false);
+      shownTempo=engine.tempoAutomated?text:String();
+    }
     if(boxing&&boxMoved)scrollBox();
 
     engine.auditionEditor=std::any_of(editors.begin(),editors.end(),[](auto& w){return w->isShowing()&&w->effect&&w->effect->desc.isInstrument;});
@@ -2372,6 +2595,7 @@ void showStudioGuide(bool learning=false){
     play.setButtonText(rec ? "Finish" : "Play");
     toggle(play, engine.playing);
     toggle(pauseBtn, paused);
+    toggle(record, rec);
     positionBar.flush();
     syncPosition();
     beat.playStep = roll.playStep =
@@ -2385,21 +2609,17 @@ void showStudioGuide(bool learning=false){
     }
     record.setButtonText(rec ? "Finish" : "Record");
     start.setButtonText(rec ? "Finish take" : "Record " + kind.getText().toLowerCase());
-    float values[] = {engine.inPeak.exchange(0), engine.left.exchange(0), engine.right.exchange(0)};
-    for (int i = 0; i < 3; i++) {
-      meters[i] = jmax(meters[i] * .81f, values[i]);
-      hold[i] = values[i] >= .9999f ? 32.f : jmax(0.f, hold[i] - 1);
-    }
+
     double t = engine.cursor;
     if (!patternMode&&!trimming&&!panList&&!scrolling&&!multiDrag&&dragClip<0&&dragLane<0 && engine.playing && (t < origin || t > origin + span()))
       origin = jmax(0., t - span() * .12);
-    if(engine.playing||rec||engine.monitor||values[1]>1.e-6f||values[2]>1.e-6f||settings||++idleTick>=6){
+    if(engine.playing||rec||engine.monitor||meters[1]>1.e-6f||meters[2]>1.e-6f||settings||++idleTick>=6){
       idleTick=0;repaint();
     }else repaint(0,getHeight()-50,getWidth(),50);
   }
   void paint(Graphics &g) override {
     auto a = skin.accent;
-    auto text = [&](String str, R r, float size = 16, Colour colour = ink, bool bold = false,
+    auto text = [&](String str, R r, float size = 16, Colour colour = KksTheme::workspace(ink), bool bold = false,
                     bool centre = false) {
       g.setColour(colour);
       g.setFont(skin.font(size, bold));
@@ -2410,40 +2630,36 @@ void showStudioGuide(bool learning=false){
       g.fillRoundedRectangle(r.toFloat(), radius);
     };
     auto meter = [&](R r, int index) {
-      box(r, Suite::well, 2);
+      box(r, KksTheme::workspace(Suite::well), 2);
       int n = (r.getWidth() + 2) / 6;
       auto db = Decibels::gainToDecibels(meters[index], -60.f);
       for (int i = 0; i < n; i++) {
         bool lit = i < n * (1 + db / 60);
         g.setColour(i == n - 1 && hold[index] ? red
                     : lit                     ? (i > n * .91 ? a : mint)
-                                              : Colour(0xff33343f));
+                                              : KksTheme::workspace(Colour(0xff33343f)));
         g.fillRect(r.getX() + i * 6, r.getY() + 1, 4, r.getHeight() - 2);
       }
     };
-    g.fillAll(bg);
-    ColourGradient railFinish(Colour(0xff363843),0,0,bg,0,54,false);
-    railFinish.addColour(.3,Colour(0xff272934));railFinish.addColour(.7,Colour(0xff191b22));
+    g.fillAll(KksTheme::workspace(bg));
+    ColourGradient railFinish(KksTheme::workspace(Colour(0xff363843)),0,0,KksTheme::workspace(bg),0,54,false);
+    railFinish.addColour(.3,KksTheme::workspace(Colour(0xff272934)));railFinish.addColour(.7,KksTheme::workspace(Colour(0xff191b22)));
     g.setGradientFill(railFinish);g.fillRect(0,0,getWidth(),43);
     for(int y=1;y<41;y+=2){g.setColour(Colour(y%3?0x06ffffff:0x0a000000));g.drawHorizontalLine(y,0,float(getWidth()));}
-    g.setGradientFill(ColourGradient(Colour(0xff20222b),0,44,bg,0,125,false));g.fillRect(0,44,getWidth(),80);
-    g.drawImageWithin(crownLogo(),7,3,35,35,RectanglePlacement::centred);
-    text("KINGK", {45, 3, 73, 37}, 18, ink, true);
-    text("STUDIO", {119, 3, 96, 37}, 18, a, true);
-    const int versionX = 119 + GlyphArrangement::getStringWidthInt(skin.font(18, true), "STUDIO") + 5;
-    g.setColour(ink.withAlpha(0.72f));
-    g.setFont(skin.font(13));
-    g.drawFittedText("v" JUCE_APPLICATION_VERSION_STRING, versionX, 5, 222 - versionX, 36,
-                     Justification::centredLeft, 1);
+    g.setGradientFill(ColourGradient(KksTheme::workspace(Colour(0xff20222b)),0,44,KksTheme::workspace(bg),0,125,false));g.fillRect(0,44,getWidth(),80);
+    g.drawImageWithin(crownLogo(),5,2,40,40,RectanglePlacement::centred);
+    text("KINGK", {47, 2, 91, 39}, 22.5f, KksTheme::workspace(ink), true);
+    text("STUDIO", {139, 2, 112, 39}, 22.5f, a, true);
+    text("v3.0", {253, 2, 35, 39}, 16.25f, KksTheme::workspace(ink), true);
     g.setColour(a);
     g.fillRect(0, 41, getWidth(), 2);
     if (settings) {
       text("AUDIO SETUP", {46, 85, 425, 38}, 27, a, true);
       text(deviceRestorePending ? "Saved audio settings are unavailable. Select a supported device, rate and buffer."
                                 : "Select your driver first, then the physical inputs and outputs.",
-           {46, 124, 1050, 28}, 18, deviceRestorePending ? a : ink);
-      Suite::Style::finish(g,{36,167,750,538},panel,7);
-      Suite::Style::finish(g,{805,167,441,538},panel,7);
+           {46, 124, 1050, 28}, 18, deviceRestorePending ? a : KksTheme::workspace(ink));
+      Suite::Style::finish(g,{36,167,750,538},KksTheme::workspace(panel),7);
+      Suite::Style::finish(g,{805,167,441,538},KksTheme::workspace(panel),7);
       text("GET CONNECTED", {833, 194, 380, 32}, 20, a, true);
       StringArray lines = {"01    Choose Windows Audio or native ASIO.",
                            "        Windows Audio uses WASAPI. If ASIO fails,",
@@ -2457,46 +2673,44 @@ void showStudioGuide(bool learning=false){
                            "        switching on input monitoring."};
       int y = 238;
       for (auto line : lines) {
-        text(line, {831, y, 394, 26}, 16, line.startsWith("0") ? ink : dim);
+        text(line, {831, y, 394, 26}, 16, line.startsWith("0") ? KksTheme::workspace(ink) : KksTheme::workspace(dim));
         y += 28;
       }
       text(deviceName, {831, 538, 380, 27}, 17, outCount ? mint : red, true);
       text(String(inputs.size()) + " inputs   /   " + String(outCount) + " outputs   /   Monitoring off",
            {831, 565, 386, 25}, 15);
-      text(details, {831, 591, 397, 25}, 14, dim);
-      skin.footer(g, String("DAW    /    v") + JUCE_APPLICATION_VERSION_STRING, 717);
+      text(details, {831, 591, 397, 25}, 14, KksTheme::workspace(dim));
+      skin.footer(g, "DAW    /    v3.0", 717);
       return;
     }
-    box({5, 44, getWidth() - 10, 42}, panel, 3);
+    box({5, 44, getWidth() - 10, 42}, KksTheme::workspace(panel), 3);
     double time = engine.cursor;
     int beats = int(time * song.bpm * song.denominator / 240.);
-    box({224, 48, 200, 34}, Suite::well, 3);
+    box({378, 44, 150, 42}, KksTheme::workspace(Suite::well), 3);
     text(String(int(time / 60)).paddedLeft('0', 2) + ":" + String(int(time) % 60).paddedLeft('0', 2) +
              "." + String(int(time * 100) % 100).paddedLeft('0', 2),
-         {232, 48, 112, 21}, 17, a, true);
+         {382, 45, 82, 25}, 16, a, true);
     text(String(1 + beats / song.numerator) + " . " + String(beats % song.numerator + 1),
-         {344, 48, 78, 21}, 15, ink, true);
-    meter({789, 52, getWidth() - 1186, 10}, 1);
-    meter({789, 66, getWidth() - 1186, 10}, 2);
-    text(hold[1] || hold[2] ? "CLIP" : "MASTER", {getWidth() - 386, 49, 75, 33}, 14,
-         hold[1] || hold[2] ? red : dim, true);
-    text(recording()      ? "REC"
-         : engine.playing ? "PLAY"
-                          : "STOP",
-         {getWidth() - 96, 50, 85, 32}, 15,
-         recording()      ? red
-         : engine.playing ? mint
-                          : a,
-         true, true);
-    text(String(octave), {getWidth() - 486, 9, 23, 28}, 14, a, true, true);
+         {466, 45, 59, 25}, 14, KksTheme::workspace(ink), true);
+    auto out=toolbarOutput();
+    if(out.compact){
+      text(hold[1]||hold[2]?"CLIP":"MASTER",{out.groupX,43,out.groupW,11},10,
+           hold[1]||hold[2]?red:KksTheme::workspace(dim),true);
+      meter({out.groupX,54,out.meterW,5},1);meter({out.groupX,60,out.meterW,5},2);
+    }else{
+      meter({out.groupX,52,out.meterW,10},1);meter({out.groupX,66,out.meterW,10},2);
+      text(hold[1]||hold[2]?"CLIP":"MASTER",{out.groupX+out.meterW+4,49,58,33},14,
+           hold[1]||hold[2]?red:KksTheme::workspace(dim),true);
+    }
+    text(String(octave), {974,52,22,32}, 14, a, true, true);
 
-    g.setColour(Suite::steel);
+    g.setColour(KksTheme::workspace(Suite::steel));
     for (int sx : {206, 542, 736, 832, 982})
       g.drawVerticalLine(sx, 94, 116);
     if (browser) {
-      Suite::Style::finish(g,R(6,125,bw-6,getHeight()-174).toFloat(),panel,5);
-      text(bw < 185 ? "Packs" : "PACKS  /  Refresh", {12, 127, bw - 70, 26}, 13, a, true);
-      text("Plugins", {bw - 63, 127, 62, 26}, 13, mint, true);
+      Suite::Style::finish(g,R(6,125,bw-6,getHeight()-174).toFloat(),KksTheme::workspace(panel),5);
+      text(bw < 185 ? "Packs" : "PACKS  /  Refresh", {12, 127, bw - 70, 26}, 13, browserInk(a), true);
+      text("Plugins", {bw - 63, 127, 62, 26}, 13, browserInk(mint), true);
       {
       Graphics::ScopedSaveState clip(g);
       g.reduceClipRegion(0,190,bw,getHeight()-269);
@@ -2504,37 +2718,54 @@ void showStudioGuide(bool learning=false){
         auto &ent = entries[scroll + i];
         auto f = ent.f;
         int y=next;next+=rowPixels(scroll+i);int  u = 14 + jmin(bw / 4, ent.depth * 10);
+        if(scroll+i==browserHover&&hoverableBrowserEntry(scroll+i))
+          KksUi::outline(g,Rectangle<float>(10.f,float(y+1),float(bw-15),21.f),a.withAlpha(.56f),4);
         if(ent.native>=0){
-          if(showThumbnails){
-            text(previews.contains(ent.native)?"v":">",{u,y,18,22},14,mint);u+=18;
-            if(next-y>23)g.drawImageWithin(previewImage(ent.native),15,y+23,bw-30,next-y-29,RectanglePlacement::centred);
-          }
-          text(String(stars.contains(nativeIdentity(ent,true))?"* ":"")+nativeList[ent.native].name,{u,y,bw-u-4,22},14,mint);
+          if(showThumbnails&&next-y>23)
+            g.drawImageWithin(previewImage(ent.native),15,y+23,bw-30,next-y-29,RectanglePlacement::centred);
+          text(String(stars.contains(nativeIdentity(ent,true))?"* ":"")+nativeList[ent.native].name,{u,y,bw-u-4,22},14,browserInk(mint));
           continue;
         }
         if(pluginsPage){
           bool category=false;
           for(auto name:families)if(ent.group==name)category=true;
           if(category||ent.group=="Expand Your Studio"||ent.group=="Manage Plugins..."){
-            text((category?String(foldedNative.contains(ent.group)?"+  ":"-  "):String())+ent.group,{u,y,bw-u-4,22},14,a);continue;
+            text((category?String(foldedNative.contains(ent.group)?"+  ":"-  "):String())+ent.group,{u,y,bw-u-4,22},14,browserInk(a));continue;
           }
         }
         if (ent.factory >= 0) {
           if(ent.group=="Native"){
             if(patches[ent.factory].program<=-3)g.drawImageWithin(crownLogo(),u,y+2,18,18,RectanglePlacement::centred);
             else {g.setColour(mint);for(int key=0;key<4;key++)g.fillRect(u+key*4,y+6,3,11);}
-            text(String(stars.contains(nativeKey(ent.factory))?"* ":"")+patches[ent.factory].name,{u+22,y,bw-u-25,22},14,mint);
+            text(String(stars.contains(nativeKey(ent.factory))?"* ":"")+patches[ent.factory].name,{u+22,y,bw-u-25,22},14,browserInk(mint));
             continue;
           }
-          text(String(ent.group=="Preset"?"Preset > ":"> ") + patches[ent.factory].name, {u, y, bw - u - 4, 22}, 14, mint);
+          text(String(ent.group=="Preset"?"Preset > ":"> ") + patches[ent.factory].name, {u, y, bw - u - 4, 22}, 14, browserInk(mint));
           continue;
         }
-        if(ent.group=="No matching plugins"){text(ent.group,{u,y,bw-u-4,22},13,dim);continue;}
+        if(ent.group=="No matching plugins"){text(ent.group,{u,y,bw-u-4,22},13,KksTheme::workspace(dim));continue;}
+        if(pluginsPage&&thirdEntry(ent)){
+          auto& desc=catalog[ent.plugin];auto id=Preferences09::key(desc);
+          auto im=thirdPreview(desc);
+          if(showThumbnails&&im.isValid()){
+            if(next-y>23)g.drawImageWithin(im,15,y+23,bw-30,next-y-29,RectanglePlacement::centred);
+          }else{
+            // Generic plug glyph until an actual editor preview is available.
+            g.setColour(browserInk(desc.isInstrument?mint:a));
+            float cx=float(u+10),cy=float(y+11);
+            g.drawRoundedRectangle(cx-5,cy-3,10,8,2,1.5f);
+            g.drawLine(cx-3,cy-7,cx-3,cy-3,1.5f);
+            g.drawLine(cx+3,cy-7,cx+3,cy-3,1.5f);
+            g.drawLine(cx,cy+5,cx,cy+8,1.5f);u+=24;
+          }
+          text(String(stars.contains(desc.fileOrIdentifier)?"* ":"")+desc.name,{u,y,bw-u-4,22},14,browserInk(desc.isInstrument?mint:a));
+          continue;
+        }
         if(ent.group=="Registered"||ent.group=="Missing"){
           auto& desc=catalog.at(ent.plugin);
           auto colour=ent.group=="Missing"?red:desc.isInstrument?mint:a;
-          text(ent.group=="Missing"?"!":desc.isInstrument?"IN":"FX",{u,y,22,22},12,colour,true);
-          text(String(stars.contains(desc.fileOrIdentifier)?"* ":"")+desc.name,{u+24,y,bw-u-28,22},14,colour);
+          text(ent.group=="Missing"?"!":desc.isInstrument?"IN":"FX",{u,y,22,22},12,browserInk(colour),true);
+          text(String(stars.contains(desc.fileOrIdentifier)?"* ":"")+desc.name,{u+24,y,bw-u-28,22},14,browserInk(colour));
           continue;
         }
         if (ent.group.isNotEmpty()) {
@@ -2542,11 +2773,11 @@ void showStudioGuide(bool learning=false){
                              ? (expanded.contains(ent.group) ? "-  " : "+  ") + ent.group
                              : (stars.contains(f.getFullPathName()) ? "* " : "") +
                                    String(ent.group=="Instrument"?(f.hasFileExtension("dll")?"VST2  ":"VST3  "):"")+displayInstrument(catalog.at(ent.plugin).name) + "  v" + catalog.at(ent.plugin).version;
-          text(label, {u, y, bw - u - 4, 22}, 14, ent.plugin < 0 ? a : mint);
+          text(label, {u, y, bw - u - 4, 22}, 14, browserInk(ent.plugin < 0 ? a : mint));
           continue;
         }
         if (f == File()) {
-          text("Empty folder", {u, y, bw - u - 4, 22}, 13, dim);
+          text("Empty folder", {u, y, bw - u - 4, 22}, 13, KksTheme::workspace(dim));
           continue;
         }
         bool dir = f.isDirectory();
@@ -2556,7 +2787,7 @@ void showStudioGuide(bool learning=false){
           g.setColour(a);
           g.fillRoundedRectangle(u, y + 7, 13, 10, 1);
           g.fillRect(u, y + 5, 7, 4);
-          text(expanded.contains(f.getFullPathName()) ? "-" : "+", {u, y + 4, 13, 14}, 13, bg, true,
+          text(expanded.contains(f.getFullPathName()) ? "-" : "+", {u, y + 4, 13, 14}, 13, KksTheme::workspace(bg), true,
                true);
         } else {
           g.setColour(mint);
@@ -2566,10 +2797,10 @@ void showStudioGuide(bool learning=false){
           }
         }
         text((stars.contains(f.getFullPathName()) ? "* " : "") + f.getFileName(),
-             {u + 20, y, bw - u - 24, 22}, 14, dir ? ink : dim);
+             {u + 20, y, bw - u - 24, 22}, 14, dir ? KksTheme::workspace(ink) : KksTheme::workspace(dim));
       }
       }
-      box({bw, 125, 5, getHeight() - 174}, splitter ? a : Suite::steel, 1);
+      box({bw, 125, 5, getHeight() - 174}, splitter ? a : KksTheme::workspace(Suite::steel), 1);
       g.setColour(a);
       for (int k = -1; k <= 1; k++)
         g.fillEllipse(bw + 1, getHeight() / 2 + k * 6, 3, 3);
@@ -2577,37 +2808,37 @@ void showStudioGuide(bool learning=false){
     if (guide) {
       Graphics::ScopedSaveState state(g);
       g.addTransform(AffineTransform::translation(float(getWidth() - 1280), 0));
-      box({1036, 125, 236, 546}, panel, 3);
+      box({1036, 125, 236, 546}, KksTheme::workspace(panel), 3);
       text("RECORDING", {1047, 130, 145, 30}, 17, a, true);
-      text("PHYSICAL INPUT", {1047, 205, 215, 28}, 13, dim, true);
+      text("PHYSICAL INPUT", {1047, 205, 215, 28}, 13, KksTheme::workspace(dim), true);
       meter({1047, 278, 215, 14}, 0);
       text(hold[0]            ? "CLIP   /   Reduce level"
            : meters[0] < .001 ? "Waiting for input"
                               : Decibels::toString(Decibels::gainToDecibels(meters[0])),
            {1047, 295, 216, 26}, 14, hold[0] ? red : mint);
       text("SELECTED CHANNEL", {1046, 428, 218, 27}, 14, a, true);
-      text("GAIN", {1062, 504, 80, 24}, 13, dim, true, true);
-      text("PAN", {1166, 504, 80, 24}, 13, dim, true, true);
-      text("Double-click name to rename", {1047, 633, 216, 25}, 13, dim);
+      text("GAIN", {1062, 504, 80, 24}, 13, KksTheme::workspace(dim), true, true);
+      text("PAN", {1166, 504, 80, 24}, 13, KksTheme::workspace(dim), true, true);
+      text("Double-click name to rename", {1047, 633, 216, 25}, 13, KksTheme::workspace(dim));
     }
     int footer = getHeight() - 43;
-    box({5, footer, getWidth() - 10, 39}, panel, 3);
+    box({5, footer, getWidth() - 10, 39}, KksTheme::workspace(panel), 3);
     text(deviceName, {15, footer + 2, 290, 18}, 13, mint, true);
-    text(beat.active()["name"].toString() + "    /    " + details, {313, footer + 2, 655, 18}, 13, dim);
-    text(message, {15, footer + 19, 985, 18}, 14, ink);
+    text(beat.active()["name"].toString() + "    /    " + details, {313, footer + 2, 655, 18}, 13, KksTheme::workspace(dim));
+    text(message, {15, footer + 19, 985, 18}, 14, KksTheme::workspace(ink));
     // JUCE's aggregate adds driver notifications to callback deadline misses.
     // Report separately because the same dropout can appear in both.
     auto* dev=engine.devices.getCurrentAudioDevice();
     int driver=dev?dev->getXRunCount():-1;
     int late=callbackOverruns(engine.devices.getXRunCount(),driver);
     text("DSP "+String(engine.devices.getCpuUsage()*100,1)+"%  Late "+String(late)+"  XRUN "+(driver<0?String("-"):String(driver)),
-         {getWidth() - 250, footer + 3, 230, 30}, 14, dim, true, true);
+         {getWidth() - 250, footer + 3, 230, 30}, 14, KksTheme::workspace(dim), true, true);
   }
   void paintWindow(Graphics &g, int page) {
     ScopedValueSetter<int> restore(x1, windows[page].logical()-(page==0?rail:0));
     int floorY = windows[page].body.getHeight();
     auto a = skin.accent;
-    auto text = [&](String str, R r, float size = 16, Colour colour = ink, bool bold = false,
+    auto text = [&](String str, R r, float size = 16, Colour colour = KksTheme::workspace(ink), bool bold = false,
                     bool centre = false) {
       g.setColour(colour);
       g.setFont(skin.font(size, bold));
@@ -2624,64 +2855,68 @@ void showStudioGuide(bool learning=false){
       text("MIXER     " + String(bankStart + 1) + " - " + String(bankStart + visible) + "   /   " +
                String(consoleCount()),
            {L() + 84, 126, 225, 27}, 15, a, true);
-      Suite::Style::finish(g,R(x1-282,155,281,516+extra).toFloat(),panel,5);
+      if(!minimumMixer()){
+      Suite::Style::finish(g,mixerPanelRect(R(x1-282,155,281,516+extra),x1,visible,strip).toFloat(),KksTheme::workspace(panel),5);
       if (masterSelected || !projectLoaded()) {
         float gr=engine.reduction.load();
-        text("GR   "+String(gr,1)+" dB",{x1-273,410,114,23},14,a,true);
-        box({x1-157,417,146,8},panel,2);
-        if(gr>.01f)box({x1-157,417,jlimit(1,146,int(gr*6)),8},a,2);
-        text("MASTER   /   4x   /   "+String(song.guard.enabled?jlimit(33,510,32+roundToInt(engine.sr*song.guard.attack*.001)):0)+" samples",{x1-273,434,266,27},13,dim,true,true);
+        text("GR   "+String(gr,1)+" dB",mixerPanelRect({x1-273,410,114,23},x1,visible,strip),14,a,true);
+        box(mixerPanelRect({x1-157,417,146,8},x1,visible,strip),KksTheme::workspace(panel),2);
+        if(gr>.01f)box(mixerPanelRect({x1-157,417,jlimit(1,146,int(gr*6)),8},x1,visible,strip),a,2);
+        text("MASTER   /   4x   /   "+String(song.guard.enabled?jlimit(33,510,32+roundToInt(engine.sr*song.guard.attack*.001)):0)+" samples",mixerPanelRect({x1-273,434,266,27},x1,visible,strip),13,KksTheme::workspace(dim),true,true);
       } else {
         float db = Decibels::gainToDecibels(meters[0], -72.f);
-        box({x1 - 275, 450, int(64 * (db + 72) / 72), 7}, db >= -.3f ? red : mint, 1);
-        text(String(db, 1) + " dBFS", {x1 - 210, 441, 82, 23}, 13, ink, true);
+        box(mixerPanelRect({x1 - 275, 450, int(64 * (db + 72) / 72), 7},x1,visible,strip), db >= -.3f ? red : mint, 1);
+        text(String(db, 1) + " dBFS", mixerPanelRect({x1 - 210, 441, 82, 23},x1,visible,strip), 13, KksTheme::workspace(ink), true);
         String bus = "Master";
         for (auto &t : song.lanes)
           if (t.rack->id == lane().bus)
             bus = t.name;
-        text("OUT    /    " + bus, {x1 - 130, 441, 128, 24}, 14, mint, true);
+        text("OUT    /    " + bus, mixerPanelRect({x1 - 130, 441, 128, 24},x1,visible,strip), 14, mint, true);
       }
-      auto layout=mixerLayout();
+      }
+      auto layout=mixerLayout(true);
       for (int j = 0; j <= visible; j++) {
         int pos=bankStart+j-1;
-        int i=j==0?-1:pos<int(layout.size())?layout[pos]:pos;
+        int i=j==0?-1:mixerIndexAt(pos,layout);
         auto t = i < 0 || i >= int(song.lanes.size()) ? nullptr : &song.lanes[i];
         int x = L() + j * strip;
         uint32_t custom=i<0?song.masterMixerTint:t?t->mixerTint:0;
         auto c = custom?Colour(custom):i >= 0 ? tintFor(t&&t->mixerColour>=0?t->mixerColour:i) : a;
         bool sel = masterSelected ? i < 0 : i == chosen;
-        auto tone=sel?c.darker(1.65f):i<0?a.darker(3.f):j%2?panel.brighter(.07f):panel;
+        auto tone=sel?c.darker(1.65f):i<0?a.darker(3.f):j%2?KksTheme::workspace(panel).brighter(.07f):panel;
         if(custom&&!sel)tone=tone.interpolatedWith(c,.24f);
         ColourGradient layer(tone.brighter(.18f),0,159,tone.darker(.36f),0,float(floorY),false);
         layer.addColour(.2,tone);layer.addColour(.68,tone.darker(.22f));
         g.setGradientFill(layer);g.setOpacity(1.f);
         g.fillRect(x+1,159,strip-2,511+extra);
-        g.setColour(Colour(0xff5e606d));
+        g.setColour(KksTheme::workspace(Colour(0xff5e606d)));
         g.drawVerticalLine(x, 159, floorY);
         if (sel) {
           g.setColour(a);
           g.drawRect(x + 1, 158, strip - 2, 512 + extra, 2);
         }
-        for (int mark : {0, -12, -24, -48})
-          text(String(mark), {x + 2, 311 + int((226 + extra) * (-mark / 60.f)), 25, 16}, 13, dim);
         box({x, 159, strip - 2, 27}, c.darker(.85f), 2);
-        text(i >= 0 ? String(i + 1).paddedLeft('0', 2) : "SUM", {x, 159, strip - 2, 27}, 17, ink, true,
+        text(i >= 0 ? String(i + 1).paddedLeft('0', 2) : "SUM", {x, 159, strip - 2, 27}, 17, KksTheme::workspace(ink), true,
              true);
+        for (int mark : {0, -12, -24, -48})
+          text(String(mark), {x + 2, consoleY(311 + int((226 + extra) * (-mark / 60.f))), 25, 16}, 13, KksTheme::workspace(dim));
         float peak = 0;
         for (int b = 0; b < 2; b++) {
           float v = t ? t->rack->stereo[b].load() : i < 0 ? meters[1 + b] : 0.f;
           peak = jmax(peak, v);
-          int bars = (226 + extra) / 4;
+          int bars = expandedMixer()?24:(226+extra)/4;
           for (int k = 0; k < bars; k++) {
             auto col = k > bars * .93 ? red : k > bars * .78 ? a : mint;
-            box({x + strip - 17 + 8 * b, 542 + extra - k * 4, 6, 3},
-                k < bars * (1 + Decibels::gainToDecibels(v, -60.f) / 60) ? col : Colour(0xff353741), 0);
+            int rawY=expandedMixer()?542+extra-roundToInt(k*(226.+extra)/bars):542+extra-k*4;
+            int yy=consoleY(rawY),hh=jmax(1,consoleY(rawY+3)-yy);
+            box({x + strip - 17 + 8 * b, yy, 6, hh},
+                k < bars * (1 + Decibels::gainToDecibels(v, -60.f) / 60) ? col : KksTheme::workspace(Colour(0xff353741)), 0);
           }
         }
         text(peak >= 1        ? "CLIP"
              : peak < .00001f ? String("-inf")
                               : String(Decibels::gainToDecibels(peak), 1),
-             {x, 291, strip, 20}, 12, peak >= 1 ? red : mint, false, true);
+             {x, expandedMixer()?consoleStart()+76:291, strip, 18}, 12, peak >= 1 ? red : mint, false, true);
         if (i >= 0)
           text(engine.armed == i ? (recording() ? "REC" : "ARMED")
                : t ? (t->bus.isEmpty() ? String("MAIN") : String("> ") + String(number(t->bus))) +
@@ -2699,8 +2934,8 @@ void showStudioGuide(bool learning=false){
     first=jlimit(0,lastFirst(),first);
     Graphics::ScopedSaveState playlistClip(g);
     g.reduceClipRegion(0,0,x1+rail,floorY+rail);
-    box({L(), 158, x0, floorY - 158}, panel, 1);
-    box({x0, 158, x1 - x0, floorY - 158}, Colour(0xff151720).withAlpha(windows[0].glassAvailable?.36f:1.f), 0);
+    box({L(), 158, x0, floorY - 158}, KksTheme::workspace(panel), 1);
+    box({x0, 158, x1 - x0, floorY - 158}, KksTheme::workspace(Colour(0xff151720)).withAlpha(windows[0].glassAvailable?.36f:1.f), 0);
     double scale = (x1 - x0) / span(), bar = 240. * song.numerator / song.denominator / song.bpm;
     auto pixel = [&](double t) { return x0 + (t - origin) * scale; };
     double grid = bar;
@@ -2709,7 +2944,7 @@ void showStudioGuide(bool learning=false){
     for (double t = std::floor(origin / grid) * grid; t < origin + span(); t += grid) {
       int px = int(pixel(t));
       if (px >= x0)
-        text(String(int(t / bar + .01) + 1), {px + 4, 158, 40, 24}, 13, ink, true);
+        text(String(int(t / bar + .01) + 1), {px + 4, 158, 40, 24}, 13, KksTheme::workspace(ink), true);
       for (int b = 0; b < song.numerator * 4; b++) {
         int x = int(pixel(t + b * grid / (song.numerator * 4)));
         if (x >= x0 && x < x1) {
@@ -2732,30 +2967,33 @@ void showStudioGuide(bool learning=false){
         g.drawVerticalLine(x, 160, floorY);
         int tag = jlimit(x0, x1 - 29, x - 29);
         box({tag, 162, 28, 18}, a, 2);
-        text("M" + String(m), {tag, 162, 28, 18}, 12, bg, true, true);
+        text("M" + String(m), {tag, 162, 28, 18}, 12, KksTheme::workspace(bg), true, true);
       }
     }
     for (int j = 0, y = top; y < floorY && first + j < trackCount(); y += heightOf(first + j), j++) {
       int i = first + j, row = heightOf(i);
-      g.setColour(Suite::steel);
+      g.setColour(KksTheme::workspace(Suite::steel));
       g.drawHorizontalLine(y, L(), x1);
       auto it = song.playlist.find(i);
       auto meta = it == song.playlist.end() ? PlaylistRow{} : it->second;
-      auto colour = meta.colour < 0 ? dim : tintFor(meta.colour);
-      box({L(), y + 1, header - 2, row - 2}, i == selectedRow ? colour.darker(1.95f) : panel, 1);
+      auto colour = meta.colour < 0 ? KksTheme::workspace(dim) : tintFor(meta.colour);
+      auto rowBody=KksTheme::workspace(panel);
+      if(i==selectedRow)
+        rowBody=colour.darker(1.95f);
+      box({L(), y + 1, header - 2, row - 2}, rowBody, 1);
       box({L(), y + 1, 3, row - 2}, colour, 0);
       text(meta.name.isEmpty() ? "Track " + String(i + 1) : meta.name,
-           {L() + 8, y + 3, header - 64, 24}, 15, meta.colour < 0 ? ink : colour, true);
+           {L() + 8, y + 3, header - 64, 24}, 15, meta.colour < 0 ? KksTheme::workspace(ink) : colour, true);
       for(int b=0;b<2;++b){
         bool on=b?meta.solo:meta.mute;
         Rectangle<int> r{x0-54+b*24,y+4,22,24};
         box(r,on?(b?a:red):panel.brighter(.14f),3);
-        text(b?"S":"M",r,15,on?panel:ink,true,true);
+        text(b?"S":"M",r,15,on?KksTheme::workspace(panel):ink,true,true);
       }
       for (auto &l : song.lanes) {
         if (l.playlistRow != i)
           continue;
-        auto c = l.mute ? dim.darker() : tintFor(l.colour);
+        auto c = l.mute ? KksTheme::workspace(dim).darker() : tintFor(l.colour);
         if (!l.data && l.file != File()) {
           text("Missing audio   /   Relink", {x0 + 8, y, 245, 30}, 14, red);
           continue;
@@ -2766,8 +3004,8 @@ void showStudioGuide(bool learning=false){
         if(end<=x+4){g.setColour(c);g.fillRect(x,y+2,end-x,row-4);continue;}
         box({x + 1, y + 2, end - x - 2, row - 4}, c.darker(2.6f), 3);
         box({x + 1, y + 2, end - x - 2, 16}, c.darker(.85f), 2);
-        if(end-x>=22){g.setColour(ink);g.fillPath(clipArrow(x,y));}
-        text(l.name, {x + 18, y + 2, jmax(1,end - x - 19), 16}, 12, ink, true);
+        if(end-x>=22){g.setColour(KksTheme::workspace(ink));g.fillPath(clipArrow(x,y));}
+        text(l.name, {x + 18, y + 2, jmax(1,end - x - 19), 16}, 12, KksTheme::workspace(ink), true);
         g.setColour(c);
         if (!l.data) {
           auto p = song.patterns.getChildWithProperty("id", l.pattern);
@@ -2806,27 +3044,27 @@ void showStudioGuide(bool learning=false){
     paintCurves(g);drawPick(g);
     if (song.lanes.empty() && song.clips.empty() && song.envelopes.empty())
       text("Drop audio here   /   + Track for instruments and guided recording   /   Demo",
-           {x0 + 15, 336, x1 - x0 - 30, 54}, 16, dim, false, true);
+           {x0 + 15, 336, x1 - x0 - 30, 54}, 16, KksTheme::workspace(dim), false, true);
     if (pixel(time) >= x0 && pixel(time) < x1) {
       g.setColour(a);
       float p = float(pixel(time));
       g.fillRect(p, 180.f, 1.5f, float(floorY - 180));
       g.fillRoundedRectangle(p - 4, 175, 9, 9, 2);
     }
-    g.setColour(bg);
+    g.setColour(KksTheme::workspace(bg));
     g.fillRect(0,floorY,x1+rail,rail);
     g.fillRect(x1,158,rail,floorY-158);
     for(int axis:{1,2}){
-      g.setColour(Suite::steel);
+      g.setColour(KksTheme::workspace(Suite::steel));
       g.fillRoundedRectangle(railRect(axis).reduced(1).toFloat(),4);
-      g.setColour(scrolling==axis?a:a.interpolatedWith(ink,.28f));
+      g.setColour(scrolling==axis?a:a.interpolatedWith(KksTheme::workspace(ink),.28f));
       g.fillRoundedRectangle(handle(axis).reduced(3).toFloat(),4);
       auto bar=railRect(axis);
       if(bar!=railTrack(axis))for(int dir:{-1,1}){
         auto centre=(axis==1?(dir<0?bar.removeFromLeft(rail):bar.removeFromRight(rail)):
                              (dir<0?bar.removeFromTop(rail):bar.removeFromBottom(rail))).getCentre().toFloat();
         Point<float> arrow=axis==1?Point<float>(dir*4.f,0):Point<float>(0,dir*4.f);
-        g.setColour(ink);g.drawArrow({centre-arrow,centre+arrow},1.6f,8,6);
+        g.setColour(KksTheme::workspace(ink));g.drawArrow({centre-arrow,centre+arrow},1.6f,8,6);
       }
     }
   }
@@ -2837,7 +3075,7 @@ struct Frame : Component {
     addAndMakeVisible(desk);
     setSize(1200, 701);
   }
-  void paint(Graphics &g) override { g.fillAll(Suite::base); }
+  void paint(Graphics &g) override { g.fillAll(KksTheme::workspace(Suite::base)); }
   void resized() override {
     if (!getWidth() || !getHeight())
       return;

@@ -74,7 +74,7 @@ struct LibraryPanel:Component,ListBoxModel {
     rebuild();
   }
   void paint(Graphics& g)override{
-    g.fillAll(Colour(0xff1c212b));g.setColour(ui.gold);g.drawRect(getLocalBounds());g.setFont(Font(17.f,Font::bold));
+    g.fillAll(KksTheme::workspace(Colour(0xff1c212b)));g.setColour(ui.gold);g.drawRect(getLocalBounds());g.setFont(Font(17.f,Font::bold));
     g.drawText("CROWN   /   MASTERING PRESETS",16,9,306,29,Justification::centredLeft);
     g.setFont(Font(15.f));g.drawFittedText(description,16,348,699,48,Justification::centredLeft,2);
   }

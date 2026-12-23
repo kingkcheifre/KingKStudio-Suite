@@ -8,7 +8,15 @@ if(SystemStats::getEnvironmentVariable("KKS_KIT224","")=="1"){
   auto& bus=s.lanes[parent];bus.name="Drums";bus.kind="instrument";bus.rack->slots.push_back(kit);
   const auto id=bus.rack->id;
   u.changed();
-  test(u.drumBlock()==5,"parent 5 prefers 6-17 despite preallocated strips");
+  auto initial=u.drumBlock();bool adjacent=initial.size()==12;for(int j=0;j<int(initial.size());++j)adjacent&=initial[j]==parent+1+j;test(adjacent,"parent 5 uses 6-17");
+  {
+    kks::Lane hidden;hidden.kind="instrument";hidden.hiddenInstrument=true;hidden.bus=s.lanes[parent].rack->id;
+    s.lanes.push_back(hidden);u.chosen=int(s.lanes.size())-1;
+    auto routed=u.drumBlock();bool ok=routed.size()==12;
+    for(int j=0;j<int(routed.size());++j)ok&=routed[j]==parent+1+j;
+    test(ok,"hidden instrument follows assigned mixer parent");
+    s.lanes.pop_back();u.chosen=parent;
+  }
   {
     kks::Desk::DrumRoutes routes(u,kit);
     bool ok=routes.confirm.isEnabled();
@@ -24,12 +32,12 @@ if(SystemStats::getEnvironmentVariable("KKS_KIT224","")=="1"){
   s.lanes[12].rack->slots.push_back(fx);
   s.lanes[13].crown.room=.3f;
   const auto dest=s.lanes[11].rack->id;
-  test(u.drumBlock()==14,"skip occupied, referenced and native processing strips");
+  test(u.drumBlock().empty(),"occupied adjacent strips block automatic split");u.splitDrums();test(!s.lanes[parent].rack->split,"blocked split leaves parent unchanged");
   {
     kks::Desk::DrumRoutes routes(u,kit);
     bool ok=routes.confirm.isEnabled();
-    for(int j=0;j<12;++j)ok&=routes.boxes[j].getSelectedId()==15+j;
-    test(ok,"chooser uses same fallback block");
+    for(int j=0;j<12;++j)ok&=routes.boxes[j].getSelectedId()==0;
+    test(!routes.confirm.isEnabled()&&!ok,"chooser has no fallback block");
   }
   auto check=[&](int start){
     static const StringArray names{"Kick","Snare","Toms","Hi-Hat","Crashes","Room","Overheads","Ride","China + Splash","Percussion","Group A","Group B"};
@@ -41,7 +49,7 @@ if(SystemStats::getEnvironmentVariable("KKS_KIT224","")=="1"){
     }
     return count==12&&ok;
   };
-  u.splitDrums();test(check(14),"automatic consecutive fallback 15-26 and drum order");
+  std::vector<int> manual;for(int j=0;j<12;++j)manual.push_back(14+j);u.splitDrums(manual);test(check(14),"explicit empty destinations preserve drum order");
   auto revision=e.publishedGraph;u.splitDrums();
   test(e.publishedGraph==revision&&check(14),"repeat split no-op");
   test(s.lanes[7].gain==-4&&s.lanes[8].eq.bands[0].db==2&&s.lanes[9].name=="Vocals"&&
@@ -73,8 +81,8 @@ if(SystemStats::getEnvironmentVariable("KKS_KIT224","")=="1"){
   float delta=current.getMagnitude(0,current.getNumSamples());
   test(peak>.001f&&delta<1.e-6f,"audio peak "+String(peak,6)+" null "+String(delta,9));
   s.lanes.clear();u.ensureStrips(512);u.chosen=509;
-  test(u.drumBlock()==497,"nearest block before parent near channel limit");
+  test(u.drumBlock().empty(),"no room to the right near channel limit");
   for(int i=0;i<512;i+=10)s.lanes[i].mute=true;
-  test(u.drumBlock()==-1,"fragmented full mixer has no automatic block");
+  test(u.drumBlock().empty(),"fragmented full mixer has no automatic block");
   setApplicationReturnValue(failures);quit();return;
 }

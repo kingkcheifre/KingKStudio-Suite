@@ -3,6 +3,7 @@ namespace kks {
 struct GuardSettings {
   bool enabled=false;
   float input=0, threshold=-1, ceiling=-1, attack=.6f, release=110;
+  juce::String imperialState;
 };
 // Stereo-linked, 4x interpolating peak detector. All delay storage is fixed.
 struct OutputGuard {

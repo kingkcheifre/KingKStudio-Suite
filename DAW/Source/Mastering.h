@@ -124,7 +124,7 @@ struct MasterPass:Export {
       else if(!slot->bypass){result="Missing plug-in. Relink before analysis.";return false;}
     }
     graph.setupGuard(mix,sr);
-    OutputGuard limiter;limiter.setup(insertPlan&&insertSolo?GuardSettings{}:mix.finalGuard(),sr);
+    ImperialMaster limiter;limiter.setup(insertPlan&&insertSolo?GuardSettings{}:mix.finalGuard(),sr);
     int delay=graph.pdc-(insertSolo?graph.masterDelay:0)+limiter.delay;
     const bool sampled=renders&&!renders->spans.empty();
     int64 total=int64(std::round(mix.end()*sr))+delay;

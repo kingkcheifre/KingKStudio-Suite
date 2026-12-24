@@ -6,7 +6,7 @@ KingKStudio 3 is a free, versatile digital audio workstation for producing music
 
 ## Download
 
-[Download Windows x64 installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.1/KingKStudio-3.0.1-Windows-Setup.exe) · [Matching source](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.1/KingKStudio-3.0.1-Source.zip) · [SHA-256 checksums](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.1/SHA256SUMS.txt) · [Official release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v3.0)
+[Download Windows x64 installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.4/KingKStudio-3.0.4-Windows-Setup.exe) · [Matching source](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.4/KingKStudio-3.0.4-Source.zip) · [SHA-256 checksums](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.4/SHA256SUMS.txt) · [Official release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v3.0.4)
 
 ## Explore the update
 

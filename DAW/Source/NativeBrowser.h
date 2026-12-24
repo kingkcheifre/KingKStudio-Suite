@@ -204,13 +204,13 @@ NativeDrop resolveNative(int n,int channel,int row=-1){
  }
  if(row<0)row=master?freeMasterRow():count;
  if(!isPositiveAndBelow(row,master?10:9))return {};
- int at=master?song.rowIndex(row):row;
+ int at=master?song.rowIndex(row):(rack?rack->mixerIndex(row):-1);
  String old;
  if(master&&row==song.guardRow())old="Master limiter";
  else if(isPositiveAndBelow(at,count)){
    if(rack->slots[at]->desc.isInstrument)return {};
    old=rack->slots[at]->token;
- }else if(!master)row=count;
+ }
  return {channel,row,old,rack};
 }
 NativeDrop nativeAt(int n,Point<int> pt){
@@ -232,7 +232,9 @@ bool commitNative(int n,const NativeDrop& target,bool approved){
  if(!target.valid()||(!approved&&target.occupied.isNotEmpty()))return false;
  auto check=resolveNative(n,target.channel,target.row);
  if(!check.valid()||check.rack!=target.rack||check.occupied!=target.occupied||check.row!=target.row)return false;
- return loadNative(n,target.channel<0?-100-target.row:target.row,target.channel);
+ int at=target.rack?target.rack->mixerIndex(target.row):-1;
+ int index=at>=0?at:target.rack?int(target.rack->slots.size()):0;
+ return loadNative(n,target.channel<0?-100-target.row:index,target.channel);
 }
 void dropNative(int n,NativeDrop t){
  if(!t.valid()){message="Choose a compatible mixer destination";return;}

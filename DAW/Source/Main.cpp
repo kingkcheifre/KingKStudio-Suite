@@ -19,6 +19,45 @@
 #include <commctrl.h>
 #pragma comment(lib,"comctl32.lib")
 #undef MessageBox
+namespace {
+LRESULT CALLBACK insertMessageFilter(int code,WPARAM w,LPARAM l){
+  auto* input=InsertInput::current;
+  if(code>=0&&w==PM_REMOVE&&input){
+    auto* m=reinterpret_cast<MSG*>(l);
+    DWORD owner=0;GetWindowThreadProcessId(GetForegroundWindow(),&owner);
+    if(owner==GetCurrentProcessId()){
+      switch(m->message){
+        case WM_LBUTTONDOWN:case WM_RBUTTONDOWN:case WM_MBUTTONDOWN:case WM_XBUTTONDOWN:
+        case WM_LBUTTONDBLCLK:case WM_RBUTTONDBLCLK:case WM_MBUTTONDBLCLK:case WM_XBUTTONDBLCLK:
+        case WM_NCLBUTTONDOWN:case WM_NCRBUTTONDOWN:case WM_NCMBUTTONDOWN:
+          input->remainder=0;if(input->clicked)input->clicked();
+          if(input->clickedWindow)input->clickedWindow(m->hwnd);break;
+        case WM_MOUSEWHEEL:
+          if(input->wheel(static_cast<short>(HIWORD(m->wParam))))m->message=WM_NULL;
+          break;
+      }
+    }
+  }
+  return CallNextHookEx(nullptr,code,w,l);
+}
+}
+void InsertInput::start(){
+  if(hook)return;
+  current=this;
+  hook=SetWindowsHookExW(WH_GETMESSAGE,insertMessageFilter,nullptr,GetCurrentThreadId());
+  if(!hook)current=nullptr;
+}
+bool InsertInput::containsWindow(void* parent,void* child){
+  return parent&&child&&(parent==child||IsChild(static_cast<HWND>(parent),static_cast<HWND>(child)));
+}
+void InsertInput::raiseWindow(void* window){
+  if(window)SetWindowPos(static_cast<HWND>(window),HWND_TOP,0,0,0,0,
+                          SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
+}
+InsertInput::~InsertInput(){
+  if(hook)UnhookWindowsHookEx(static_cast<HHOOK>(hook));
+  if(current==this)current=nullptr;
+}
 bool kks::nativeEntry(const juce::String& file){
   auto h=LoadLibraryExW(file.toWideCharPointer(),nullptr,DONT_RESOLVE_DLL_REFERENCES);
   if(!h)return false;
@@ -45,7 +84,7 @@ struct StudioApp final : JUCEApplication {
                  roundToInt(21*s),Justification::centred,true);
       g.setColour(Colour(0xffead8ad));
       g.setFont(skin.font(12*s,true));
-      g.drawText("VERSION 3.0.1",roundToInt(120*s),roundToInt(346*s),roundToInt(180*s),
+      g.drawText("VERSION 3.0.4",roundToInt(120*s),roundToInt(346*s),roundToInt(180*s),
                  roundToInt(17*s),Justification::centred,true);
       if(isShowing()&&getPeer()&&firstPaint==0)firstPaint=Time::getMillisecondCounter();
     }

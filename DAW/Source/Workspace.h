@@ -154,6 +154,7 @@ struct Internal : Component {
   TextButton minus{"-"}, expand{"+"}, close{"x"}, splitKit{"Split KKD to Mixer"};
   ComponentDragger drag;
   Internal() {
+    setWantsKeyboardFocus(true);
     addAndMakeVisible(clip);
     clip.addAndMakeVisible(body);
     addChildComponent(chrome);
@@ -194,9 +195,31 @@ struct Internal : Component {
     for (auto *c : getChildren())
       c->removeMouseListener(this);
   }
+  bool containsNativeWindow(void* hwnd){
+    if(!effect)return false;
+    bool found=false;
+    auto visit=[&](auto&& self,Component& c)->void{
+      if(auto* native=dynamic_cast<HWNDComponent*>(&c))
+        found|=InsertInput::containsWindow(native->getHWND(),hwnd);
+      for(auto* child:c.getChildren())self(self,*child);
+    };
+    visit(visit,viewer);return found;
+  }
+  void raiseNativeChildren(){
+    auto visit=[&](auto&& self,Component& c)->void{
+      if(auto* native=dynamic_cast<HWNDComponent*>(&c))InsertInput::raiseWindow(native->getHWND());
+      for(auto* child:c.getChildren())self(self,*child);
+    };
+    if(effect)visit(visit,viewer);
+  }
+  bool keyPressed(const KeyPress&) override {
+    // Unhandled editor keys stop here instead of reaching DAW shortcuts.
+    return effect!=nullptr;
+  }
   void raise() {
     scene=0;
     toFront(false);
+    raiseNativeChildren();
     if (!effect && getParentComponent()) {
       // Workspace panes may be selected while editors remain open. Keep the
       // editor layer above them, preserving the editors' existing z-order.
@@ -369,6 +392,10 @@ struct Internal : Component {
     setVisible(true);
     fit();
     raise();
+    if(effect){
+      if(auto* ed=activeEditor();ed&&ed->getWantsKeyboardFocus())ed->grabKeyboardFocus();
+      else grabKeyboardFocus();
+    }
   }
   void fit() {
     if (!getParentComponent())
@@ -622,12 +649,12 @@ struct Internal : Component {
       g.drawImage(frost,0,0,getWidth(),effect?27:getHeight(),0,0,frost.getWidth(),frost.getHeight());
       g.setOpacity(1.f);
     }
-    auto bar=active?KksTheme::workspace(Colour(0xff292a32)).interpolatedWith(a,.11f):Colour(0xff292b35);
+    auto bar=Colour(KksTheme::palette(KksTheme::workspaceIndex()).frame).darker(active?0.f:.14f);
     auto shade=ColourGradient(bar.brighter(.12f).withAlpha(.97f),0,0,bar.darker(.15f).withAlpha(.94f),0,27,false);
     g.setGradientFill(shade);g.fillRect(0,0,getWidth(),27);
     g.setColour(Colour(0x403d414d));g.fillRect(1,26,getWidth()-2,1);
     g.setColour(active?a:Colour(0xff808698));g.fillRoundedRectangle(6.f,8.f,2.f,11.f,1.f);
-    g.setColour(KksTheme::workspace(Colours::white));
+    g.setColour(KksTheme::inkOn(bar));
     if(auto* style=dynamic_cast<Suite::Style*>(&getLookAndFeel()))g.setFont(style->font(15,true));
     else g.setFont(FontOptions(14).withStyle("Bold"));
     g.drawText(title,15,1,getWidth()-104,24,Justification::centredLeft);
@@ -782,8 +809,6 @@ void refreshThirdPreview(const PluginDescription& d){
   message="Open the plugin to refresh its preview";
 }
 void openEditor(Insert fx) {
-  if(!ModifierKeys::getCurrentModifiers().isAltDown())
-    for(auto& old:editors)if(old->effect!=fx&&!old->closed&&old->chrome.autoClose&&!old->chrome.keepFocus)old->hide();
   if(fx&&fx->desc.isInstrument)for(auto& l:song.lanes)if(!l.rack->slots.empty()&&l.rack->slots.front()==fx){targetInstrument(l.rack->id);break;}
   if (!fx || !fx->plugin)
     return;
@@ -949,7 +974,6 @@ void openEditor(Insert fx) {
     else if(c.isValid()&&(f==PluginChrome::Pan||f==PluginChrome::Volume))c.setProperty(f==PluginChrome::Pan?"pan":"volume",v,nullptr);
     changed();
   };
-  w.chrome.hostKey=[this](const KeyPress& k){return keyPressed(k);};
   w.chrome.changed=[this,fx,safe=Component::SafePointer<Internal>(&w)]{
     if(!safe)return;
     fx->latencyOffset=safe->chrome.manualLatency;fx->save();changed();
@@ -1323,6 +1347,7 @@ void drawPage() {
   if (instrumentWindow.isVisible())
     instrument.pull();
   layout();
+  insertButtons.clear();
   controls.clear();
   bind();
   syncRoll();

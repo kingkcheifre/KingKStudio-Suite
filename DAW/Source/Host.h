@@ -306,6 +306,23 @@ using Insert = std::shared_ptr<Slot>;
 struct Rack {
   String id = Uuid().toString();
   std::vector<Insert> slots;
+  // Sparse mixer positions are presentation metadata. Processing always uses slots in order.
+  std::map<String,int> mixerRows;
+  int mixerRow(int index) const {
+    int previous=-1, result=index;
+    for(int i=0;i<int(slots.size());++i){
+      auto it=mixerRows.find(slots[i]->token);
+      int row=it==mixerRows.end()?previous+1:it->second;
+      if(row<=previous||row>=9)return index;
+      if(i==index)result=row;
+      previous=row;
+    }
+    return result;
+  }
+  int mixerIndex(int row) const {
+    for(int i=0;i<int(slots.size());++i)if(mixerRow(i)==row)return i;
+    return -1;
+  }
   std::atomic<float> stereo[2]{};
   std::atomic<float> peak{0.f};
   bool split = false;
@@ -323,10 +340,12 @@ struct Rack {
   void serialize(XmlElement &x) {
     x.setAttribute("id", id);
     x.setAttribute("multi", int(split));
+    int rowIndex=0;
     for (auto &s : slots) {
       s->save();
       auto *e = x.createNewChildElement("Insert");
       e->setAttribute("token",s->token);e->setAttribute("bypass", int(s->bypass));
+      e->setAttribute("row",mixerRow(rowIndex++));
       auto &ui=s->windowState;
       if(!ui.bounds.isEmpty()){
         e->setAttribute("editorBounds",ui.bounds.toString());
@@ -384,6 +403,7 @@ struct Rack {
         if (v >= 0 && v <= 1)
           s->controller[item->getStringAttribute("uid")] = float(v);
       }
+      if(e->hasAttribute("row"))mixerRows[s->token]=e->getIntAttribute("row");
       slots.push_back(s);
     }
   }

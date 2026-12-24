@@ -413,7 +413,7 @@ struct Song {
   }
   std::shared_ptr<Rack> masterSpace=std::make_shared<Rack>();
   // Keep empty rack positions without putting dummy audio processors into the graph.
-  int limiterRow=8;
+  int limiterRow=-1;
   std::map<String,int> masterRows;
   int masterRow(int i)const{
     auto it=masterRows.find(masterSpace->slots[i]->token);
@@ -423,20 +423,10 @@ struct Song {
     for(int i=0;i<int(masterSpace->slots.size());++i)if(masterRow(i)==row)return i;
     return -1;
   }
-  int guardRow()const{
-    if(limiterRow>=0)return limiterRow;
-    if(guard.enabled){for(int i=8;i>=0;--i)if(rowIndex(i)<0)return i;return 9;}
-    return -1;
-  }
-  int guardBefore()const{
-    if(suite.centralMaster)return -1;
-    int row=guardRow();
-    if(row>=0&&guard.enabled)
-      for(int i=0;i<int(masterSpace->slots.size());++i)if(masterRow(i)>row)return i;
-    if(guard.enabled&&suite.studioOn&&suite.studioRow>row)return int(masterSpace->slots.size());
-    return -1;
-  }
-  GuardSettings finalGuard()const{return guardBefore()<0?guard:GuardSettings{};}
+  // The retired automatic Master limiter is not an insert or a processing stage.
+  int guardRow()const{return -1;}
+  int guardBefore()const{return -1;}
+  GuardSettings finalGuard()const{return {};}
   CrownBands crown;
   Comp comp;
   float width=1,glue=0;
@@ -745,7 +735,7 @@ struct Library {
       if(a.points.size()>=2)song.envelopes.push_back(a);
     }
     song.masterSpace=std::make_shared<Rack>();song.masterRows.clear();
-    song.suite.read(*doc);song.limiterRow=jlimit(-1,9,doc->getIntAttribute("limiterRow",8));
+    song.suite.read(*doc);song.limiterRow=-1;
     if(auto* rack=doc->getChildByName("MasterSpace")){
       song.masterSpace->restore(*rack);
       auto& slots=song.masterSpace->slots;
@@ -767,7 +757,8 @@ struct Library {
     }
     song.comp.read(*doc);song.crown.read(*doc);song.eq.read(*doc);song.width=float(num(*doc,"stereoWidth",0,2,1));song.glue=float(num(*doc,"glue",0,1,0));
     song.guard={doc->getBoolAttribute("limiter",false),float(num(*doc,"limInput",-18,18,0)),float(num(*doc,"limThreshold",-24,0,-1)),float(num(*doc,"limCeiling",-12,0,-1)),float(num(*doc,"limAttack",.1,4,.6)),float(num(*doc,"limRelease",10,1000,110))};
-    song.guard.imperialState=doc->getStringAttribute("imperialMaster");
+    // Legacy automatic limiter state is intentionally retired. Explicit Master inserts remain in MasterSpace.
+    song.guard={};song.limiterRow=-1;
     song.inPoint = num(*doc, "loopIn", 0, 864000, 0);
     song.outPoint = num(*doc, "loopOut", 0, 864000, 0);
     for (auto m : doc->getChildWithTagNameIterator("Marker"))

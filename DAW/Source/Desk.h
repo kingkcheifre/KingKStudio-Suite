@@ -5,6 +5,7 @@
 #include "Export.h"
 #include "PatternEditor.h"
 #include "PluginPreviewCapture.h"
+#include "InsertInput.h"
 namespace kks {
 using R = Rectangle<int>;
 inline Image crownLogo(){
@@ -15,6 +16,7 @@ inline Image crownLogo(){
 #include "Mastering.h"
 #include "CompView.h"
 struct Desk : Component, Timer, FileDragAndDropTarget {
+  InsertInput insertInput;
   struct Metal : Suite::Style {
     Font getComboBoxFont(ComboBox& box) override {
       return box.getComponentID()=="workspace-theme"?font(13):Suite::Style::getComboBoxFont(box);
@@ -65,10 +67,21 @@ struct Desk : Component, Timer, FileDragAndDropTarget {
       Suite::Style::drawButtonBackground(g, b, col, hover, down);
     }
     void drawButtonText(Graphics &g, TextButton &b, bool hover, bool down) override {
+      if(b.getComponentID()=="menu"){
+        auto base=hover||down?KksTheme::workspace(Colour(0xff42434e)):Colour(KksTheme::palette(visualTheme).frame);
+        g.setColour(KksTheme::inkOn(base));
+        g.setFont(getTextButtonFont(b,b.getHeight()));
+        g.drawFittedText(b.getButtonText(),b.getLocalBounds(),Justification::centred,1);
+        return;
+      }
       auto s = b.getButtonText();
       int w = b.getWidth(), h = b.getHeight();
       if (b.getComponentID() == "strip") {
-        g.setColour(b.getToggleState() ? Colours::white : KksTheme::workspace(ink));
+        auto& props=b.getProperties();
+        auto colour=props.contains("stripInk")?Colour(uint32(int(props["stripInk"]))):KksTheme::workspace(ink);
+        if(b.getToggleState())colour=KksTheme::inkOn(accent.darker(.7f));
+        else if(hover||down)colour=KksTheme::inkOn(KksTheme::workspace(Colour(0xff454852)));
+        g.setColour(colour);
         g.setFont(font(s.length() == 1 ? 16 : 14, true));
         g.drawFittedText(s, b.getLocalBounds().reduced(1, 0), Justification::centred, 1, .72f);
         return;
@@ -383,8 +396,21 @@ void showStudioGuide(bool learning=false){
 #include "CompPanel.h"
 #include "AssistPanel.h"
   Desk(bool useHardware) : hardware(useHardware) {
+    insertInput.selected=[this]{return !selectedInsert.expired();};
+    insertInput.clicked=[this]{
+      clearInsertSelection();
+      // Preserve the previous click only if the new target is another insert.
+      MessageManager::callAsync([w=SafePointer<Desk>(this)]{
+        if(w&&w->selectedInsert.expired())w->lastInsertClick.reset();
+      });
+    };
+    insertInput.step=[this](int direction){stepSelectedInsert(direction);};
+    insertInput.clickedWindow=[this](void* hwnd){
+      for(auto& w:editors)if(w->isVisible()&&w->containsNativeWindow(hwnd)){w->raise();break;}
+    };
+    insertInput.start();
     // Startup is also a new project, before the New Project command is used.
-    song.guard.enabled=true;song.limiterRow=8;
+
     windows[0].body.acceptsFiles=[this](const StringArray& files){
       if(job||settings||recording()||files.isEmpty())return false;
       for(auto& f:files)if(File(f).hasFileExtension("wav;aif;aiff;mp3;flac;ogg"))return true;
@@ -438,6 +464,7 @@ void showStudioGuide(bool learning=false){
     palette.setSelectedItemIndex(theme, dontSendNotification);
     palette.onChange = [this] {
       themeChanged();
+      refreshPage();
       Suite::save("KingKStudio DAW", palette.getSelectedItemIndex());
     };
     btn(fresh, {249, 16, 55, 34}, "Start an empty project", [this] { replace(false); });
@@ -1022,7 +1049,7 @@ void showStudioGuide(bool learning=false){
     }
     if (demoMode)
       next = demo(lib);
-    else if(file==File()){next.guard.enabled=true;next.limiterRow=8;}
+
     closeEditors();
     selectedClip = -1;
     page = 0;
@@ -2293,6 +2320,10 @@ void showStudioGuide(bool learning=false){
     return -1;
   }
   void paintOverChildren(Graphics &g) override {
+    if(!insertDropBounds.isEmpty()){
+      g.setColour(skin.accent);
+      g.drawRect(insertDropBounds,2);
+    }
     bool effectDrag=draggingNative>=0||draggingPlugin>=0||draggingFactory>=0;
     if(dragging&&draggingAudio&&ghostActive){
       Graphics::ScopedSaveState saved(g);
@@ -2394,7 +2425,8 @@ void showStudioGuide(bool learning=false){
         int j=mixerDrop(pt);
         auto target=consoleTarget(pt);
         if(target.first>=-1)
-          installEffect(target.first<0?-100-target.second:target.second,d,target.first);
+          installEffect(target.first<0?-100-target.second:
+            (mixerInsert(target.first,target.second)?song.lanes[target.first].rack->mixerIndex(target.second):int(song.lanes[target.first].rack->slots.size())),d,target.first);
         else if (j>=0)
           installEffect(j, d);
         else
@@ -2642,15 +2674,16 @@ void showStudioGuide(bool learning=false){
       }
     };
     g.fillAll(KksTheme::workspace(bg));
-    ColourGradient railFinish(KksTheme::workspace(Colour(0xff363843)),0,0,KksTheme::workspace(bg),0,54,false);
-    railFinish.addColour(.3,KksTheme::workspace(Colour(0xff272934)));railFinish.addColour(.7,KksTheme::workspace(Colour(0xff191b22)));
+    auto roles=KksTheme::palette(skin.visualTheme);
+    auto frameColour=Colour(roles.frame);
+    ColourGradient railFinish(frameColour.brighter(.12f),0,0,frameColour.darker(.12f),0,54,false);
     g.setGradientFill(railFinish);g.fillRect(0,0,getWidth(),43);
     for(int y=1;y<41;y+=2){g.setColour(Colour(y%3?0x06ffffff:0x0a000000));g.drawHorizontalLine(y,0,float(getWidth()));}
     g.setGradientFill(ColourGradient(KksTheme::workspace(Colour(0xff20222b)),0,44,KksTheme::workspace(bg),0,125,false));g.fillRect(0,44,getWidth(),80);
     g.drawImageWithin(crownLogo(),5,2,40,40,RectanglePlacement::centred);
-    text("KINGK", {47, 2, 91, 39}, 22.5f, KksTheme::workspace(ink), true);
+    text("KINGK", {47, 2, 91, 39}, 22.5f, KksTheme::inkOn(frameColour), true);
     text("STUDIO", {139, 2, 112, 39}, 22.5f, a, true);
-    text("v3.0.1", {253, 2, 48, 39}, 13.5f, KksTheme::workspace(ink), true);
+    text("v3.0.4", {253, 2, 48, 39}, 13.5f, KksTheme::inkOn(frameColour), true);
     g.setColour(a);
     g.fillRect(0, 41, getWidth(), 2);
     if (settings) {
@@ -2683,15 +2716,15 @@ void showStudioGuide(bool learning=false){
       skin.footer(g, "DAW    /    v" JUCE_APPLICATION_VERSION_STRING, 717);
       return;
     }
-    box({5, 44, getWidth() - 10, 42}, KksTheme::workspace(panel), 3);
+    box({5, 44, getWidth() - 10, 42}, Colour(roles.base), 3);
     double time = engine.cursor;
     int beats = int(time * song.bpm * song.denominator / 240.);
     box({378, 44, 150, 42}, KksTheme::workspace(Suite::well), 3);
     text(String(int(time / 60)).paddedLeft('0', 2) + ":" + String(int(time) % 60).paddedLeft('0', 2) +
              "." + String(int(time * 100) % 100).paddedLeft('0', 2),
-         {382, 45, 82, 25}, 16, a, true);
+         {382, 45, 82, 25}, 16, KksTheme::playback(skin.visualTheme,a), true);
     text(String(1 + beats / song.numerator) + " . " + String(beats % song.numerator + 1),
-         {466, 45, 59, 25}, 14, KksTheme::workspace(ink), true);
+         {466, 45, 59, 25}, 14, KksTheme::playback(skin.visualTheme,ink), true);
     auto out=toolbarOutput();
     if(out.compact){
       text(hold[1]||hold[2]?"CLIP":"MASTER",{out.groupX,43,out.groupW,11},10,
@@ -2835,6 +2868,7 @@ void showStudioGuide(bool learning=false){
          {getWidth() - 250, footer + 3, 230, 30}, 14, KksTheme::workspace(dim), true, true);
   }
   void paintWindow(Graphics &g, int page) {
+    auto roles=KksTheme::palette(skin.visualTheme);
     ScopedValueSetter<int> restore(x1, windows[page].logical()-(page==0?rail:0));
     int floorY = windows[page].body.getHeight();
     auto a = skin.accent;
@@ -2880,13 +2914,11 @@ void showStudioGuide(bool learning=false){
         int i=j==0?-1:mixerIndexAt(pos,layout);
         auto t = i < 0 || i >= int(song.lanes.size()) ? nullptr : &song.lanes[i];
         int x = L() + j * strip;
-        uint32_t custom=i<0?song.masterMixerTint:t?t->mixerTint:0;
-        auto c = custom?Colour(custom):i >= 0 ? tintFor(t&&t->mixerColour>=0?t->mixerColour:i) : a;
+        auto colours=stripPalette(i,pos);
         bool sel = masterSelected ? i < 0 : i == chosen;
-        auto tone=sel?c.darker(1.65f):i<0?a.darker(3.f):j%2?KksTheme::workspace(panel).brighter(.07f):panel;
-        if(custom&&!sel)tone=tone.interpolatedWith(c,.24f);
-        ColourGradient layer(tone.brighter(.18f),0,159,tone.darker(.36f),0,float(floorY),false);
-        layer.addColour(.2,tone);layer.addColour(.68,tone.darker(.22f));
+        auto tone=colours.strip;
+        auto label=KksTheme::inkOn(tone);
+        ColourGradient layer(tone.brighter(.08f),0,159,tone.darker(.08f),0,float(floorY),false);
         g.setGradientFill(layer);g.setOpacity(1.f);
         g.fillRect(x+1,159,strip-2,511+extra);
         g.setColour(KksTheme::workspace(Colour(0xff5e606d)));
@@ -2895,11 +2927,11 @@ void showStudioGuide(bool learning=false){
           g.setColour(a);
           g.drawRect(x + 1, 158, strip - 2, 512 + extra, 2);
         }
-        box({x, 159, strip - 2, 27}, c.darker(.85f), 2);
-        text(i >= 0 ? String(i + 1).paddedLeft('0', 2) : "SUM", {x, 159, strip - 2, 27}, 17, KksTheme::workspace(ink), true,
+        box({x, 159, strip - 2, 27}, colours.header, 2);
+        text(i >= 0 ? String(i + 1).paddedLeft('0', 2) : "SUM", {x, 159, strip - 2, 27}, 17, KksTheme::inkOn(colours.header), true,
              true);
         for (int mark : {0, -12, -24, -48})
-          text(String(mark), {x + 2, consoleY(311 + int((226 + extra) * (-mark / 60.f))), 25, 16}, 13, KksTheme::workspace(dim));
+          text(String(mark), {x + 2, consoleY(311 + int((226 + extra) * (-mark / 60.f))), 25, 16}, 13, label);
         float peak = 0;
         for (int b = 0; b < 2; b++) {
           float v = t ? t->rack->stereo[b].load() : i < 0 ? meters[1 + b] : 0.f;
@@ -2916,13 +2948,13 @@ void showStudioGuide(bool learning=false){
         text(peak >= 1        ? "CLIP"
              : peak < .00001f ? String("-inf")
                               : String(Decibels::gainToDecibels(peak), 1),
-             {x, expandedMixer()?consoleStart()+76:291, strip, 18}, 12, peak >= 1 ? red : mint, false, true);
+             {x, expandedMixer()?consoleStart()+76:291, strip, 18}, 12, peak >= 1 ? red : label==Colours::black?Colour(0xff073621):mint, false, true);
         if (i >= 0)
           text(engine.armed == i ? (recording() ? "REC" : "ARMED")
                : t ? (t->bus.isEmpty() ? String("MAIN") : String("> ") + String(number(t->bus))) +
                          (t->send.isEmpty() ? "" : " +")
                    : "FREE",
-               {x, 642 + extra, strip, 22}, 12, engine.armed == i ? red : c, true, true);
+               {x, 642 + extra, strip, 22}, 12, engine.armed == i ? red : label, true, true);
       }
       return;
     }
@@ -2935,7 +2967,7 @@ void showStudioGuide(bool learning=false){
     Graphics::ScopedSaveState playlistClip(g);
     g.reduceClipRegion(0,0,x1+rail,floorY+rail);
     box({L(), 158, x0, floorY - 158}, KksTheme::workspace(panel), 1);
-    box({x0, 158, x1 - x0, floorY - 158}, KksTheme::workspace(Colour(0xff151720)).withAlpha(windows[0].glassAvailable?.36f:1.f), 0);
+    box({x0, 158, x1 - x0, floorY - 158}, Colour(roles.arrangement).withAlpha(windows[0].glassAvailable&&skin.visualTheme!=6?.36f:1.f), 0);
     double scale = (x1 - x0) / span(), bar = 240. * song.numerator / song.denominator / song.bpm;
     auto pixel = [&](double t) { return x0 + (t - origin) * scale; };
     double grid = bar;
@@ -2944,11 +2976,11 @@ void showStudioGuide(bool learning=false){
     for (double t = std::floor(origin / grid) * grid; t < origin + span(); t += grid) {
       int px = int(pixel(t));
       if (px >= x0)
-        text(String(int(t / bar + .01) + 1), {px + 4, 158, 40, 24}, 13, KksTheme::workspace(ink), true);
+        text(String(int(t / bar + .01) + 1), {px + 4, 158, 40, 24}, 13, KksTheme::inkOn(Colour(roles.arrangement)), true);
       for (int b = 0; b < song.numerator * 4; b++) {
         int x = int(pixel(t + b * grid / (song.numerator * 4)));
         if (x >= x0 && x < x1) {
-          g.setColour(Colour(!b ? 0xff454958 : b % 4 ? 0xff1b1e28 : 0xff2a2f3c));
+          g.setColour(Colour(roles.arrangement).interpolatedWith(KksTheme::inkOn(Colour(roles.arrangement)),!b?.29f:b%4?.08f:.16f));
           g.drawVerticalLine(x, 183, floorY);
         }
       }

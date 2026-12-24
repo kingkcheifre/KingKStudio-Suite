@@ -13,7 +13,7 @@ void editMaster(int row,int dest,Insert added={},bool limiter=false){
   int guard=song.guardRow(),at=song.rowIndex(row);
   if(row!=guard&&at<0&&!added&&!limiter)return;
   if(limiter&&guard>=0)return;
-  auto next=std::make_shared<Rack>();next->id=old->id;next->rate=engine.sr;
+  auto next=std::make_shared<Rack>();next->id=old->id;next->rate=old->rate;
   remember();
   auto previous=song.masterRows;song.masterRows.clear();
   for(int i=0;i<int(old->slots.size());i++){

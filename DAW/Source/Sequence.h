@@ -789,10 +789,18 @@ void setMixerTint(const String& id,uint32_t colour){
   else {song.lanes[ix].mixerTint=colour;if(!colour)song.lanes[ix].mixerColour=-1;}
   dirty=true;repaint();refreshPage();
 }
+KksTheme::Channel stripPalette(int i,int position){
+  auto* lanePtr=i>=0&&i<int(song.lanes.size())?&song.lanes[i]:nullptr;
+  auto tint=i<0?song.masterMixerTint:lanePtr?lanePtr->mixerTint:0;
+  // The legacy automatic colour was derived from the index at paint time.
+  Colour assigned(tint);
+  if(!tint&&lanePtr&&lanePtr->mixerColour>=0)assigned=tintFor(lanePtr->mixerColour);
+  return KksTheme::channel(KksTheme::workspaceIndex(),i<0?-1:position,assigned);
+}
 void openMixerColour(int i){
   if(recording()||job||i>=int(song.lanes.size()))return;
   String id=i>=0?song.lanes[i].rack->id:String();
-  Colour initial=i<0?skin.accent:tintFor(song.lanes[i].mixerColour>=0?song.lanes[i].mixerColour:i);
+  Colour initial=stripPalette(i,mixerPosition(i)).enabled;
   uint32_t tint=i<0?song.masterMixerTint:song.lanes[i].mixerTint;
   if(tint)initial=Colour(tint);
   auto set=[w=SafePointer<Desk>(this),id](uint32_t colour){if(w)w->setMixerTint(id,colour);};
@@ -1410,28 +1418,52 @@ void channelAction(ValueTree c, int op) {
 }
 struct Secondary : TextButton {
   std::function<void(int)> patternWheel;
-  void mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w)override{
-    if(patternWheel){if(w.deltaY!=0&&!w.isInertial)patternWheel(w.deltaY<0?1:-1);return;}
-    TextButton::mouseWheelMove(e,w);
-  }
+
   using TextButton::TextButton;
   std::function<void()> renameMixer;
   std::function<void(bool)> secondary;
+  std::function<void(Point<int>,bool)> insertDrag;
+  std::function<void(Point<int>)> insertSelect;
+  bool insertDown=false,insertMoved=false;
+  void mouseDrag(const MouseEvent& e) override {
+    if(insertDown&&insertDrag&&e.mouseWasDraggedSinceMouseDown()){
+      insertMoved=true;insertDrag(e.getScreenPosition(),false);return;
+    }
+    TextButton::mouseDrag(e);
+  }
+  void mouseWheelMove(const MouseEvent& e,const MouseWheelDetails& w) override {
+    if(patternWheel){if(w.deltaY!=0&&!w.isInertial)patternWheel(w.deltaY<0?1:-1);return;}
+    TextButton::mouseWheelMove(e,w);
+  }
+  Colour mixerFill;
   void paintButton(Graphics& g,bool over,bool down)override{
-    if(!getProperties().contains("channelName")){TextButton::paintButton(g,over,down);return;}
-    getLookAndFeel().drawButtonBackground(g,*this,findColour(TextButton::buttonColourId),over,down);
-    g.setColour(findColour(TextButton::textColourOffId));
-    g.setFont(Font(FontOptions(15.f,Font::bold)));
-    g.drawFittedText(getButtonText(),getLocalBounds().reduced(2,1),Justification::centred,1,.7f);
+    if(!mixerFill.isTransparent()){
+      auto fill=down?mixerFill.darker(.15f):over?mixerFill.brighter(.1f):mixerFill;
+      g.setColour(fill);
+      g.fillRoundedRectangle(getLocalBounds().toFloat(),2.f);
+      g.setColour(KksTheme::inkOn(fill));
+      if(getToggleState())g.drawRect(getLocalBounds(),1);
+      g.setFont(getLookAndFeel().getTextButtonFont(*this,getHeight()));
+      g.drawFittedText(getButtonText(),getLocalBounds().reduced(2,1),Justification::centred,1,.7f);
+      return;
+    }
+    TextButton::paintButton(g,over,down);
   }
   bool contextDown=false;
   void mouseDown(const MouseEvent &e) override {
+    if(insertSelect&&e.mods.isLeftButtonDown())insertSelect(e.getScreenPosition());
     if(renameMixer&&e.mods.isLeftButtonDown()&&e.getNumberOfClicks()==2){renameMixer();return;}
     if(secondary&&e.mods.isRightButtonDown()){contextDown=true;return;}
     if(secondary&&e.mods.isMiddleButtonDown()){secondary(false);return;}
+    insertDown=bool(insertDrag)&&e.mods.isLeftButtonDown();insertMoved=false;
     TextButton::mouseDown(e);
   }
   void mouseUp(const MouseEvent& e) override {
+    if(insertDown){
+      insertDown=false;
+      if(insertMoved){insertMoved=false;setState(Button::buttonNormal);
+        if(insertDrag)insertDrag(e.getScreenPosition(),true);return;}
+    }
     if(contextDown){
       contextDown=false;
       if(secondary&&!e.mouseWasDraggedSinceMouseDown())secondary(true);
@@ -1446,6 +1478,8 @@ void forkRack() {
   freshRack->id = old->id;
   freshRack->split = old->split;
   freshRack->slots = old->slots;
+  freshRack->mixerRows = old->mixerRows;
+  freshRack->rate = old->rate;
   lane().rack = freshRack;
 }
 // Channel numbers are lane indices, independent of the optional visual mixer order.

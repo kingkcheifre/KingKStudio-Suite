@@ -1,0 +1,10 @@
+{
+  "version": "3.0.5",
+  "baseUrl": "https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5",
+  "freshBytes": 5500000000,
+  "files": [
+    { "name": "KingKStudio-3.0.5-Windows-Setup.exe", "size": 2392217, "sha256": "f38177376a7e2e4ca7cf7251671f298b6be39c09791080fee6ad08c2fe6bc286" },
+    { "name": "KingKStudio-3.0.5-Windows-Setup-1.bin", "size": 1897607424, "sha256": "ade4f7ba022ecbb689655f4087443a09b55eb5877d8186f15b7cd2e148d160a5" },
+    { "name": "KingKStudio-3.0.5-Windows-Setup-2.bin", "size": 952788355, "sha256": "277ec6a9c2d1dcb0170b83b9983657bd519bdc380cc14a479e9f58bb1999636d" }
+  ]
+}

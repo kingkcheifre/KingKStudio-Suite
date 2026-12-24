@@ -28,6 +28,10 @@ The modernized Kit View, Mixer and Grooves include the approved artwork, correct
 
 ## Downloads
 
+[Download the Windows online installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-v3.0.5-Online-Setup.exe)
+
+The online setup downloads and verifies the matching installer volumes automatically.
+
 - Installer volumes, all in the same folder
   - [Setup](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Windows-Setup.exe)
   - [Data volume 1](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Windows-Setup-1.bin)

@@ -168,18 +168,20 @@ class Patcher {
     if(args.Length==2&&Path.GetFileName(args[0])=="cancel.kkpatch")report=delegate(int pc,string message){if(pc>0&&pc<=90)cancel=true;};
     if(args.Length==2){Publisher=File.ReadAllText(args[1]);Console.WriteLine(Run(args[0]));return 0;}
 #endif
-    var window=new Form{Text="KingKStudio   /   Offline updates",ClientSize=new Size(510,231),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen,Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),BackColor=Color.FromArgb(27,29,34),ForeColor=Color.Gainsboro,Font=new Font("Segoe UI",10)};
-    window.Controls.Add(new Label{Text="KINGKSTUDIO    /    CROWN   /   OFFLINE",ForeColor=Color.FromArgb(232,190,120),AutoSize=true,Location=new Point(22,16),Font=new Font("Segoe UI",13,FontStyle.Bold)});
-    window.Controls.Add(new Label{Text="Close the DAW and hosts before applying changes.\\nOnline checks are disabled for private review.".Replace("\\n","\n"),AutoSize=true,Location=new Point(22,54)});
+    var window=new Form{Text="KingKStudio   /   Updates",ClientSize=new Size(510,280),FormBorderStyle=FormBorderStyle.FixedDialog,MaximizeBox=false,StartPosition=FormStartPosition.CenterScreen,Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath),BackColor=Color.FromArgb(27,29,34),ForeColor=Color.Gainsboro,Font=new Font("Segoe UI",10)};
+    window.Controls.Add(new Label{Text="KINGKSTUDIO    /    CROWN   /   UPDATES",ForeColor=Color.FromArgb(232,190,120),AutoSize=true,Location=new Point(22,16),Font=new Font("Segoe UI",13,FontStyle.Bold)});
+    window.Controls.Add(new Label{Text="Close the DAW and hosts before applying changes.\\nOpen a local patch or check for a stable release.".Replace("\\n","\n"),AutoSize=true,Location=new Point(22,54)});
     owner=window;
     bool running=false;
-    var status=new Label{Text="Local packages only",Bounds=new Rectangle(22,161,345,24)};
+    var status=new Label{Text="Local patches and online releases",Bounds=new Rectangle(22,161,345,24)};
     var bar=new ProgressBar{Bounds=new Rectangle(22,189,345,15)};
     var stop=new Button{Text="Cancel",Enabled=false,FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(382,165,103,38)};
     stop.Click+=delegate{cancel=true;stop.Enabled=false;};
     window.Controls.AddRange(new Control[]{status,bar,stop});
     window.FormClosing+=delegate(object sender,FormClosingEventArgs evt){if(running)evt.Cancel=true;};
     report=delegate(int pc,string text){window.Invoke(new Action(delegate{bar.Value=pc;status.Text=text;stop.Enabled=pc<91&&!cancel;}));};
+    var online=new Button{Text="Check online for updates",FlatStyle=FlatStyle.Flat,BackColor=Color.FromArgb(49,51,56),Bounds=new Rectangle(22,220,224,38)};
+    online.Click+=delegate{OnlineUpdate.Check(window,status,online);};window.Controls.Add(online);
     foreach(bool rollback in new[]{false,true}){
      var b=new Button{Text=rollback?"Roll back latest":"Open local patch…",BackColor=Color.FromArgb(49,51,56),FlatStyle=FlatStyle.Flat,Bounds=new Rectangle(rollback?261:22,110,224,41)};
      b.Click+=delegate{
@@ -194,7 +196,7 @@ class Patcher {
          running=false;
          foreach(var button in window.Controls.OfType<Button>())button.Enabled=button!=stop;
          string result=evt.Cancelled?"Cancelled before installation.":evt.Error!=null?evt.Error.Message:(string)evt.Result;
-         bar.Value=result=="Patch installed and verified."?100:0;status.Text="Local packages only";
+         bar.Value=result=="Patch installed and verified."?100:0;status.Text="Local patches and online releases";
          MessageBox.Show(window,result,evt.Error==null?"KingKStudio":"Patch stopped");
        };
        running=true;cancel=false;bar.Value=0;status.Text="Validating installation";

@@ -1,4 +1,4 @@
-# Media and rights • KingKStudio 2.0.2
+# Media and rights • KingKStudio 3
 
 The original suite code, scripts, presets, arrangements and original non-brand art are offered under AGPL-3.0-only to the extent rights exist and are held by contributors. The owner confirmed permission for these contributions, including all five images and their inputs. See COPYRIGHT.md, TRADEMARKS.md, THIRD-PARTY-NOTICES.md and Content.csv. Other works keep their own terms. The inclusion of a separate sound bank or font does not transfer ownership or relicense it as application code.
 

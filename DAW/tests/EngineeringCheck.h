@@ -119,6 +119,10 @@ if(args=="--engineering-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW
     }
     s.inPoint=.2;s.outPoint=.45;d.trackPrint(0,false,true);
     check(finishPrint()&&s.lanes.size()==3&&s.lanes.back().mute&&std::abs(s.lanes.back().duration()-.25)<.0001,"render selected quarter second to muted clip");
+    auto count=s.lanes.size();d.trackPrint(0,false,true,true);
+    check(finishPrint()&&s.lanes.size()==count+1&&s.lanes.back().mute&&
+      s.lanes.back().name.contains("consolidated")&&std::abs(s.lanes.back().start-.2)<.0001,
+      "consolidated range is aligned and preserves original");
     d.detectHits(1);check(!s.markers.empty(),"transient marker");
     auto prior=s.envelopes.size();Envelope v;v.kind=0;v.rack=s.lanes[1].rack->id;v.duration=1;
     auto w=std::make_unique<Desk::WritePanel>(d,1,v,nullptr);d.engine.cursor=.22;w->control.setValue(35,sendNotificationSync);d.engine.cursor=.45;w->finish(true);

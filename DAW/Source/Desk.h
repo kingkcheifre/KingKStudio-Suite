@@ -539,8 +539,9 @@ void showStudioGuide(bool learning=false){
         true);
     auto prefsClick=root().getChildFile("click-volume.txt");clickVolume(prefsClick.existsAsFile()?prefsClick.loadFileAsString().getIntValue():100);
     metro.volume=[this,prefsClick]{PopupMenu m;m.addSectionHeader("Metronome volume");
+      m.addItem(5000,"Export Click Track as Audio Sample");m.addSeparator();
       for(int n:{0,10,20,30,40,50,60,70,80,90,100,125,150,175,200})m.addItem(n+1,String(n)+"%",true,n==roundToInt(engine.clickLevel.load()*100));
-      menu(m,[this,prefsClick](int n){if(n){clickVolume(n-1);prefsClick.replaceWithText(String(n-1));}});};
+      menu(m,[this,prefsClick](int n){if(n==5000){renderMenu(nullptr,true);return;}if(n){clickVolume(n-1);prefsClick.replaceWithText(String(n-1));}});};
     btn(
         loop, {774, 86, 66, 34}, "Repeat the highlighted range or the full song",
         [this] {
@@ -661,6 +662,7 @@ void showStudioGuide(bool learning=false){
     visualFrames=VBlankAttachment(this,[this](double time){visualFrame(time);});
   }
   ~Desk() override {
+    stopRecovery();
     visualFrames={};
     closeAssistants();
     stopTimer();
@@ -1111,6 +1113,8 @@ void showStudioGuide(bool learning=false){
     syncRoll();
     setMode(!demoMode && file == File());
     sync();
+    auto dependencies=DependencyReport::inspect(song,[this](auto& d){return blocked(d);});
+    if(dependencies.failed())message="Project has missing dependencies. Open File / Project dependencies.";
     if(song.browser.saved){
       auto& b=song.browser;
       bool geometry=browser!=b.visible||bw!=b.width;
@@ -2683,7 +2687,7 @@ void showStudioGuide(bool learning=false){
     g.drawImageWithin(crownLogo(),5,2,40,40,RectanglePlacement::centred);
     text("KINGK", {47, 2, 91, 39}, 22.5f, KksTheme::inkOn(frameColour), true);
     text("STUDIO", {139, 2, 112, 39}, 22.5f, a, true);
-    text("v3.0.4", {253, 2, 48, 39}, 13.5f, KksTheme::inkOn(frameColour), true);
+    text("v3.0.5", {253, 2, 48, 39}, 13.5f, KksTheme::inkOn(frameColour), true);
     g.setColour(a);
     g.fillRect(0, 41, getWidth(), 2);
     if (settings) {

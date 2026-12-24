@@ -1,0 +1,3818 @@
+[
+ {
+  "file": "0-0-0.flac",
+  "sha256": "5b557ba54b061d8e4140fe03513e08ee58daf153148e5e358234462b57689045",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/1-KdrumR-KdrumR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 15992
+ },
+ {
+  "file": "0-0-1.flac",
+  "sha256": "f08c2b8de1361560c0ac795e46dbde37f77efcff9a632be4dee8533838c0f580",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/1-KdrumR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/1-KdrumR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 15992
+ },
+ {
+  "file": "0-0-2.flac",
+  "sha256": "9470824dcb3d9e36ec0eec0cafb9e644dd9faaa56ff9e6c7f104222c584be23c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/1-KdrumR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/1-KdrumR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 15992
+ },
+ {
+  "file": "0-1-0.flac",
+  "sha256": "d2d1e5e014c84b4a005d628c61c1fa544e6974bbbb9f0b46c48748d42921cc85",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/6-KdrumR-KdrumR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 38518
+ },
+ {
+  "file": "0-1-1.flac",
+  "sha256": "a28a4b3784010ed48ff3d8ed09e37eb8be6e04b4a2c2f41e294674fb378dd428",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/6-KdrumR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/6-KdrumR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 38518
+ },
+ {
+  "file": "0-1-2.flac",
+  "sha256": "af620e997dc62d405356a5bd05317368c3e46a9ccb811dff3e8b7094b6626ce4",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/6-KdrumR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/6-KdrumR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 38518
+ },
+ {
+  "file": "0-2-0.flac",
+  "sha256": "5624387bb6c9ea5c52821a31968d17bd65f15c5cc55f3fd4b01b2693182e3692",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/13-KdrumR-KdrumR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 31824
+ },
+ {
+  "file": "0-2-1.flac",
+  "sha256": "874e9e2835a89d392196bbb2b6d2a6880625ab7d58e1fa8408e59a281c9b09eb",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/13-KdrumR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/13-KdrumR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 31824
+ },
+ {
+  "file": "0-2-2.flac",
+  "sha256": "87d917df1c09bdf633417a94b1476cfb5a1a37a80a9ba2113633c1f4becd8336",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/13-KdrumR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/13-KdrumR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 31824
+ },
+ {
+  "file": "0-3-0.flac",
+  "sha256": "f78c00ef8fdae50ead05b903413f562b76e369d1f3bc7bd2500e7cc0f9f16382",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/16-KdrumR-KdrumR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 18992
+ },
+ {
+  "file": "0-3-1.flac",
+  "sha256": "c19b2ed0dcd6b8128468492ffc52501aabce63f00f4fabbaa40278f4e558dc40",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/16-KdrumR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/16-KdrumR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 18992
+ },
+ {
+  "file": "0-3-2.flac",
+  "sha256": "1c4140969b62d3b17bdf54b501a342608030035d01e1ce57219d844fa15a4cc1",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/16-KdrumR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/16-KdrumR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 18992
+ },
+ {
+  "file": "0-4-0.flac",
+  "sha256": "46740753dbacece9a3f2006e9ec46f5169bff848e2a39106ba76c20ea9fbafe1",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/23-KdrumR-KdrumR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 32488
+ },
+ {
+  "file": "0-4-1.flac",
+  "sha256": "d6bc78515b0d70020516ecab0fc39c8117d094953f9c81ab8d142de0c2ce7d10",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/23-KdrumR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/23-KdrumR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 32488
+ },
+ {
+  "file": "0-4-2.flac",
+  "sha256": "afd7564d4845a7ddee9086b327c93464624ba92a36d0ea7d791fcfc97efd40ec",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/23-KdrumR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/23-KdrumR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 32488
+ },
+ {
+  "file": "0-5-0.flac",
+  "sha256": "f30cc31478ebbd724e5a43ce5326298d377e07713f3baf6f01032fb69ad5c09f",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/26-KdrumR-KdrumR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 27742
+ },
+ {
+  "file": "0-5-1.flac",
+  "sha256": "3e38ba57d445982e8dd602d564eb60fb78ac6f5ade41fa186418afc9bea3c649",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/26-KdrumR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/26-KdrumR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 27742
+ },
+ {
+  "file": "0-5-2.flac",
+  "sha256": "673eea268991d7962289521978c550215c99fd0817d71a2ebb68e286ba026e02",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/26-KdrumR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumR/26-KdrumR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 27742
+ },
+ {
+  "file": "1-0-0.flac",
+  "sha256": "3d963c789928a761ffb2dfda1543c390eac6678184a321f15626835a3867e5cf",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/1-KdrumL-KdrumL.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 21800
+ },
+ {
+  "file": "1-0-1.flac",
+  "sha256": "5b5f2dae848f681ff5f1a429b50b27f27c1b39c5d465976b10896d7435b22f32",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/1-KdrumL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/1-KdrumL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 21800
+ },
+ {
+  "file": "1-0-2.flac",
+  "sha256": "6ff9952a001a15b48c038575bfcdce764939c18dbf7e6366f418f923b52c274b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/1-KdrumL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/1-KdrumL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 21800
+ },
+ {
+  "file": "1-1-0.flac",
+  "sha256": "ce74d8378fb30b51643c36ee8c3896abc21ba4387b9099f6a30dadea63043954",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/6-KdrumL-KdrumL.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 26474
+ },
+ {
+  "file": "1-1-1.flac",
+  "sha256": "2234f2202aa39f695dc593d26093dd717c7c8fd87b29255f12bbcf217a45712b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/6-KdrumL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/6-KdrumL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 26474
+ },
+ {
+  "file": "1-1-2.flac",
+  "sha256": "3b6f8757d1c9dca9db1ee0249754091ee8a4b14cedb1e8fb033fa257e1de5ed3",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/6-KdrumL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/6-KdrumL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 26474
+ },
+ {
+  "file": "1-2-0.flac",
+  "sha256": "18c746cef7d47c131f9cb1c77d315d95d4eba5cdc0b32e73355c478afbafcdc5",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/9-KdrumL-KdrumL.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 34590
+ },
+ {
+  "file": "1-2-1.flac",
+  "sha256": "4adb2ce31518ba2b20e8f5b5fbd001b8fda3582b48b88691f14ee7c3c9ffc19f",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/9-KdrumL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/9-KdrumL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 34590
+ },
+ {
+  "file": "1-2-2.flac",
+  "sha256": "4c996831bee3234dfe325fb57953147f80b534475d4aeb40f9440fa2d700ceb4",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/9-KdrumL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/9-KdrumL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 34590
+ },
+ {
+  "file": "1-3-0.flac",
+  "sha256": "97569b3ce63b162bf1c56df9fadb66e1f3a247d16913692f5d0fa93247aff80d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/15-KdrumL-KdrumL.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 16288
+ },
+ {
+  "file": "1-3-1.flac",
+  "sha256": "7be1fb9a2cad761ce56fb8f0967003357edc4c784bdb28fcd792d2f7f36c0bc2",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/15-KdrumL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/15-KdrumL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 16288
+ },
+ {
+  "file": "1-3-2.flac",
+  "sha256": "2be7c3813e7ef4817642cb1c13a72bb28fb0ed3c40f9c7a91a032f580bd72f6d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/15-KdrumL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/15-KdrumL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 16288
+ },
+ {
+  "file": "1-4-0.flac",
+  "sha256": "caf3c6e79be8de44743f43b42fad1c9c0130ce6aabb9ff0226225a8f05db4689",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/24-KdrumL-KdrumL.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 31972
+ },
+ {
+  "file": "1-4-1.flac",
+  "sha256": "b7f1cf93287f94eac8b30261c2aa5067e268c122c8c430475b86de1381bf0b38",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/24-KdrumL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/24-KdrumL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 31972
+ },
+ {
+  "file": "1-4-2.flac",
+  "sha256": "0d6aafafb0e801153592ad4290d0d4078b97121c611093684ddd1a18e17e0e94",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/24-KdrumL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/24-KdrumL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 31972
+ },
+ {
+  "file": "1-5-0.flac",
+  "sha256": "d839fa55175c236780a03e3c6ac5eb783a7cfc2786329aa12003358dbe354f53",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/25-KdrumL-KdrumL.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 30648
+ },
+ {
+  "file": "1-5-1.flac",
+  "sha256": "35d1733a64c3e27295d178a66ffc2e44fc32146608eb65be48e9701aabbe2096",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/25-KdrumL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/25-KdrumL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 30648
+ },
+ {
+  "file": "1-5-2.flac",
+  "sha256": "e01aac74d214419ab1084f1c2acc7268cc10c37c0a3eef1981b9131f74812f19",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/25-KdrumL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/KdrumL/25-KdrumL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 30648
+ },
+ {
+  "file": "2-0-0.flac",
+  "sha256": "283e6b51e925b97f5317cd3057d8f7aa0922d5838543547c2cf70ddc6a32d713",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/1-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 12414
+ },
+ {
+  "file": "2-0-1.flac",
+  "sha256": "144823d0b5ffb5e1b583169aa7524d9951b7299817f3c6599ba794cac317a5cd",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/1-Snare-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/1-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 12414
+ },
+ {
+  "file": "2-0-2.flac",
+  "sha256": "e2f7d1ae278bca8b546baa86c04ca8d706b50c39c76e12d14fcdb2521df0f49d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/1-Snare-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/1-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 12414
+ },
+ {
+  "file": "2-1-0.flac",
+  "sha256": "d026d26aac3529fcd4e003494350ad60a53db8301da0d72ab1caa33cd365f2b3",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/12-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 22004
+ },
+ {
+  "file": "2-1-1.flac",
+  "sha256": "a97b98cd8c75cde9f4d3573e45ce25aa01e7a8fa77b29ad1afc33d30c5a2fcc7",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/12-Snare-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/12-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 22004
+ },
+ {
+  "file": "2-1-2.flac",
+  "sha256": "e62d22be9e47527bac8bbaa2585fc8e2d29ae0d486832999f6b80731d3be15f4",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/12-Snare-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/12-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 22004
+ },
+ {
+  "file": "2-2-0.flac",
+  "sha256": "1c8f23a8d2fcee1f988462876e4cf3fe7e40e9b8116d6af6fae9d6d4d84a1e77",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/24-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 31972
+ },
+ {
+  "file": "2-2-1.flac",
+  "sha256": "bbbc4f3f7a68bb98fc547f79e2846100954e44282d9bdc560f5c2e23fcba90ff",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/24-Snare-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/24-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 31972
+ },
+ {
+  "file": "2-2-2.flac",
+  "sha256": "4b964fca7955a8dc251da6bd3cde8f811f30484e0c2f8acc98ac9e6a4482ff5f",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/24-Snare-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/24-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 31972
+ },
+ {
+  "file": "2-3-0.flac",
+  "sha256": "d8b4806023144b4e5b966356b33083a7eee7544d0aaae6b1c060688a57cb86b4",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/34-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 37468
+ },
+ {
+  "file": "2-3-1.flac",
+  "sha256": "70c10d651f24008ddf96ffab687007ac2743c73319b3639ad7904c66408b53ce",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/34-Snare-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/34-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 37468
+ },
+ {
+  "file": "2-3-2.flac",
+  "sha256": "61192f4ed182ca2003a3e6a368fec567142635ebdee421dbd3e9aba81eed4b98",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/34-Snare-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/34-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 37468
+ },
+ {
+  "file": "2-4-0.flac",
+  "sha256": "37f82a4a6e9f13d06363789d6c220185708548126309a3e8ea7241c5c057bc3e",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/44-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 41074
+ },
+ {
+  "file": "2-4-1.flac",
+  "sha256": "7fe579dd4b042a6afd1aa679ef26de4d73e08d2c3555d3c8f172ffcc5fc21582",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/44-Snare-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/44-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 41074
+ },
+ {
+  "file": "2-4-2.flac",
+  "sha256": "c74ab71e800dee10c5df7cf577b28d9be8ca110e91c53b7be7f5affd2a7d6955",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/44-Snare-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/44-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 41074
+ },
+ {
+  "file": "2-5-0.flac",
+  "sha256": "9fc6bdeaf35ab13f8ece10b4ce077d3a65a17afdb337a5e29563e27c21b7b207",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/55-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 53644
+ },
+ {
+  "file": "2-5-1.flac",
+  "sha256": "a739b532f4fab4b3ce9580c4031cf25c40b16ae119245cf039fd86e7b5934cff",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/55-Snare-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/55-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 53644
+ },
+ {
+  "file": "2-5-2.flac",
+  "sha256": "8714085e1e802bc961474adccd7e21f27ea4c909eb0f561a9fcbd759616f0c77",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/55-Snare-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Snare/55-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 53644
+ },
+ {
+  "file": "5-0-0.flac",
+  "sha256": "8732cac682f7cea394e03ec1ae0ad2c450133467e972326522b29aa102ea217a",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/1-HihatClosed-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 8414
+ },
+ {
+  "file": "5-0-1.flac",
+  "sha256": "e028959983b95ad07182252e1aa0787aa7a626f414a2214e8dfbd43bed2fe384",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/1-HihatClosed-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/1-HihatClosed-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 8414
+ },
+ {
+  "file": "5-0-2.flac",
+  "sha256": "dee8e38627ac1122edb7730a366630e6a95b24398b2da4ab56361d044447f82c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/1-HihatClosed-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/1-HihatClosed-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 8414
+ },
+ {
+  "file": "5-1-0.flac",
+  "sha256": "0cb4b8a7a7a4b6f9e5c7ed94d1352b38d1cb9ee67a2400b4bf087f224abe562a",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/5-HihatClosed-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 12028
+ },
+ {
+  "file": "5-1-1.flac",
+  "sha256": "fd4932cd2fdddd298c78ff58d96b68601743f3fd7e5bd32ec0232fc08d6829d9",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/5-HihatClosed-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/5-HihatClosed-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 12028
+ },
+ {
+  "file": "5-1-2.flac",
+  "sha256": "9f76becfc47d7f9a4af67ae8c218ecf8b87a3985f30aee3a4c55bb678841116b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/5-HihatClosed-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/5-HihatClosed-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 12028
+ },
+ {
+  "file": "5-2-0.flac",
+  "sha256": "88bceba83a331ca0195f5c91209f6635aed598c7f589ea3ce69cc887d84a05a6",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/9-HihatClosed-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 18744
+ },
+ {
+  "file": "5-2-1.flac",
+  "sha256": "ae3c25c1691781299f2df10569c7ec7efd64fbcbcf807879e5ca8ad559c86389",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/9-HihatClosed-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/9-HihatClosed-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 18744
+ },
+ {
+  "file": "5-2-2.flac",
+  "sha256": "554210b54df6d130e26fb64a46ce4fd092f9720d3f6bcd98f8b40a53af88e561",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/9-HihatClosed-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/9-HihatClosed-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 18744
+ },
+ {
+  "file": "5-3-0.flac",
+  "sha256": "db889e06d58b6ec07079e082318e9745dab1d70c5d5297e7f1acf996bdf93993",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/13-HihatClosed-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 16570
+ },
+ {
+  "file": "5-3-1.flac",
+  "sha256": "dec746502601d817bd7f75adf5d197c96dcf5bde2aa13ab6b2f4b9a0f7fc8f9a",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/13-HihatClosed-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/13-HihatClosed-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 16570
+ },
+ {
+  "file": "5-3-2.flac",
+  "sha256": "981eee2e7035e7ecf3552f9964fd6005c01d9ef683371941743403c38499ad83",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/13-HihatClosed-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/13-HihatClosed-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 16570
+ },
+ {
+  "file": "5-4-0.flac",
+  "sha256": "02be0b1ccd6766f9fadfc1700682eaeeae5f3343fa0dd471e711ded2a83bd718",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/18-HihatClosed-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 16154
+ },
+ {
+  "file": "5-4-1.flac",
+  "sha256": "e83407442053f77f47e4255a3b8a8c832a80e8d59ef4b5ad9b3cb870f3c45dce",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/18-HihatClosed-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/18-HihatClosed-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 16154
+ },
+ {
+  "file": "5-4-2.flac",
+  "sha256": "bcd553156082e73c88a43a77a480cddb0ce42c235940edbd7fe3f5451e2cb5da",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/18-HihatClosed-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/18-HihatClosed-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 16154
+ },
+ {
+  "file": "5-5-0.flac",
+  "sha256": "9345e77fc49fb1c4c085cc12ad2074c268c85809bdb062e1f92b354a14b8a848",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/22-HihatClosed-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 19158
+ },
+ {
+  "file": "5-5-1.flac",
+  "sha256": "956bbc49d731528892b27cbf09f5792dd551f6e928025532d5bd146c88ea9a6b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/22-HihatClosed-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/22-HihatClosed-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 19158
+ },
+ {
+  "file": "5-5-2.flac",
+  "sha256": "3470d2cf6a5c631f423354edc6e41e8141fe12319b3125267d0daa08a3b5eebe",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/22-HihatClosed-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatClosed/22-HihatClosed-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 19158
+ },
+ {
+  "file": "7-0-0.flac",
+  "sha256": "a13fd65fb2250b6f5f4e6aa7ad0fe8fb4671283b87adf0391ac4eb8ef600a036",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/2-HihatOpen-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 33640
+ },
+ {
+  "file": "7-0-1.flac",
+  "sha256": "033277898e1854410b51e1bf35f81102872c21542c93a8a148f575e9c39deac0",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/2-HihatOpen-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/2-HihatOpen-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 33640
+ },
+ {
+  "file": "7-0-2.flac",
+  "sha256": "547226b2315c1351d48c83ad1d30a652bee45b4cb1b37af6fe6982771c6da440",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/2-HihatOpen-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/2-HihatOpen-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 33640
+ },
+ {
+  "file": "7-1-0.flac",
+  "sha256": "8baa3b193822caaf29ebb3e296d86b41c1e42807cf5cf3db5429d5efa9259f33",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/4-HihatOpen-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 40812
+ },
+ {
+  "file": "7-1-1.flac",
+  "sha256": "4065e17b858d64d3c3fe4520ff91322c7ea64f3bab8d098687d0e7a446dd0929",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/4-HihatOpen-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/4-HihatOpen-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 40812
+ },
+ {
+  "file": "7-1-2.flac",
+  "sha256": "a69e44b575444b2e490e649254eefda56146ccca06ec4e2e6091f05cfe8933f2",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/4-HihatOpen-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/4-HihatOpen-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 40812
+ },
+ {
+  "file": "7-2-0.flac",
+  "sha256": "26eb5e85474fb7ca20af627ef2c11019f658f6800d1d8c719f6078533fee2cb4",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/1-HihatOpen-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 6
+ },
+ {
+  "file": "7-2-1.flac",
+  "sha256": "0400f2cf67674ae1cfe6ab764fc6f4a10b22f7638ee511a4c649352f6a9e729a",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/1-HihatOpen-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/1-HihatOpen-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 6
+ },
+ {
+  "file": "7-2-2.flac",
+  "sha256": "e10ec404d8934878987e43854e61ebbfc247785f7a48a86004cb7a1c19461bc9",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/1-HihatOpen-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/1-HihatOpen-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 6
+ },
+ {
+  "file": "7-3-0.flac",
+  "sha256": "7ba50bb167cc0df7ab3f434e1023f1eb67491ef927cb339ca2f0412f354884ff",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/11-HihatOpen-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 50172
+ },
+ {
+  "file": "7-3-1.flac",
+  "sha256": "642bad29b87bec504d547e0af67d08b0affb94b1403208eb92f4519a28b6b825",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/11-HihatOpen-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/11-HihatOpen-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 50172
+ },
+ {
+  "file": "7-3-2.flac",
+  "sha256": "988f48ab44a91f28c800d3bb9549f5ca0af137aafcc32386d707113cc1bbeac7",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/11-HihatOpen-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/11-HihatOpen-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 50172
+ },
+ {
+  "file": "7-4-0.flac",
+  "sha256": "ac22654fe37eb4881582d12c0d3e52265f8aaca12b0d7de16a0e35d2e4a68030",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/13-HihatOpen-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 54168
+ },
+ {
+  "file": "7-4-1.flac",
+  "sha256": "ba892b10c160c79953762aeab53995c95561c7d752605e3f35e7aa060c3133c1",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/13-HihatOpen-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/13-HihatOpen-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 54168
+ },
+ {
+  "file": "7-4-2.flac",
+  "sha256": "712be7dcb638ded3a204742d94931d0a38d50286d1cba1f4b011a2cb53863eb3",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/13-HihatOpen-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/13-HihatOpen-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 54168
+ },
+ {
+  "file": "7-5-0.flac",
+  "sha256": "c80b534c8335674c848fb8c547c001b5c7633aea06ee0d8123e2dd82474b8cab",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/18-HihatOpen-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 54444
+ },
+ {
+  "file": "7-5-1.flac",
+  "sha256": "a49966484dc16b04bb6fd7bbe74338800b0d7ae00191852175300882ec38e7dc",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/18-HihatOpen-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/18-HihatOpen-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 54444
+ },
+ {
+  "file": "7-5-2.flac",
+  "sha256": "e8c8b2ba8cfd22c9740dd060ec3c1b39062c537b7d0ab1d6e1bcbac53bd2b0a7",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/18-HihatOpen-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/HihatOpen/18-HihatOpen-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 54444
+ },
+ {
+  "file": "9-0-0.flac",
+  "sha256": "5423221b7ff56b0c7221c5c747977f358e77c73c6b363d12ec9bdba88079bbc3",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/2-Tom1-Tom1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-0-1.flac",
+  "sha256": "a781615cdc6f5ceb0c2b16743e54d49f6943918d813b264959ee364394a86f60",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/2-Tom1-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/2-Tom1-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-0-2.flac",
+  "sha256": "68fb71aa318a3310263ed0a34094402e173007177f32ba8616f3fecf208bc8dd",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/2-Tom1-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/2-Tom1-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-1-0.flac",
+  "sha256": "bf4cfa43a746ea27ee28f176c9da74a5e125640466d7e552a707f152061bebf2",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/4-Tom1-Tom1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-1-1.flac",
+  "sha256": "cccb71ff1edc0f7b97ba358754c848edfd15787a0a627352584fca4c8925ae2a",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/4-Tom1-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/4-Tom1-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-1-2.flac",
+  "sha256": "6b88d5967947d213820ecdaf0b7084b9ae55af61c8d2d5578f96c919bc9e6a16",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/4-Tom1-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/4-Tom1-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-2-0.flac",
+  "sha256": "a77ec07f763d73132677820b53959ddbcb5ef92b7c0cfb33028979c097ee7909",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/3-Tom1-Tom1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-2-1.flac",
+  "sha256": "e0abcb41af6302006a1c4beead0a50321931190e52eae0a01ac4b12908a84f55",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/3-Tom1-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/3-Tom1-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-2-2.flac",
+  "sha256": "904232ebb55a962c24e2f7a4ffab154e954f57c06c0dd147b93588bfb758f296",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/3-Tom1-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/3-Tom1-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-3-0.flac",
+  "sha256": "4849d33440d64de0991b42fc6228d4125159e43a2f3d6f5b93195a72113c158d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/6-Tom1-Tom1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-3-1.flac",
+  "sha256": "c7bbfeeb2d153d24ffc422aca56685f6234eb518faadcaad236d6275732a389d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/6-Tom1-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/6-Tom1-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-3-2.flac",
+  "sha256": "60a1ec917296bdfbca56b3daffa1a3dd9a6e1628f2585334663d3775382ed96d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/6-Tom1-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/6-Tom1-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-4-0.flac",
+  "sha256": "3b443fa1ad15eb9dd48bb6596e9766fa28c4b4ebe4e7b49367afa952599ce198",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/7-Tom1-Tom1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-4-1.flac",
+  "sha256": "20f6f01b6ac301e6b87182d958f40fd95c5a68321ffc388a94f19b08c05059ce",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/7-Tom1-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/7-Tom1-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-4-2.flac",
+  "sha256": "89cef70ed64679508bff394d1a9307568417c57ba8f85d1afab2e23e6557f180",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/7-Tom1-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/7-Tom1-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-5-0.flac",
+  "sha256": "a66ce7b3140931403679efce5554b471ee46ba5d126b09b188388a9a32ca3d3d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/9-Tom1-Tom1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-5-1.flac",
+  "sha256": "2ce6f99b9acf2ba5cd09989d6f0b5370fbaa107fc29bc7217ae52c44cec85e67",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/9-Tom1-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/9-Tom1-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "9-5-2.flac",
+  "sha256": "59933ef0a6a2010f00c63550fed5e3fc74032f698532f6b105d64fd0be38481b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/9-Tom1-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom1/9-Tom1-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-0-0.flac",
+  "sha256": "0772e6c2a67fcaadba73845addc07fcf68da07108be5f4367f78c5973d04d336",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/1-Tom2-Tom2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-0-1.flac",
+  "sha256": "140965b1cf7bf4f89bdeaa858094a58d1496787d0bc10cd918040bbe91d977db",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/1-Tom2-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/1-Tom2-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-0-2.flac",
+  "sha256": "a3735e838a25aaa9825f6a2d0c99d8d951b3e0cf77bdf6daa6adf7fda24ae3cb",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/1-Tom2-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/1-Tom2-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-1-0.flac",
+  "sha256": "9374ab53e0134be2a073aa5d9a32b3197d6cca208a76a3baa2e233a945526230",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/3-Tom2-Tom2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-1-1.flac",
+  "sha256": "5ca5a45d28c375929ab73eedd9732fc7586256a9b69a11158a0145dda4f124be",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/3-Tom2-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/3-Tom2-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-1-2.flac",
+  "sha256": "9e72f0a4a637e5e17c15d2aa57a9b4dc31ffe1fd588842937b53d0a525fe1dc4",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/3-Tom2-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/3-Tom2-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-2-0.flac",
+  "sha256": "cdac26018d7e45fe87092c224698e82078c7ef3fc27b87be80a5d3e381c5c629",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/5-Tom2-Tom2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 91064
+ },
+ {
+  "file": "10-2-1.flac",
+  "sha256": "c33a37327c4b0fdfc2f8a812775274be794ee4511408aabecc85c85460f705aa",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/5-Tom2-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/5-Tom2-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 91064
+ },
+ {
+  "file": "10-2-2.flac",
+  "sha256": "56f7295d05c4b6060493fb498c3c38c33868a6eef96472f7fad329dea8cc50bd",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/5-Tom2-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/5-Tom2-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 91064
+ },
+ {
+  "file": "10-3-0.flac",
+  "sha256": "7a9ebdf5107f86209483d458c3f41244e2d8c2ca4b910a9c04a6f1565d437187",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/6-Tom2-Tom2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-3-1.flac",
+  "sha256": "36a280b54c2f2b26ca2a62f66f1c0dc571c3812a0d34121bd4fbbe586a396ab7",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/6-Tom2-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/6-Tom2-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-3-2.flac",
+  "sha256": "0b94c5bf9f9b9e3229aac18290286f2d1ad12a819011731c488ce33ccc4f20c8",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/6-Tom2-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/6-Tom2-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-4-0.flac",
+  "sha256": "1c0658818d80e2473294bc37bf5ef7c068ea39a2d280e3688454c22d7243c76d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/8-Tom2-Tom2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 97382
+ },
+ {
+  "file": "10-4-1.flac",
+  "sha256": "b3700acf1bf5b3f979c6470290fe17588a3d9b2f16efcc1c9f9490ad10ee5065",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/8-Tom2-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/8-Tom2-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 97382
+ },
+ {
+  "file": "10-4-2.flac",
+  "sha256": "ffffba3dee159391a42c4f7e258d61a06eaf5386af829607f33a4eb380320075",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/8-Tom2-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/8-Tom2-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 97382
+ },
+ {
+  "file": "10-5-0.flac",
+  "sha256": "c624592837611e0d057569f6617d7fff13af436ec0b38164583bd1dd303ac530",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/10-Tom2-Tom2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-5-1.flac",
+  "sha256": "d7f58184f9916f5cf984569c2fdfe293a8a891b64f4d8e75b958bbb36456970b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/10-Tom2-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/10-Tom2-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "10-5-2.flac",
+  "sha256": "16ec7d61fe0a2ebb6c730b911a8687a5de20abc25049cc1a5d4a6f489ac28533",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/10-Tom2-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom2/10-Tom2-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "11-0-0.flac",
+  "sha256": "54801579a3369c009b02da439c5a6c0897922a5e6f9cafa1f9d95abaf0ef4292",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/1-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 98852
+ },
+ {
+  "file": "11-0-1.flac",
+  "sha256": "14ea65f5d44f041b82bf80cb17557a9c62cc51500c68c8d3b20a9e68a15702a3",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/1-Tom3-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/1-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 98852
+ },
+ {
+  "file": "11-0-2.flac",
+  "sha256": "86a6796115de0c46638226e801d7090acc7fb787d6692bbc68bc34675468f0f2",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/1-Tom3-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/1-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 98852
+ },
+ {
+  "file": "11-1-0.flac",
+  "sha256": "38ca15113249ecda551eae8bd4739e4826e257901a10641866ab472fdf75207e",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/3-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 85636
+ },
+ {
+  "file": "11-1-1.flac",
+  "sha256": "b3d6d07c7b003f7d40a0910f4845e86502fcbc4254cbab3fee4d4e9c7623faba",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/3-Tom3-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/3-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 85636
+ },
+ {
+  "file": "11-1-2.flac",
+  "sha256": "9d0df625694feb84ff367b131f40c8982abee11003c158f99aa7222e08d57ecc",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/3-Tom3-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/3-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 85636
+ },
+ {
+  "file": "11-2-0.flac",
+  "sha256": "3e112d121f4aa3966aa08be7b956551a0023ebc326d39ed13a2f882276ca77a2",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/5-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 79950
+ },
+ {
+  "file": "11-2-1.flac",
+  "sha256": "d7995b2a80efb80b1760d5655d6e8ddf998ef70446568375485db6c8a08538f2",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/5-Tom3-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/5-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 79950
+ },
+ {
+  "file": "11-2-2.flac",
+  "sha256": "78afa49da9d162cd5a75a581e5b4a83b77aa92b053a3dd7cbda5f00a588a2265",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/5-Tom3-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/5-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 79950
+ },
+ {
+  "file": "11-3-0.flac",
+  "sha256": "f065fc8dd284972ea1958c3388a2f72955746dcfeaeb92442a620924aef491f0",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/6-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "11-3-1.flac",
+  "sha256": "0c71e97afcdde07c8e09252ee99fd830e3c552f136691e686630837a5a4afaba",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/6-Tom3-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/6-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "11-3-2.flac",
+  "sha256": "bfcb8f607250336be6a8d2428adc1485285078fc2f1992b9565e6cacdf293f8f",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/6-Tom3-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/6-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "11-4-0.flac",
+  "sha256": "79607d17cfd9aa21aff41ae91f319105d09c3c3309588451a95b86608393e5fc",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/8-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "11-4-1.flac",
+  "sha256": "6afc86fd1a8b9c3c8f0a49d81925b05bc34f1a8e227903087be6d4282b88e38e",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/8-Tom3-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/8-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "11-4-2.flac",
+  "sha256": "25a2008790a3d52efb7f25788016600a68c4110f391ab0f39e0979c065828fa5",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/8-Tom3-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/8-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "11-5-0.flac",
+  "sha256": "a6ca9f4b849717bd011bf0d9e333e2bbf37456034062bb5fe96dcf03f8c4b804",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/9-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 82286
+ },
+ {
+  "file": "11-5-1.flac",
+  "sha256": "3316728bde32e4353dd56bb6c6e69d06e51e3b28dc16976d219c8ec23fed3460",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/9-Tom3-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/9-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 82286
+ },
+ {
+  "file": "11-5-2.flac",
+  "sha256": "7f0bfcee9f9e3a5c913f7d8b9e2e6a8748312512a0885f6abf6f439ded047ad8",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/9-Tom3-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom3/9-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 82286
+ },
+ {
+  "file": "12-0-0.flac",
+  "sha256": "9cc69881e211278efaa75ce6f5024ec702425188c0045bc6975512960aad6895",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/1-Tom4-Tom4.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 97220
+ },
+ {
+  "file": "12-0-1.flac",
+  "sha256": "a32802fd0f3914bdfa86a04d8e6a1cb469da6b8296eedc884693967099967bd1",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/1-Tom4-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/1-Tom4-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 97220
+ },
+ {
+  "file": "12-0-2.flac",
+  "sha256": "99146662c62a3bbcc47656288252e4a47f8f253253801e5a54698bc73ee91674",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/1-Tom4-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/1-Tom4-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 97220
+ },
+ {
+  "file": "12-1-0.flac",
+  "sha256": "3bcea28063bba61a179cbf241022118821654ec57bdf28e9a401094c883bb1d8",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/3-Tom4-Tom4.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 66664
+ },
+ {
+  "file": "12-1-1.flac",
+  "sha256": "9c3cd42502a0993bbb8c15f32ade1d6130cc91f8d357d12d7ff742021a96d6e1",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/3-Tom4-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/3-Tom4-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 66664
+ },
+ {
+  "file": "12-1-2.flac",
+  "sha256": "f5db9ffeeaefbc92ca974a3c9807ac38de0cb7313ee1a8bff875157054477065",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/3-Tom4-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/3-Tom4-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 66664
+ },
+ {
+  "file": "12-2-0.flac",
+  "sha256": "79b0a81b243b463e8e383da539900e4e3c887d23c4d694984d39f0775f92eb8b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/5-Tom4-Tom4.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "12-2-1.flac",
+  "sha256": "768aa73841bb18161f7454a673732aa5f6779e12170d34e3156f0766e30290b0",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/5-Tom4-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/5-Tom4-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "12-2-2.flac",
+  "sha256": "04a91e03fa15b05c71e89f56725686508c6766aa84d56d299c5c010c96cadc3b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/5-Tom4-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/5-Tom4-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "12-3-0.flac",
+  "sha256": "83440063582c291cbfd8381cfbf17d46c0279d801310ae6af42c84caf720e030",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/7-Tom4-Tom4.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 50176
+ },
+ {
+  "file": "12-3-1.flac",
+  "sha256": "07c7a255d186a69904e0db4c5cd3cc5ab163ad7f36d3a414ead83b0e327d34cd",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/7-Tom4-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/7-Tom4-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 50176
+ },
+ {
+  "file": "12-3-2.flac",
+  "sha256": "1b1119c392a493fda4edaa35181d43f579209c94c85f2ec9f9468001e326b3da",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/7-Tom4-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/7-Tom4-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 50176
+ },
+ {
+  "file": "12-4-0.flac",
+  "sha256": "e51da0fad08ca824c62cee96f4a192eb48bad299aa001195b4c201aea4506d30",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/9-Tom4-Tom4.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 68686
+ },
+ {
+  "file": "12-4-1.flac",
+  "sha256": "14108cf35433b04b6b1eaddf534c368040eddf6ecf9b9ec3246c520b08d2e9b5",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/9-Tom4-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/9-Tom4-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 68686
+ },
+ {
+  "file": "12-4-2.flac",
+  "sha256": "2854aa39c6cb4782d1d23e4c0a8618e53dbcd6f42e106727f02b602bf506ee85",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/9-Tom4-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/9-Tom4-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 68686
+ },
+ {
+  "file": "12-5-0.flac",
+  "sha256": "66a8f1e4675317e12ddb650f223ce20521dac40c389e594c72a913efc585c212",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/11-Tom4-Tom4.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 97962
+ },
+ {
+  "file": "12-5-1.flac",
+  "sha256": "6a6260c99d3ed6ebafc189aa9d890790028b4533ca5d2128e82fdba19d8f3800",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/11-Tom4-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/11-Tom4-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 97962
+ },
+ {
+  "file": "12-5-2.flac",
+  "sha256": "c85ce7e784d56a0db2a4a58aa5b6e861ca0f14731d2a479bcc7b29c985b84f9d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/11-Tom4-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/Tom4/11-Tom4-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 97962
+ },
+ {
+  "file": "14-0-1.flac",
+  "sha256": "5ec097b7c362b3854b9ca7a8972377a4caa17476a24127a85d96aaf42bdf1c9a",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/1-CrashL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/1-CrashL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-0-2.flac",
+  "sha256": "377315cbd59f07765a8696619a66775e858bd4f421bd140b2ff0ec4696e3966e",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/1-CrashL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/1-CrashL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-1-1.flac",
+  "sha256": "26577a75d4142fc65505ce8c3bb5cba531dd9524b798f9209ed62f78da330fce",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/3-CrashL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/3-CrashL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-1-2.flac",
+  "sha256": "d249eaccbbfe8d192d06ccc6e19009463ba4b8821f93f1ff8028e8341a428599",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/3-CrashL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/3-CrashL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-2-1.flac",
+  "sha256": "1eb106e523a705fe3f0e80bbc67fa5fcb4cfa378f2231408815c8d1ad4c1e95c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/4-CrashL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/4-CrashL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-2-2.flac",
+  "sha256": "824fb62d42dbcdfc07aa403a116a9f6b05fc569fabbbb49c5124b4bf94c32940",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/4-CrashL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/4-CrashL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-3-1.flac",
+  "sha256": "7dce921d621523c253ae5d793f9e4f5330f9f6f528842613806f55b264e03bfd",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/6-CrashL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/6-CrashL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-3-2.flac",
+  "sha256": "73e1141fd0867c852db0288c6d89f2a08b6e7cab523295abfa5a431caaba9d5a",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/6-CrashL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/6-CrashL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-4-1.flac",
+  "sha256": "0a975ae19b32206ccb1d62076870e7e6a93fbb3f3f1e041acb54c1c373103b2c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/8-CrashL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/8-CrashL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-4-2.flac",
+  "sha256": "2422ba90cba917a4dbc3626e70649067b6b2d5054c228f9f4082e891dd0a90d5",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/8-CrashL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/8-CrashL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-5-1.flac",
+  "sha256": "606b8460901954ad2a2607df2f5478633dc06a59999ef5255f662ef90d32ac3c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/7-CrashL-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/7-CrashL-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "14-5-2.flac",
+  "sha256": "9e80e1cae59d0d44306a99a3a4be81c6386fdac653be56a806a2682616a46c8a",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/7-CrashL-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashL/7-CrashL-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "15-0-1.flac",
+  "sha256": "36481ea03d7883e603961d408534329f0498d1ed65601158a99de3b04ab58c7d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/1-CrashR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/1-CrashR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 187428
+ },
+ {
+  "file": "15-0-2.flac",
+  "sha256": "462dfc77e2e178973fc4e208bd09b6a5e29e6cb64b11d78c20351e243bf73ed5",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/1-CrashR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/1-CrashR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 187428
+ },
+ {
+  "file": "15-1-1.flac",
+  "sha256": "640c7becb463cbcbdf6e887acdaf5d18b58752bf9957420e3568ff3c10b9e4e2",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/3-CrashR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/3-CrashR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 196106
+ },
+ {
+  "file": "15-1-2.flac",
+  "sha256": "1cee910ce711ed4a80dcd22bcc09fc56fced352ad7a37b8a12a76feaae6bb7c2",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/3-CrashR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/3-CrashR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 196106
+ },
+ {
+  "file": "15-2-1.flac",
+  "sha256": "aa1cda38180d1418676333f4b05992e97b1b44a8dd05c9f80c648c9fd1a0720c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/5-CrashR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/5-CrashR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "15-2-2.flac",
+  "sha256": "444b26e6529393924b9509ce1a3c3dc53427954ca70f49f44a2894ecffea266e",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/5-CrashR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/5-CrashR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "15-3-1.flac",
+  "sha256": "567dc09d41f04d6c37c1224a7c956fb1e435c79cda698b3a791fd1866c97d545",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/6-CrashR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/6-CrashR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 198792
+ },
+ {
+  "file": "15-3-2.flac",
+  "sha256": "38310adf0c0ef49c2be826268884eb6b44eac5875f20a002a1e27b7e51b9a83a",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/6-CrashR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/6-CrashR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 198792
+ },
+ {
+  "file": "15-4-1.flac",
+  "sha256": "d3fbd2fc2bcc3121042ba96e848a204e3b926324c60cdd9680e4da487010ce72",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/7-CrashR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/7-CrashR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "15-4-2.flac",
+  "sha256": "c8ef855f6e728233578c22d6b7d699336dd87d34afc285ff347b0801d3992093",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/7-CrashR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/7-CrashR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "15-5-1.flac",
+  "sha256": "d81e10244e662a2ea623c1a55919e1146cdc73a0e8209d3b1262185ecc504d9c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/10-CrashR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/10-CrashR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 198420
+ },
+ {
+  "file": "15-5-2.flac",
+  "sha256": "b457b7d60147cddad8f0aeb76dc18afe274e51b0c7daaa5ea7ca8c05a3392764",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/10-CrashR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/CrashR/10-CrashR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 198420
+ },
+ {
+  "file": "16-0-0.flac",
+  "sha256": "2bd552c14281da7cf7a053e497335c168fe020ea7c3a4e524b05cfaecf7edbd3",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/1-RideR-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-0-1.flac",
+  "sha256": "38bd2f2066eaff35c82fc93cd963a41c81efeb30f5d39681cab85ae17e2666c4",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/1-RideR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/1-RideR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-0-2.flac",
+  "sha256": "2e1d6280c48fb7cc0f4d57541752020a0e146dcd21ad93c627bea5ad4fbdd883",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/1-RideR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/1-RideR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-1-0.flac",
+  "sha256": "428873a92bb38db5688c7e7c8c8f004dbdd24a1351dcff4de7e868dcf01a019d",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/3-RideR-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-1-1.flac",
+  "sha256": "e8b9a6e7dca134d1404c21a2216bb0ab157d8aecfcefe3def1e6a614362acaa8",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/3-RideR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/3-RideR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-1-2.flac",
+  "sha256": "ff78f4e9958be51f496dce87f18b134b6e37d39fa3c752804877297f1357a7a3",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/3-RideR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/3-RideR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-2-0.flac",
+  "sha256": "2389f7a19d82b75b712d2041affd00d82b770e7532242f182c90ffac51589336",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/4-RideR-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-2-1.flac",
+  "sha256": "9fd58f8940af72b13714e15fdcbf1f2eb602ea198f0953138683a3cab2ba3890",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/4-RideR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/4-RideR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-2-2.flac",
+  "sha256": "13e648ce264a845158727ed7bdce2c8278b8f679c4f9aa666372a4f48b146b9b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/4-RideR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/4-RideR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-3-0.flac",
+  "sha256": "1e902f5fd4c1a40a48e42253890ffb1778bf36164d41cad9c4995e51146dff92",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/5-RideR-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-3-1.flac",
+  "sha256": "c1e05fe3e44b3c1898e090430827df3323aca7ee1ba95deb50ceaa02b73a4303",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/5-RideR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/5-RideR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-3-2.flac",
+  "sha256": "fc9e3a2c5e80648f35d26cd35e431d7c78d52329135e7d3509dd99b675887a50",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/5-RideR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/5-RideR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-4-0.flac",
+  "sha256": "4517a65758ec2c2a90aca5e8e7080dc20297cc973ca379cfe13ff934f03611c1",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/8-RideR-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-4-1.flac",
+  "sha256": "08344b7a61dcd0b59675eb99ffd467005dd3a327f39fea3bdcfb18ac50eef416",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/8-RideR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/8-RideR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-4-2.flac",
+  "sha256": "5160d6b0a190f9a1dbad3f2bed150597c0d57ce09b28ec4688b5f3a5e6f652b0",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/8-RideR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/8-RideR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-5-0.flac",
+  "sha256": "4ef27f405633f2731edc71a1c8d65923ac376ae19e527bdd128f650098e27834",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/9-RideR-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-5-1.flac",
+  "sha256": "15f614593e9706c63a5b101ea8914e74c36a2f49ae80a4bad52df3fd3b819a28",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/9-RideR-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/9-RideR-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "16-5-2.flac",
+  "sha256": "b0ea70322f5affe7c33492ea0604a481eaeacd77872228120111ec9898f7582c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/9-RideR-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideR/9-RideR-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "17-0-0.flac",
+  "sha256": "866925598ca8f87fb45c351113cb9abee7cd12a87416bb0cb9202cdafeaa3f5b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/1-RideRBell-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 101794
+ },
+ {
+  "file": "17-0-1.flac",
+  "sha256": "7c105ea0ee059d60d736d8aee03b3cc8b5dcd9dee0379daab391e3950014a4e6",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/1-RideRBell-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/1-RideRBell-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 101794
+ },
+ {
+  "file": "17-0-2.flac",
+  "sha256": "61675e257e82044c11b515bfeb5c677864e65a06b04d4f1b16070916aa76dc82",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/1-RideRBell-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/1-RideRBell-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 101794
+ },
+ {
+  "file": "17-1-0.flac",
+  "sha256": "22117f485f064d221d0b861da702659e71a0f8519a99d669c9cb7c2f33d96e3b",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/2-RideRBell-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 138046
+ },
+ {
+  "file": "17-1-1.flac",
+  "sha256": "f634289740af675c4d962f11a2315c88e5ce3b6db4994f7110f6c5c850f2e297",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/2-RideRBell-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/2-RideRBell-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 138046
+ },
+ {
+  "file": "17-1-2.flac",
+  "sha256": "1d9cd110c062056d5862149009848f0f24f1434bd85310ddf9efadb05bda9a70",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/2-RideRBell-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/2-RideRBell-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 138046
+ },
+ {
+  "file": "17-2-0.flac",
+  "sha256": "aeae568949d74ef1cdc6e5d5fa43f66e962ac86a77865b92bb7498dee963e07a",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/4-RideRBell-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 190554
+ },
+ {
+  "file": "17-2-1.flac",
+  "sha256": "b6aa03bcc9c6ef43d27201c596166ee27e74719e718fbe9ebcddc01135b8f33c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/4-RideRBell-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/4-RideRBell-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 190554
+ },
+ {
+  "file": "17-2-2.flac",
+  "sha256": "18c7c377225c171cbed9411e89d1851968c31dd9d6a56aae41b5c44d8261156e",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/4-RideRBell-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/4-RideRBell-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 190554
+ },
+ {
+  "file": "17-3-0.flac",
+  "sha256": "7ab8d0d0b360b994b76a0a2a9708688065fbd61746c989fe630a28e8e476e33c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/5-RideRBell-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 200148
+ },
+ {
+  "file": "17-3-1.flac",
+  "sha256": "212312fd37bf317160987586125d696e43e9de68acfe16d96c674a5b6bd4427e",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/5-RideRBell-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/5-RideRBell-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 200148
+ },
+ {
+  "file": "17-3-2.flac",
+  "sha256": "574e6546832c1a133a6458c9d4bfbffc216c28995ba8e3523e979192195a8d47",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/5-RideRBell-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/5-RideRBell-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 200148
+ },
+ {
+  "file": "17-4-0.flac",
+  "sha256": "64f4f563e8cf24c28b8359b8eeadf6b10927ebc58546880e91e4cb753de61c0f",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/7-RideRBell-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "17-4-1.flac",
+  "sha256": "3610474f6a4e2d275a1c847014c8cab9263063a2af8478cc27f13d5bd18874c2",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/7-RideRBell-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/7-RideRBell-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "17-4-2.flac",
+  "sha256": "ce44c63132563341f4a1566ed05397a69e6a8b800c274e8af4a60642b7072184",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/7-RideRBell-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/7-RideRBell-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "17-5-0.flac",
+  "sha256": "4d48218cd9d3c6053f87535979342d179630022191ccb1833d96bf7ac4e1d83c",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/8-RideRBell-RideR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "17-5-1.flac",
+  "sha256": "a2b666a704c1c027fc185ebe62fb9e19d7fc99c35185ad7cc00ed6415b5020cd",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/8-RideRBell-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/8-RideRBell-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "17-5-2.flac",
+  "sha256": "6af463b516d9d9abfb87b2729fd2ef18e282e4bc5a7daf8c872929f9852f89e9",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/8-RideRBell-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/RideRBell/8-RideRBell-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 202859
+ },
+ {
+  "file": "18-0-1.flac",
+  "sha256": "fc44dfdd2594cb3583d697be9ff43402f7dda3b3bac46a34c7709bdac47a4db0",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/1-China-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/1-China-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 163330
+ },
+ {
+  "file": "18-0-2.flac",
+  "sha256": "fa70f6fa7af3b6ce84a1b699009a99624b6d0bad1042c67a493c4af6e2589f38",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/1-China-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/1-China-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 163330
+ },
+ {
+  "file": "18-1-1.flac",
+  "sha256": "9abe5f3cfa54202a692633fc845c465a02971e587c70832f3877b70e055f0cab",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/2-China-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/2-China-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 156784
+ },
+ {
+  "file": "18-1-2.flac",
+  "sha256": "dc4f2311b1dc475724cf4a050cf4985e8c7ae29eb412698e97e4501234d39863",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/2-China-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/2-China-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 156784
+ },
+ {
+  "file": "18-2-1.flac",
+  "sha256": "4e7220e4f473293e78a510788f080d81f750996211bd72dd6ca76b77eacfb4e8",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/4-China-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/4-China-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 129254
+ },
+ {
+  "file": "18-2-2.flac",
+  "sha256": "c40727d61b1a3cf6e8fdff85d0157272691935f96ef898d93382eb9ff0830251",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/4-China-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/4-China-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 129254
+ },
+ {
+  "file": "18-3-1.flac",
+  "sha256": "2cc6ec7b34bd03e0e51436407be788197aecaad54b4adc7db23173acf7f08eaf",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/5-China-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/5-China-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 166122
+ },
+ {
+  "file": "18-3-2.flac",
+  "sha256": "5852c2c44fc8d34f25d04534d7973adc138103d0741173134ddca0ce392c7e85",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/5-China-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/5-China-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 166122
+ },
+ {
+  "file": "18-4-1.flac",
+  "sha256": "7e7cf9b2512bcee4214c83f09cd7bcca73229db3bb28dd648c2fa7ad976259c7",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/8-China-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/8-China-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 169458
+ },
+ {
+  "file": "18-4-2.flac",
+  "sha256": "55a6cc7c3fc7fe7a73eba9e05b2d0d628d8acfd4861d9daa7749bca01326b8b7",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/8-China-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/8-China-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 169458
+ },
+ {
+  "file": "18-5-1.flac",
+  "sha256": "2ea380135107766da1b2811d868747e7a271bcf3f1bbe651fefdf097498af4f7",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/10-China-OHL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/10-China-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 141324
+ },
+ {
+  "file": "18-5-2.flac",
+  "sha256": "1d78efe7394aff94ad6a59e08dad748517730023f698ac21f3ea6daca3ce1cce",
+  "source": "metal.zip",
+  "recording": [
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/10-China-AmbL.flac",
+   "DrumGizmo.MuldjordKit-master/DrumGizmo/MuldjordKit/Samples/China/10-China-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 141324
+ },
+ {
+  "file": "6-0-0.flac",
+  "sha256": "00e189031b4e8de7606fcc56481262e8fe404342ecc56fdf8c6098e6f06f4391",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/1-Hihat_semi_open-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 45454
+ },
+ {
+  "file": "6-0-1.flac",
+  "sha256": "9961bc04213a23a5bcd5fd4ab451beb68873dd787188eda2d61eb9e09ed9b90b",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/1-Hihat_semi_open-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/1-Hihat_semi_open-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 45454
+ },
+ {
+  "file": "6-0-2.flac",
+  "sha256": "d34d861a8b4ae9ac98123dd20f3b29340009fde628141fd38bb3207f883ae5e4",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/1-Hihat_semi_open-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/1-Hihat_semi_open-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 45454
+ },
+ {
+  "file": "6-1-0.flac",
+  "sha256": "c38bcd2f358c6dabf6571db069bbb6ce12bd412df37a1bdaae92cfe98d960564",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/3-Hihat_semi_open-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 78386
+ },
+ {
+  "file": "6-1-1.flac",
+  "sha256": "2dcb3d4c783a9b9fdc9478b437d804014d3e4021ed1d41bd66a0907698ba7a9d",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/3-Hihat_semi_open-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/3-Hihat_semi_open-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 78386
+ },
+ {
+  "file": "6-1-2.flac",
+  "sha256": "140da39b6861c1c7283a167fbf8b1495efe087a728201eda7942b64c4450f838",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/3-Hihat_semi_open-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/3-Hihat_semi_open-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 78386
+ },
+ {
+  "file": "6-2-0.flac",
+  "sha256": "98d8d9e89ba845505345aa881a01228792eb3149993bd350532f1532d662e0c5",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/6-Hihat_semi_open-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 64220
+ },
+ {
+  "file": "6-2-1.flac",
+  "sha256": "c91537f015977de9f30021dae9bb1b9941a9734bb6f6b87c839f0e780c62c5f3",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/6-Hihat_semi_open-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/6-Hihat_semi_open-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 64220
+ },
+ {
+  "file": "6-2-2.flac",
+  "sha256": "6974affe0bb3565330159e5803306b3b059471ce47e1e70a78c1fed6c1534fe5",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/6-Hihat_semi_open-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/6-Hihat_semi_open-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 64220
+ },
+ {
+  "file": "6-3-0.flac",
+  "sha256": "abbda0758d8bfb60c563e665346209f3f2b69f9df2cc0f4ceccea0036f4b7542",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/8-Hihat_semi_open-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 75018
+ },
+ {
+  "file": "6-3-1.flac",
+  "sha256": "4797deb5eaacf2b49f145aa19c5de1b989cfb840c989d2154469029dcd42264b",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/8-Hihat_semi_open-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/8-Hihat_semi_open-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 75018
+ },
+ {
+  "file": "6-3-2.flac",
+  "sha256": "588968e5b5fc378807db3265f2b359f8a967bf2d9d0e66f6910600384c686079",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/8-Hihat_semi_open-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/8-Hihat_semi_open-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 75018
+ },
+ {
+  "file": "6-4-0.flac",
+  "sha256": "ea23f82d34c5de4fffe32bb853c86208e4192c7c532fe1973008e6c0f751abeb",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/13-Hihat_semi_open-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 89838
+ },
+ {
+  "file": "6-4-1.flac",
+  "sha256": "1c57c82cdbf9fb75692e3e9a38e235ad88f6db0cde73a73a15bd414b8d0c36ec",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/13-Hihat_semi_open-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/13-Hihat_semi_open-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 89838
+ },
+ {
+  "file": "6-4-2.flac",
+  "sha256": "ad7b337c535fac78fa0dba7ec8dbbabeeb42aeb8b99b936da3dbfa75f58f1ad4",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/13-Hihat_semi_open-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/13-Hihat_semi_open-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 89838
+ },
+ {
+  "file": "6-5-0.flac",
+  "sha256": "90f932c263c8aef04110b95fbb884ae3711a8f136335f2538bd71cb6487f4d3d",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/12-Hihat_semi_open-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 92628
+ },
+ {
+  "file": "6-5-1.flac",
+  "sha256": "aff69266a0d61fd9635eed7bbfb20e9a752ab896f3ad4cadd4866bc4aa7ab87c",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/12-Hihat_semi_open-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/12-Hihat_semi_open-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 92628
+ },
+ {
+  "file": "6-5-2.flac",
+  "sha256": "2e7ede3b6523787ebdacd9ee3947b7170c2d766b14ae99100bec344324bb0393",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/12-Hihat_semi_open-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_semi_open/12-Hihat_semi_open-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 92628
+ },
+ {
+  "file": "8-0-0.flac",
+  "sha256": "130d08badb32eed3c44254ba661caf3d1e6c3e8e8c19910502f928f4f5a8a376",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/1-Hihat_foot-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 14026
+ },
+ {
+  "file": "8-0-1.flac",
+  "sha256": "2e83938f6769591fb7852b68402fde824bc6e47152e407dcab8b3564c7e2e859",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/1-Hihat_foot-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/1-Hihat_foot-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 14026
+ },
+ {
+  "file": "8-0-2.flac",
+  "sha256": "ac611c9eb9b1021d75797194f575b63715da89351ff6aa45f12510d38549d33f",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/1-Hihat_foot-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/1-Hihat_foot-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 14026
+ },
+ {
+  "file": "8-1-0.flac",
+  "sha256": "21b2a8ba287e9cf5a675c40b30815122dfba102503aab50bd261f3ea0bcd730a",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/4-Hihat_foot-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 10236
+ },
+ {
+  "file": "8-1-1.flac",
+  "sha256": "e63b03be4e43ad6766cd45eea1ecaf98ce5f0fd4ff2cdaec401c8e723a58769d",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/4-Hihat_foot-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/4-Hihat_foot-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 10236
+ },
+ {
+  "file": "8-1-2.flac",
+  "sha256": "7c9db622743cf0a3d4d21b0608d1da865629a4232189efc3ab186c27a48196b0",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/4-Hihat_foot-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/4-Hihat_foot-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 10236
+ },
+ {
+  "file": "8-2-0.flac",
+  "sha256": "2ee7d75cf2537a251dc5d77707f0dde1ffb66908a45750cea42e72ead57286f3",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/7-Hihat_foot-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 9612
+ },
+ {
+  "file": "8-2-1.flac",
+  "sha256": "9c5fdf1449f34fef95c2e2380dfda09b4a1d3bb3796f296b40ec7e165fe8e723",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/7-Hihat_foot-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/7-Hihat_foot-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 9612
+ },
+ {
+  "file": "8-2-2.flac",
+  "sha256": "ea2d4a5872d6b677331c3d6dbc44e580471a350445aa3e3d16fbe86097085913",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/7-Hihat_foot-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/7-Hihat_foot-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 9612
+ },
+ {
+  "file": "8-3-0.flac",
+  "sha256": "067aa24b4630af31dc84c2a3135aa2a97c39fbb4f4aafa678fe6eb24afa2229d",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/3-Hihat_foot-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 9762
+ },
+ {
+  "file": "8-3-1.flac",
+  "sha256": "6920b35f93010b88c55921edeb8eefdede2a0cee4aef3c819015b817ca410cfd",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/3-Hihat_foot-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/3-Hihat_foot-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 9762
+ },
+ {
+  "file": "8-3-2.flac",
+  "sha256": "0c2f5f920f2f849f8dd253bc3a750d5cab816354f6a97e87be8336c543dde5d8",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/3-Hihat_foot-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/3-Hihat_foot-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 9762
+ },
+ {
+  "file": "8-4-0.flac",
+  "sha256": "d13b88a689a4c795aeb11a5f10615b5ee994452c21c492d30687732c684d1f73",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/2-Hihat_foot-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 7926
+ },
+ {
+  "file": "8-4-1.flac",
+  "sha256": "30775e8b289504dbea222b170103834cc3265f389e3a22c7157f92015c05f22c",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/2-Hihat_foot-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/2-Hihat_foot-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 7926
+ },
+ {
+  "file": "8-4-2.flac",
+  "sha256": "d308d27f4d1d2b582cbca4dfe6558db7e7bf37fdd2d850aa44d3e53e39c2ccdb",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/2-Hihat_foot-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/2-Hihat_foot-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 7926
+ },
+ {
+  "file": "8-5-0.flac",
+  "sha256": "a528a0e0c285de086c739526c6776dfedccd1c4976a7dbe93c765024fe1b9365",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/6-Hihat_foot-Hihat.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 8428
+ },
+ {
+  "file": "8-5-1.flac",
+  "sha256": "cd95702d8838f31f354ee175c31194d5fcbf02a0b03b787261a2a7991043657a",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/6-Hihat_foot-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/6-Hihat_foot-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 8428
+ },
+ {
+  "file": "8-5-2.flac",
+  "sha256": "88ae80eb75a6f70cb73cb3f12b5d6d2454a639f969ff7edcc2c0bebfc20e096c",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/6-Hihat_foot-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Hihat_foot/6-Hihat_foot-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 8428
+ },
+ {
+  "file": "13-0-0.flac",
+  "sha256": "6e92e5903fb0fa8cb47d4e84f0e285104b3cdcdc46940c38e98d54bfd7112cdf",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/1-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-0-1.flac",
+  "sha256": "62a2066e165a691f206128a8ad7840a879fb30de9799d91cae3a710ea6dfa5e4",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/1-Tom3-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/1-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-0-2.flac",
+  "sha256": "fca1b47fd495940ff7af744682871949a448ed000b3fbe90a724aee67f1127bc",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/1-Tom3-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/1-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-1-0.flac",
+  "sha256": "529ed572546e3d5828b8a526909be9a007477436879594bc88d7fb23fc80142f",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/4-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-1-1.flac",
+  "sha256": "4f25e948edb924d42f2c4d7804f91ca3fcdbefaab0fb938b580363f5f100ecf2",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/4-Tom3-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/4-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-1-2.flac",
+  "sha256": "30ac5a942b0f47e13ed26f58a9314f5361968afd9a466364443ac10e189865a4",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/4-Tom3-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/4-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-2-0.flac",
+  "sha256": "96d0e726890000584dcc069846456169850720b46ac6281b6efed7002bb044ea",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/8-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-2-1.flac",
+  "sha256": "2f6c9be929ee54eb7320008b3e6eaa2d3161536e43265cec68666e5a509920e7",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/8-Tom3-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/8-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-2-2.flac",
+  "sha256": "542cd179f1ba25e752fd828e2a94e73a4e8fd3f4416870373f988697977db2a4",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/8-Tom3-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/8-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-3-0.flac",
+  "sha256": "8987f50af67fe3a49ac4ffef2965e8dd96b9bd9faa93aab24805c1465d78eabe",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/11-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-3-1.flac",
+  "sha256": "9d7886ee8d99227ae36a8cf4607b49c565529ab4a35d7db59001954644400420",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/11-Tom3-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/11-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-3-2.flac",
+  "sha256": "ea6424726a16fb6a246665b7f76e98edaac4b9d49795a14ad182e77073223ba2",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/11-Tom3-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/11-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-4-0.flac",
+  "sha256": "1e761d36e08e7f300d0675dae8fc3f6dc9e06581468bbda221f67f200891d884",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/14-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-4-1.flac",
+  "sha256": "bd9f22eecde64f9d0b32e15ff9111082ed430969ae1d36cd816aa279432e1dd1",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/14-Tom3-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/14-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-4-2.flac",
+  "sha256": "50f2d9395a889eac38bd0cf414ddda748026606282685e2ae963bdc9f92af9e7",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/14-Tom3-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/14-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-5-0.flac",
+  "sha256": "2952a19df177b0b5e7be8efbc60f5e2d5c6c4b4bd9eaa66b6cf2533e98427085",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/18-Tom3-Tom3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-5-1.flac",
+  "sha256": "2a5a9e72125bca8c8df42b7eeafb52f48502c97c50d96566246d69c68d522490",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/18-Tom3-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/18-Tom3-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "13-5-2.flac",
+  "sha256": "a93c4b33c5136fc8baa157c724785c3677d8ebb775e174847e90532df4cb3ce9",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/18-Tom3-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Tom3/18-Tom3-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 99225
+ },
+ {
+  "file": "21-0-0.flac",
+  "sha256": "20b301acb3a60055db3227364504350b0e32be1489e0cce88b0f8db3943aeb38",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/1-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 10792
+ },
+ {
+  "file": "21-0-1.flac",
+  "sha256": "e8f1682f2d05d9da55a75bfb815762a06e973a71be93aba36332f13342ec1242",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/1-Snare-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/1-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 10792
+ },
+ {
+  "file": "21-0-2.flac",
+  "sha256": "51aff2a4f6671379b416b11ba597130f7f940d58b6ccffb53dda4a96f2762c31",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/1-Snare-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/1-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 10792
+ },
+ {
+  "file": "21-1-0.flac",
+  "sha256": "9a0b44d8f45503c6f87a9f3389a9e6aae01686787c93cf9a8b41bf38fdb235eb",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/11-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 14136
+ },
+ {
+  "file": "21-1-1.flac",
+  "sha256": "552145458429242b3ba69a354eeffcc4489ea6722015734c8ccfe43d7f66d114",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/11-Snare-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/11-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 14136
+ },
+ {
+  "file": "21-1-2.flac",
+  "sha256": "fb3dc9905ba550d232012070229852e77e9fbebeadfefb48c4ad9ec588e0490d",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/11-Snare-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/11-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 14136
+ },
+ {
+  "file": "21-2-0.flac",
+  "sha256": "0df26460c5ea530e59271bbf14f550a5be1731f3b11023304ce69b3261c47b25",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/19-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 17592
+ },
+ {
+  "file": "21-2-1.flac",
+  "sha256": "c0ab4a04bad4ad996f4c1a34b04a9eb9fae8ea6995e4dc1db0f59f73fa78c462",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/19-Snare-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/19-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 17592
+ },
+ {
+  "file": "21-2-2.flac",
+  "sha256": "1fcc6f26b135e02417efcac84070d5609c99f753592450f6e36617afdcaf0fb5",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/19-Snare-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/19-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 17592
+ },
+ {
+  "file": "21-3-0.flac",
+  "sha256": "15cd894d5886a6c5487779089a4f1b0eb2ea954d3b3e373bedac96a507087583",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/30-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 24050
+ },
+ {
+  "file": "21-3-1.flac",
+  "sha256": "6d0e849501baa94ba8fab98055703f9b6fc1d405b65c4722c852679a8769a7d4",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/30-Snare-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/30-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 24050
+ },
+ {
+  "file": "21-3-2.flac",
+  "sha256": "69ceffa9dfb1d1fa4a50fdaabdc87989691546842cc0ceba40875f18ab626fac",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/30-Snare-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/30-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 24050
+ },
+ {
+  "file": "21-4-0.flac",
+  "sha256": "0560a19da60e7401c364929f8a98c9defdecb8909db51015d5515060b5acf442",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/39-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 30740
+ },
+ {
+  "file": "21-4-1.flac",
+  "sha256": "d31bf2624117bb9837fc3f43f9f978fc950b5b4157b58de4b85f092b05bf5fdb",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/39-Snare-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/39-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 30740
+ },
+ {
+  "file": "21-4-2.flac",
+  "sha256": "901d2cc122f123b8359bcbf23cec91cbb40b16be8075e11d211bd27edaa8edd0",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/39-Snare-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/39-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 30740
+ },
+ {
+  "file": "21-5-0.flac",
+  "sha256": "0c70a895b8b11cc1dd394d8e6f7101ad4bc8f149ba8f5b4352857c2aea5283de",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/49-Snare-Snare_top.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 39550
+ },
+ {
+  "file": "21-5-1.flac",
+  "sha256": "ef9388baa35ef15e2f19a5a2b55147c1012ec826dd04d9c444941fe950cd2254",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/49-Snare-OHL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/49-Snare-OHR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 39550
+ },
+ {
+  "file": "21-5-2.flac",
+  "sha256": "3e6e746c82fee0672217a91929d2823f26b4b3fee20fc7d2f069fb69713d31fa",
+  "source": "drs.zip",
+  "recording": [
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/49-Snare-AmbL.flac",
+   "DrumGizmo.DRSKit-master/DrumGizmo/DRSKit/Samples/Snare/49-Snare-AmbR.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 39550
+ },
+ {
+  "file": "3-0-0.flac",
+  "sha256": "17b8ad6d7d70e8c921b0650e1e9ad2c95cb2fc350de9cdcc5bdae2887f9bc233",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/top/sr_vl1_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-0-1.flac",
+  "sha256": "97e85f2017bf5c5391e95de0c6b648ab51adc1ded3511f48622c1ded1405dd74",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/oh/sr_vl1_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-1-0.flac",
+  "sha256": "27758f6b8097afb8889e4d855f43b9fd9971e4e315bb0194580349e3925e8f95",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/top/sr_vl1_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-1-1.flac",
+  "sha256": "695ffa369da6a9eeea1f3f3d037ce96ea30414e91f7a3dd62359a28316500b95",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/oh/sr_vl1_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-2-0.flac",
+  "sha256": "c5e7b820c92bb5fbd35905c7f16721807b11cc040ffaaf6410a433737a503bfe",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/top/sr_vl2_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-2-1.flac",
+  "sha256": "d5656498ca737dc6da7d81d642e39c9fadcddabde17df3e6c81852b767c7dd83",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/oh/sr_vl2_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-3-0.flac",
+  "sha256": "5c0d5d51ae4328d7ceafe9061260876a1ffba65425e2f6f46530adcc22e2cd5a",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/top/sr_vl2_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-3-1.flac",
+  "sha256": "1da04e6b7b5c23de739a854c52d1402014e9d58b5bac3a7f82706124118a5b1f",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/oh/sr_vl2_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-4-0.flac",
+  "sha256": "e13a1e7fd875f38ba2f13495df3eb5410abac2e977b4b3ce7b71d76e9cbbfdb6",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/top/sr_vl3_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-4-1.flac",
+  "sha256": "b37355671d1252239a0774ab81ff7d6045cd77f66d86d15dc58ff4bafc9f5bfe",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/oh/sr_vl3_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-5-0.flac",
+  "sha256": "939fc4767dcf2a88239d5c31c59ea9250622be327358930d48aa8422708d82a5",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/top/sr_vl3_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "3-5-1.flac",
+  "sha256": "2c7623258fa40b15f83836934720b7ac0014ba9edf1e860ea94b24f2acc95af9",
+  "source": "frank.zip",
+  "recording": [
+   "Samples/14a_rimshot/oh/sr_vl3_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 88200
+ },
+ {
+  "file": "4-0-0.flac",
+  "sha256": "23a63af36a4620be0e31aed1d85613e81920fd6d82d5d16fd34852fad5a39a40",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/top/sn_ss_vl1_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-0-1.flac",
+  "sha256": "09184d45f92aadf7077eb1032b371ebe3354a425b6102e9f439f9a848db0d912",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/oh/sn_ss_vl1_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-1-0.flac",
+  "sha256": "16abf23c420a53dc323f2adabbd52ff11fefcd2e76c9229cece4c8bd6da9280e",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/top/sn_ss_vl1_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-1-1.flac",
+  "sha256": "040ed440e67beff4d296c801dffc938f239588aa44d4d10b3a473fdd696774ac",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/oh/sn_ss_vl1_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-2-0.flac",
+  "sha256": "01d2fe40c3d73bed6e8caddc50852f5631e1f27feec3199412884c0769dbfa63",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/top/sn_ss_vl2_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-2-1.flac",
+  "sha256": "4c445e6a69ee348d8e60744df936689e81704efd6c9d514f23901ab51f35dd92",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/oh/sn_ss_vl2_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-3-0.flac",
+  "sha256": "eeb55606a9583493cfbe35327982edde3ac849e0b6bf4efffa6d436bcb49d2d1",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/top/sn_ss_vl2_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-3-1.flac",
+  "sha256": "a860cd2f051966709138b07d183c5188b9daf20782e8ea5e3724c14bbcc7da52",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/oh/sn_ss_vl2_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-4-0.flac",
+  "sha256": "032de3b05aff5cfa91e93f4ed446a11452c84455d05091ad2beb32cfdd087736",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/top/sn_ss_vl4_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-4-1.flac",
+  "sha256": "d05119738172915894f9e503938f6399e84779161b523ac3c86d78d55313c74d",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/oh/sn_ss_vl4_rr1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-5-0.flac",
+  "sha256": "04af69a6ae67c0b5e1a2744c195f02a4453b83e619021c8583f1f2b0485ef885",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/top/sn_ss_vl4_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "4-5-1.flac",
+  "sha256": "8c616361edb7e4bdcee5ae1fe248c074e49f37ec6ed1ca27c9c6c15c300c33a8",
+  "source": "rust.zip",
+  "recording": [
+   "Samples/snare_14/sidestick/oh/sn_ss_vl4_rr2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 81076
+ },
+ {
+  "file": "19-0-1.flac",
+  "sha256": "258d89f398ef69a0164456f7afec7959652e1d8324d25b5fc662bd5d95b0f819",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/OH_D3_20_one-8T96.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "19-0-2.flac",
+  "sha256": "675722752c9434e4efa304b8ced17af93d72664ee062536f1dacb459a2570f13",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/CloseRoom_D3_20_one-G73D.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "20-0-0.flac",
+  "sha256": "f4ec315fa7184d7cba8dff4dfddc9cb749224787878cf81ece02492183339841",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-Bottom_Black_D2_10_one-TEQT.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-0-1.flac",
+  "sha256": "6e5844aa4fd762c1156b55294b55d043f8b5f002cc1f235c6f3385cd7206b939",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_10_one-H05H.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-0-2.flac",
+  "sha256": "735a243dab0eb690a97399a390ab709b55a553f4cd9fb0cfe68aaf54d7d2774f",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_10_one-J072.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "19-1-1.flac",
+  "sha256": "8e90e3751b0ddccebc4ad62706abec832602da72e1cd527026a766204cef6846",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/OH_D3_20_two-3B82.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "19-1-2.flac",
+  "sha256": "bd81949c0171a8ad07ca9f52efee2a1c1565ad56ddfacb77db36742c7f4a7967",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/CloseRoom_D3_20_two-KUHX.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "20-1-0.flac",
+  "sha256": "f4e75d9d281659acdb78eff2a897b88246f989f220849aac57bc5063f403199e",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-Bottom_Black_D2_10_two-K29K.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-1-1.flac",
+  "sha256": "5b50aa666d4713b9b476c54ed7bf1276bfaf11e33753bd1a1e88d751dfea37fa",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_10_two-G937.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-1-2.flac",
+  "sha256": "2d6816aff7aef9cd1f8a04786a42804ec64f85c22542b7099d2b4842885330ab",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_10_two-EM90.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "19-2-1.flac",
+  "sha256": "48c6c192b49d48ed1dbfdd98156e98d964c731f63f4fea6fa7c370f96c8cb1cc",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/OH_D3_20_three-S5YN.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "19-2-2.flac",
+  "sha256": "151ecdc7b5bfbad119cd4fb635a893e767c70bfd9934f80890155a430b1bf0f8",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/CloseRoom_D3_20_three-DX9B.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "20-2-0.flac",
+  "sha256": "bf3308fa5ac415bfb5f62a7bda4581dfc548eefd6948b5029d220377c47eca17",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-Bottom_Black_D2_30_one-NLNF.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-2-1.flac",
+  "sha256": "7e0364d73ed2fe4efa389a91cd057794e7e7b6bcb21aa7279dc849200d72e067",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_30_one-YFZG.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-2-2.flac",
+  "sha256": "eb0b5397521a944dbe7a5a596f77e5668a2ed84402657b291561bde141bd3ddb",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_30_one-SWH3.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "19-3-1.flac",
+  "sha256": "bd86e5017f6127c79e4623441e2e2a1e844bb34489bb4889297f68d0484aa433",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/OH_D3_30_one-BN9R.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "19-3-2.flac",
+  "sha256": "662b6bc1a670b9498b722efec864673ead03dc28eedf548a5577b74d4919f9e8",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/CloseRoom_D3_30_one-07G1.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "20-3-0.flac",
+  "sha256": "233a12d44e5b66a2ae83b85012bfa6e3ebb4d2c05782a1621bda55088f8a1f19",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-Bottom_Black_D2_30_two-VYTH.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-3-1.flac",
+  "sha256": "3981486081b03840a7be80f7d21a0a164de0f322b62fa93f37582e629050d989",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_30_two-OI7B.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-3-2.flac",
+  "sha256": "bb508138d54ad4b8e462e82c349c38c8d284e36036b6bf5cfdf168da17f827c5",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_30_two-EY4G.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "19-4-1.flac",
+  "sha256": "35a887a79424b5c19eeb12bf3f662a599aa6d71575969f3430d18eca9a5d9aa3",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/OH_D3_30_two-DM56.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "19-4-2.flac",
+  "sha256": "277cfbad6ccf2c8427adca69e0871b9e244d9c911c0abbe0d369247bb5dab342",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/CloseRoom_D3_30_two-9MOW.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "20-4-0.flac",
+  "sha256": "1b0c353c08f727a807f5111aa532cdaebeaf055f4409c9bf566bb5d01cf690a2",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-Bottom_Black_D2_50_one-V4WI.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-4-1.flac",
+  "sha256": "4b88ff5b69447f785767a3f7178f810e04b0c7694dbbc589f7af8a8c028a267b",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_50_one-Q5Q2.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-4-2.flac",
+  "sha256": "f7f011fcb55245f395ab1b9c06c6eb5a8411ad9cfe3bcd468a6c36d8e07574ae",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_50_one-5AX8.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "19-5-1.flac",
+  "sha256": "88ab6c83cbec84371495861b603324fcef21781988ec6a2abff6f9dd064b137f",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/OH_D3_30_three-CU6L.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "19-5-2.flac",
+  "sha256": "bfef5f06283b88c26a36583e64ff2ff6ffe19d049936d221baf2a9bea0c67a06",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/CloseRoom_D3_30_three-YTYS.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 154350
+ },
+ {
+  "file": "20-5-0.flac",
+  "sha256": "fe20edd1526ed4537149964b7691246521c0c32f6cf51880375382ea57010ae7",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-Bottom_Black_D2_50_two-LN2C.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-5-1.flac",
+  "sha256": "613ab8402d26b045407616b1aeeff1fcb66a52ef566354f8590ddf0b0dec3843",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_50_two-338Q.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ },
+ {
+  "file": "20-5-2.flac",
+  "sha256": "5a903da10df260a1e633ca3b031d9102df5c0f2628628883cad856c8aaa12ebd",
+  "source": "naked.zip",
+  "recording": [
+   "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_50_two-2V3Q.flac"
+  ],
+  "sampleRate": 44100,
+  "frames": 59535
+ }
+]

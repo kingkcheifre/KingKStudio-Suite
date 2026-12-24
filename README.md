@@ -6,11 +6,11 @@ KingKStudio 3 is a free, versatile digital audio workstation for producing music
 
 ## Download
 
-[Download Windows x64 installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.4/KingKStudio-3.0.4-Windows-Setup.exe) · [Matching source](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.4/KingKStudio-3.0.4-Source.zip) · [SHA-256 checksums](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.4/SHA256SUMS.txt) · [Official release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v3.0.4)
+[Windows setup](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Windows-Setup.exe) · [Data 1](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Windows-Setup-1.bin) · [Data 2](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Windows-Setup-2.bin) · [Source part 1](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Source.zip.001) · [Source part 2](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Source.zip.002) · [SHA-256 checksums](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/SHA256SUMS.txt) · [Official release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v3.0.5)
 
 ## Explore the update
 
-- [Release notes](RELEASE-3.0.md)
+- [Release notes](RELEASE-3.0.5.md)
 - [Screenshot gallery](docs/kingkstudio3/gallery/README.md)
 - [Feature coverage](docs/kingkstudio3/FEATURE-COVERAGE.md)
 

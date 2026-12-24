@@ -1,3 +1,7 @@
+# KingKStudio 3.0.5
+
+See [release notes](RELEASE-3.0.5.md) for the maintenance update and known limitations.
+
 # Changes since v2.0.30
 
 ## Learning and workflow

@@ -1,0 +1,14 @@
+KingKDrums — Naked Drums Splash 1
+Wilkinson Audio, SFZ conversion by kinwie
+Source https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums
+License Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+Full license text accompanies this notice in naked-license.txt.
+
+The original TopOne, OH and CloseRoom Splash 1 FLAC recordings are
+included with their filenames changed and organized into two velocity
+layers and ten round robins. The recordings are otherwise unchanged.
+The Splash is mapped to General MIDI note 55. The full MuldjordKit
+remains available for the other native kit instruments.
+NakedSplash/manifest.json records the original filenames and hashes.
+No endorsement is implied.

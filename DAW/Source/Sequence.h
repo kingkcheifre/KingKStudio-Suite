@@ -281,6 +281,9 @@ void appMenu(int i) {
                           "Keyboard shortcuts|Recording guide|Check for updates|About KingKStudio|Expand Your Studio|Learning Center|Content status"};
   list.addTokens(groups[i], "|", "");
   if(i==0){
+    m.addItem(92,"Project dependencies");
+    m.addItem(93,"Save project with media");
+    m.addItem(94,"Collect project files");
     PopupMenu types;
     types.addItem(1,"(Default)");types.addItem(90,"Empty");types.addItem(91,"User Layout");
     m.addSubMenu("New Project",types);
@@ -292,6 +295,7 @@ void appMenu(int i) {
     PopupMenu times;
     for(int mins:{0,1,2,5,10,15,30})times.addItem(100+mins,mins?String(mins)+" min":"Off",true,mins==autosaveMinutes);
     m.addSubMenu("Autosave interval",times);
+    m.addItem(1100,"Backup settings");
   }
   if(i==0){
     PopupMenu projects;
@@ -303,6 +307,8 @@ void appMenu(int i) {
   }
   menu(m, [this, i](int n) {
     if(i==5&&n==7){workspaceOptions();return;}
+    if(!i&&n==92){showDependencies(song);return;}
+    if(!i&&(n==93||n==94)){collectProject();return;}
     if(!i&&(n==90||n==91)){replace(false,{},n-89);return;}
     if(!i&&n==99){recent.clear();root().getChildFile("recent.txt").replaceWithText("");tree();return;}
     if(!i&&n>=100){if(n-100<recent.size())replace(false,File(recent[n-100]));return;}
@@ -360,24 +366,13 @@ void appMenu(int i) {
         resetLayout();
     }
     if (i == 5) {
+      if(n==1100){backupSettings();return;}
       if(n>=100){
         autosaveMinutes=n-100;autosaved=Time::getMillisecondCounter();
         root().getChildFile("autosave-minutes.txt").replaceWithText(String(autosaveMinutes));return;
       }
-      if(n==6){
-        PopupMenu files;files.addItem(1,"Unsaved project recovery folder");
-        StringArray candidates;
-        if(session!=File())candidates.add(session.getFullPathName());
-        for(auto& path:recent)if(File::isAbsolutePath(path))candidates.addIfNotAlreadyThere(path);
-        for(int j=0;j<candidates.size();++j){
-          File original(candidates[j]);auto f=original.getSiblingFile("AUTOSV_"+original.getFileName());
-          if(f.existsAsFile())files.addItem(j+2,f.getFullPathName());
-        }
-        menu(files,[this,candidates](int choice){
-          if(choice==1){sub("Recovery").revealToUser();return;}
-          File original(candidates[choice-2]);replace(false,original.getSiblingFile("AUTOSV_"+original.getFileName()));
-        });return;
-      }
+      if(n==6){showRecovery();return;}
+      if(n==1100){backupSettings();return;}
       if (n == 1)
         prefs.triggerClick();
       if (n == 2)
@@ -839,6 +834,8 @@ void mixerMenu(int i){
   automation.addItem(25,"Create automation clip...");automation.addItem(26,"Write automation...");
   render.addItem(20,lane().printed?"Unfreeze channel":"Freeze channel");
   render.addItem(21,"Render channel to audio");render.addItem(22,"Render selected region to audio",song.outPoint>song.inPoint);
+  render.addItem(27,"Consolidate channel to audio");
+  render.addItem(28,"Consolidate selected range to audio",song.outPoint>song.inPoint);
   render.addItem(23,"Mark transients",bool(lane().data));render.addItem(24,"Phase alignment...");
   organize.addItem(2,"Move left",mixerPosition(i)>0);organize.addItem(3,"Move right",mixerPosition(i)+1<consoleCount());
   reset.addItem(5,"Reset channel...");reset.addItem(6,"Delete channel...");
@@ -855,6 +852,7 @@ void mixerMenu(int i){
     else if(n==8)openCompressor(ix);
     else if(n==9)chooseKey(ix);
     else if(n>=20&&n<=22)trackPrint(ix,n==20,n==22);
+    else if(n==27||n==28)trackPrint(ix,false,n==28,true);
     else if(n==23)detectHits(ix);
     else if(n==24)alignment(ix);
     else if(n==25||n==26)automationMenu(ix,n==26);

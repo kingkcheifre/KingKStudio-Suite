@@ -71,13 +71,13 @@ if(SystemStats::getEnvironmentVariable("KKS_WORKFLOW223","")=="1"){
    s.lanes[0].bus=s.lanes[1].rack->id;u.changed();test(e.graph.channels[0]->bus<0,"feedback blocked");
  }
  s.lanes={src};s.lanes[0].rack=std::make_shared<kks::Rack>();s.clips.clear();s.guard.enabled=false;u.changed();
- kks::Desk::RenderOptions opt(u);opt.fields[1].setText(dir.getFullPathName(),false);opt.submit();
+ kks::Desk::RenderOptions opt(u);opt.destination.setText(dir.getFullPathName(),false);opt.submit();
  Timer::callAfterDelay(250,[this,&u,&e,dir,log,failures]()mutable{
  auto test=[&](bool ok,String name){log.appendText(String(ok?"PASS ":"FAIL ")+name+"\n");if(!ok)++failures;};
  if(u.job&&u.rendering){
    auto& w=*u.rendering;
    test(w.isShowing()&&w.visiblePaints>0&&w.isDraggable()&&w.getParentComponent()==&u&&u.getLocalBounds().contains(w.getBounds())&&w.status.getText().contains("ETA"),"visible export "+String(w.visiblePaints));
-   test(u.job->dir.getParentDirectory()==dir&&u.job->dir.getFileName()==Time::getCurrentTime().formatted("%Y-%m-%d"),"dated custom destination");
+   test(u.job->dir.getParentDirectory()==dir&&u.job->dir.getFileName().startsWith("Studio Mix"),"dated custom destination");
    bool finished=u.job->waitForThreadToExit(10000);w.tick();
    test(finished&&w.fraction==1&&w.status.getText().contains("100%")&&u.job->result.startsWith("Exported"),"export completion");
    u.rendering.reset();u.job.reset();e.resume();

@@ -1,3 +1,10 @@
+# KingKStudio 3.0.5 release limitations
+
+- Full live third-party plugin process isolation remains unfinished.
+- Independent Playlist track export has limitations when rows share a source.
+- Physical recording and audible real-time export monitoring remain unverified.
+- Pre-existing KKD choke and workspace assertion failures were also reproduced on the previous executable.
+
 # Known limitations
 
 - Windows x64 only. No 32-bit plugin bridge is included. Third-party editor behavior depends on the plugin.

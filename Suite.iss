@@ -23,10 +23,12 @@ UninstallDisplayIcon={app}\KingKStudio DAW\KingKStudio DAW.exe
 CreateUninstallRegKey=not IsProbe
 UsePreviousAppDir=no
 OutputDir=..\publish
-OutputBaseFilename=KingKStudio-3.0.4-Windows-Setup
+OutputBaseFilename=KingKStudio-3.0.5-Windows-Setup
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=no
+DiskSpanning=yes
+DiskSliceSize=1900000000
 [Tasks]
 Name: desktop; Description: "Create KingKStudio 3 desktop shortcut"
 [Files]
@@ -42,6 +44,8 @@ Source: "Strings\*"; DestDir: "{app}\KingKStudio DAW\Strings"; Flags: recursesub
 Source: "MIDI\*.mid"; DestDir: "{app}\KingKStudio DAW\KKS Factory 01\MIDI\Crown"; Flags: onlyifdoesntexist
 Source: "DAW\KKS Factory 01\*"; DestDir: "{app}\KingKStudio DAW\KKS Factory 01"; Flags: recursesubdirs onlyifdoesntexist
 Source: "DAW\FluidR3_GM.sf2"; DestDir: "{app}\KingKStudio DAW"; Flags: onlyifdoesntexist
+Source: "KKD\bank\NakedSplash\*"; DestDir: "{app}\PrivateRC1Bank\NakedSplash"; Flags: recursesubdirs ignoreversion
+Source: "KKD\bank\MuldjordKit3\*"; DestDir: "{app}\PrivateRC1Bank\MuldjordKit3"; Flags: recursesubdirs ignoreversion
 Source: "KKD\bank\*"; DestDir: "{app}\PrivateRC1Bank"; Flags: onlyifdoesntexist
 Source: "Notices\*"; DestDir: "{app}\Notices"; Flags: recursesubdirs ignoreversion
 Source: "Kars\Kars-vst.dll"; DestDir: "{app}\VST2"; Flags: ignoreversion
@@ -68,6 +72,7 @@ Source: "Space\..\Notices\Media.md"; DestDir: "{app}\Notices"; Flags: ignorevers
 Source: "{#bin}\VST3\Crown Compressor.vst3\*"; DestDir: "{app}\VST3\Crown Compressor.vst3"; Flags: recursesubdirs ignoreversion
 Source: "{#bin}\VST3\Crown Reverb.vst3\*"; DestDir: "{app}\VST3\Crown Reverb.vst3"; Flags: recursesubdirs ignoreversion
 Source: "{#bin}\VST3\Crown Delay.vst3\*"; DestDir: "{app}\VST3\Crown Delay.vst3"; Flags: recursesubdirs ignoreversion
+Source: "RELEASE-3.0.5.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "RELEASE-3.0.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "docs\kingkstudio3\*"; DestDir: "{app}\docs\kingkstudio3"; Flags: recursesubdirs ignoreversion
 [Icons]

@@ -125,6 +125,7 @@ struct LayerPart {
 #include "AnalysisAudio.h"
 #include "StemWorkers.h"
 struct MixGraph {
+  bool captureDry=false;
   AnalysisAudio* offline=nullptr;
   bool measure=false;
   Comp comp;
@@ -267,7 +268,7 @@ struct MixGraph {
     int kitSource=-1;
     bool keepPlayer=false,independent=false,hasTail=false,pitchActive=false;
 
-    Buffer work;
+    Buffer work,dry; int dryLatency=0;
     MidiBuffer midi;
     std::vector<Hit> hits;
     struct Range {double start=1.e30,end=-1.e30;};
@@ -999,7 +1000,7 @@ struct MixGraph {
   void render(Buffer &sum, double pos, double sr, double bpm, int n, bool play, int armed,
               const float *inL, const float *inR, bool listen, int stem = -1, int live = -1,
               MidiBuffer *keys = nullptr, Buffer *played = nullptr, int output = -1,
-              int panicStrip = -1,std::vector<LayerPart>* parts=nullptr, bool loopWrapped=false) {
+              int panicStrip = -1,std::vector<LayerPart>* parts=nullptr, bool loopWrapped=false, bool premaster=false) {
     sum.clear();spaceTail=false;
     const bool cachedSum=offline&&offline->useStereo&&offline->stereo.read;
     if(!cachedSum)for (auto &c : channels){c->work.clear();c->time.arrivals.clear();}
@@ -1159,7 +1160,22 @@ struct MixGraph {
       if(ch.routedPitch)ch.routedPitch->process(b,n,pos-double(ch.time.arrival)/sr,sr,ch.curves,reset);
       if(detector)timingState.side.feed(channels[ch.key]->work,*detector,n,reset,1,false);
       int stage=0,elapsedLatency=ch.time.arrival+(ch.routedPitch?ch.routedPitch->delay:0);
-      for (auto &fx : rack.slots)
+      bool dryCaptured=false;
+      auto capture=[&]{
+        if(!captureDry||dryCaptured)return;
+        dryCaptured=true;ch.dryLatency=elapsedLatency;
+        for(int c=0;c<2;++c)ch.dry.copyFrom(c,0,b,c,0,n);
+        applyCurves(ch.dry,ch.curves,pos-double(ch.dryLatency)/sr,sr,n);
+        for(int c=0;c<2;++c){
+          float gain=ch.audible?Decibels::decibelsToGain(l.gain,-60.f)*jmin(1.f,1+(c?l.pan:-l.pan)):0;
+          if(l.ramp!=0&&l.length()>0){
+            auto level=[&](double t){return gain*Decibels::decibelsToGain(l.ramp*float(jlimit(0.,1.,(t-l.start)/l.length())));};
+            ch.dry.applyGainRamp(c,0,n,level(pos),level(pos+n/sr));
+          }else ch.dry.applyGain(c,0,n,gain);
+        }
+      };
+      for (auto &fx : rack.slots) {
+        if(!fx->desc.isInstrument)capture();
         if (auto *p = fx->plugin.get(); p && !fx->bypass&&(!ch.drumBus||fx!=rack.slots.front())) {
           if(reset&&CrownInsert::matches(fx->desc))p->reset();
           fx->clock.update(pos,sr,bpm,play,beats,unit,tempo.nominalAt(pos),tempo.base);
@@ -1212,6 +1228,8 @@ struct MixGraph {
           fx->applyTrim(block,n);
           if(detector)timingState.sideStages[stage++].process(*detector,n,reset);
         }
+      }
+      capture();
       if(offline)offline->source[id].write(b,offline->offset,n);
       }
       ch.time.phase.process(b,n,reset);
@@ -1277,7 +1295,7 @@ struct MixGraph {
         if((stem<0&&ch.bus<0)||id==stem)ch.time.master.feed(ch.work,sum,n,reset);
       }
     }
-    if (stem < 0)
+    if (stem < 0 && !premaster)
       {
         Buffer stereo(sum.getArrayOfWritePointers(),2,n);
         int elapsed=pdc-masterDelay;

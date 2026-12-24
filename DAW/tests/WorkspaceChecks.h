@@ -172,7 +172,7 @@ int workspaceChecks() {
       check(ui.lib.read(a)&&a.rate==hz&&a.data->getNumChannels()==(ex.mono?1:2)&&std::abs(a.data->getNumSamples()-int(hz*.08))<3&&a.data->getMagnitude(0,a.data->getNumSamples())>.7f,"Normalized range and readback "+String(hz)+" / "+String(bits)+" "+ex.result.upToFirstOccurrenceOf("\n",false,false));
     }
     Desk::RenderOptions options(ui);
-    check(options.format.getNumItems()==3&&options.depth.getNumItems()==3,"Export settings");
+    check(options.format.getNumItems()==2&&options.depth.getNumItems()==3&&options.scope.getNumItems()==10,"Export settings");
     auto mod=File::getCurrentWorkingDirectory().getChildFile("VST3/mda-vst3.vst3");
     if(mod.exists()){
       std::vector<PluginDescription> types;isolate(mod,&types);

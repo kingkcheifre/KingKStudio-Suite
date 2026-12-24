@@ -1,6 +1,6 @@
 // Freeze files contain pre-fader audio with 24.08 dB storage headroom.
 // Source audio, instrument, automation and insert state stay in the original lane.
-void trackPrint(int i,bool freeze,bool range){
+void trackPrint(int i,bool freeze,bool range,bool consolidate=false){
   if(job||recording()||song.end()<=0||!isPositiveAndBelow(i,int(song.lanes.size())))return;
   auto& l=song.lanes[i];
   if(freeze&&l.printed){remember();l.printed.reset();l.printPath=File();changed();message="Live processing restored";return;}
@@ -9,14 +9,17 @@ void trackPrint(int i,bool freeze,bool range){
   auto copy=song;
   copy.master=freeze?-24.0824f:0;
   if(freeze){
-    auto& track=copy.lanes[i];track.mute=false;track.pan=track.gain=track.ramp=0;
+    auto& track=copy.lanes[i];track.mute=false;track.pan=track.ramp=0;track.gain=-24.0824f;
     for(auto& t:copy.lanes)t.solo=false;
     std::erase_if(copy.envelopes,[&](auto& a){return a.rack==l.rack->id&&a.kind<2;});
   }
   silenceNow();engine.play(false);engine.suspend();closeEditors();
   auto folder=sub(freeze?"Freeze":"Renders").getChildFile(Uuid().toString());
-  job=std::make_unique<Export>(copy,folder,false,roundToInt(engine.sr),32,0.);
-  job->one=i;job->cache=freeze;
+    ProductionPlan plan;plan.enabled=true;plan.master=false;
+  plan.sources.push_back({i,"00 Stereo mix",{}});
+  job=std::make_unique<Export>(copy,folder,false,roundToInt(engine.sr),32,0.,false,&plan);
+  job->printFile=folder.getChildFile("00 Stereo mix.wav");
+  job->one=i;job->cache=freeze;job->consolidated=consolidate;
   if(range){job->begin=song.inPoint;job->finish=song.outPoint;}
   startRender();
 }
@@ -27,7 +30,7 @@ void printDone(){
     if(task.cache){
       auto& l=song.lanes[i];l.printPath=audio.file;l.printed=audio.data;l.printRate=audio.rate;message="Frozen   /   "+l.name;
     }else{
-      audio.start=task.begin;audio.mute=true;audio.name=song.lanes[i].name+" (render)";audio.playlistRow=song.nextRow();
+      audio.start=task.begin;audio.mute=true;audio.name=song.lanes[i].name+(task.consolidated?" (consolidated)":" (render)");audio.playlistRow=song.nextRow();
       song.lanes.push_back(std::move(audio));message="Rendered to a new muted lane";
     }
     changed();

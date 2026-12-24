@@ -1,5 +1,5 @@
 KingKGuitar 0.2.1 • Suite edition
-Generated hardware art and code-drawn controls. See Media.md. Legacy JPEG artwork excluded. See COPYRIGHT.md and TRADEMARKS.md.
+Original code-drawn enclosures and cabinet. Legacy JPEG artwork excluded. See COPYRIGHT.md and TRADEMARKS.md.
 Font binaries are embedded under the SIL Open Font License. See individual notices. No NAM captures are included.
 
 AlfaSlabOne  https://github.com/google/fonts/tree/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/alfaslabone  AlfaSlabOne.txt  SHA256 28664AFA698A3393BD5A29EEC750230A0645C5301D62200E5F2D3A027FB2299D

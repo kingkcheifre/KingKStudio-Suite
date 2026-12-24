@@ -16,7 +16,11 @@
 #include "MixerCorrectionCheck.h"
 #define NOMINMAX
 #include <windows.h>
+#define near
+#define far
 #include <commctrl.h>
+#undef near
+#undef far
 #pragma comment(lib,"comctl32.lib")
 #undef MessageBox
 namespace {
@@ -84,7 +88,7 @@ struct StudioApp final : JUCEApplication {
                  roundToInt(21*s),Justification::centred,true);
       g.setColour(Colour(0xffead8ad));
       g.setFont(skin.font(12*s,true));
-      g.drawText("VERSION 3.0.4",roundToInt(120*s),roundToInt(346*s),roundToInt(180*s),
+      g.drawText("VERSION 3.0.5",roundToInt(120*s),roundToInt(346*s),roundToInt(180*s),
                  roundToInt(17*s),Justification::centred,true);
       if(isShowing()&&getPeer()&&firstPaint==0)firstPaint=Time::getMillisecondCounter();
     }
@@ -473,6 +477,22 @@ struct StudioApp final : JUCEApplication {
     setApplicationReturnValue(failed);quit();
   }
   void initialise(const String &args) override {
+    if(args=="--production-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      auto home=SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","");
+      if(File::isAbsolutePath(home)){
+        kks::suiteProbe=true;
+        auto folder=File(home).getChildFile("ProductionCheck-"+Uuid().toString());
+        File(home).getChildFile("ProductionLatest.txt").replaceWithText(folder.getFullPathName());
+        setApplicationReturnValue(productionChecks(folder));quit();return;
+      }
+    }
+    if(args.startsWith("--production-worker ")){
+      SetErrorMode(SEM_FAILCRITICALERRORS|SEM_NOGPFAULTERRORBOX|SEM_NOOPENFILEERRORBOX);
+      if(!kks::ProductionWorkerServer::launch(File(args.fromFirstOccurrenceOf("--production-worker ",false,false).unquoted()))){
+        setApplicationReturnValue(1);quit();
+      }
+      return;
+    }
     if(args=="--factory-master-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
       auto path=SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME","");
       if(File::isAbsolutePath(path)){
@@ -1045,6 +1065,55 @@ struct StudioApp final : JUCEApplication {
         quit();
       });return;
     }
+    if(args=="--playlist-hit-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      launch(false);
+      Timer::callAfterDelay(1750,[this]{
+        auto& u=window->frame->desk;
+        auto log=File::getCurrentWorkingDirectory().getChildFile("playlist-hit-check.txt");
+        log.replaceWithText("");
+        int failed=0;
+        auto check=[&](bool ok,String name){if(!ok)++failed;log.appendText((ok?String("OK "):String("FAIL "))+name+"\n");};
+        auto mouse=[](Component& c,int x,int y,int dx,int dy){
+          auto now=Time::getCurrentTime();
+          return MouseEvent(Desktop::getInstance().getMainMouseSource(),Point<float>(float(x),float(y)),
+            ModifierKeys(ModifierKeys::leftButtonModifier),0,0,0,0,0,&c,&c,now,
+            Point<float>(float(x-dx),float(y-dy)),now,1,dx||dy);
+        };
+        for(auto size:{Point<int>(1360,768),Point<int>(1920,1080),Point<int>(2560,1440)}){
+          u.setSize(size.x,size.y);u.resetLayout();u.drawPage();
+          auto& win=u.windows[0];win.show();
+          for(bool expanded:{false,true,false}){
+            if(win.maxim!=expanded)win.maximize();
+            auto& body=win.body;u.tool=0;u.origin=0;u.first=0;
+            String label=String(size.x)+(expanded?" expanded":" windowed");
+            check(u.x1==win.logical()-u.rail,label+" boundary");
+            for(int x:{u.x0+12,(u.x0+u.x1)/2,u.x1-12}){
+              int y=u.top+12;
+              auto p=u.workspace.getLocalPoint(&body,Point<int>(x,y));
+              check(u.workspace.getComponentAt(p)==&body,label+" hit "+String(x));
+              check(u.modeAt(x,y)==0,label+" cursor "+String(x));
+            }
+            u.song.clips.clear();
+            auto id=u.beat.pattern["id"].toString();double period=u.song.period(id);
+            u.song.clips.push_back({id,0,period,0,false});
+            u.song.clips.push_back({id,1,period*2,0,false});
+            int a=u.x0+8,b=u.x1-12,y=u.top+12,ey=u.top+u.heightOf(0)+12;
+            u.arrDown(mouse(body,a,y,0,0));
+            check(u.boxing,label+" marquee starts");
+            u.arrDrag(mouse(body,b,ey,b-a,ey-y));
+            check(u.boxMoved&&u.picks.size()==2&&u.boxEnd.x==b,label+" full width selection");
+            u.arrUp(mouse(body,b,ey,b-a,ey-y));
+            check(!u.boxing&&u.picks.size()==2,label+" release retains selection");
+            if(!expanded){
+              auto* edge=win.getComponentAt(win.getWidth()-2,win.getHeight()/2);
+              check(dynamic_cast<ResizableBorderComponent*>(edge)!=nullptr,label+" frame resize edge");
+            }
+            u.song.clips.clear();u.picks.clear();
+          }
+        }
+        setApplicationReturnValue(failed);quit();
+      });return;
+    }
     if(args=="--patch01-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
       launch(false);
       Timer::callAfterDelay(1750,[this]{
@@ -1446,6 +1515,7 @@ struct StudioApp final : JUCEApplication {
       editors(i + 1);
     });
   }
+#include "../tests/ProductionChecks.h"
 #include "../tests/WorkspaceChecks.h"
 #include "../tests/RCViews.h"
   void snapshot(String name) {

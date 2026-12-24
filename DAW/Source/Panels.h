@@ -67,13 +67,51 @@ PatternEditor beat{bank, [this] { changed(); }, [this](ValueTree p) { place(p); 
 OwnedArray<Component> controls;
 TextButton tabs[6], cancelJob{"Cancel render"};
 std::unique_ptr<Export> job;
+std::vector<ProductionJobSettings> productionQueue;
+bool runningProductionQueue=false, cancelProductionQueue=false;
+String productionReport;
+bool productionMonitor=false;
+int productionMonitorStrip=-1;
+double productionPosition=0;
+void restoreProductionTransport(){
+  engine.setExportMonitor(nullptr);engine.resume();setup(false);
+  engine.seek(productionPosition);engine.monitorStrip=productionMonitorStrip;
+  engine.monitor=productionMonitor&&outputReady();
+}
+void nextProductionJob(){
+  if(productionQueue.empty())return;
+  auto report=DependencyReport::inspect(productionQueue.front().source,[this](auto& d){return blocked(d);});
+  if(report.failed()&&!productionQueue.front().plan.incomplete){
+    AlertWindow::showAsync(MessageBoxOptions().withTitle("Export dependencies")
+      .withMessage(report.text()).withButton("Export incomplete").withButton("Cancel"),
+      [p=SafePointer<Desk>(this)](int n){
+        if(!p)return;
+        if(n==1&&!p->productionQueue.empty()){p->productionQueue.front().plan.incomplete=true;p->nextProductionJob();}
+        else{p->runningProductionQueue=false;p->restoreProductionTransport();}
+      });return;
+  }
+  auto s=std::move(productionQueue.front());productionQueue.erase(productionQueue.begin());
+  auto folder=s.parent.getNonexistentChildFile(s.name,"");
+  job=std::make_unique<Export>(s.source,folder,false,s.rate,s.bits,s.tail,false,&s.plan);
+  job->filename=s.name;job->begin=s.begin;job->finish=s.end;
+  if(s.plan.monitor)engine.setExportMonitor(&job->monitorRing);
+  startRender();
+}
+void runProductionQueue(){
+  if(job||recording()||productionQueue.empty())return;
+  productionMonitor=engine.monitor.load();productionMonitorStrip=engine.monitorStrip.load();
+  productionPosition=engine.cursor.load();
+  silenceNow();engine.play(false);engine.suspend();engine.monitor=false;
+  runningProductionQueue=true;cancelProductionQueue=false;productionReport.clear();
+  nextProductionJob();
+}
 struct RenderProgress final : DialogWindow {
   Desk& desk;
   double since=Time::getMillisecondCounterHiRes(),fraction=0;
   Component body;
   ProgressBar bar{fraction};
   Label status;
-  TextButton stopRender{"Cancel"};
+  TextButton stopRender{"Cancel"},stopAll{"Cancel queue"};
   int visiblePaints=0;
   void paintOverChildren(Graphics& g)override{
     DialogWindow::paintOverChildren(g);
@@ -81,10 +119,11 @@ struct RenderProgress final : DialogWindow {
   }
   RenderProgress(Desk& d):DialogWindow("Rendering audio",d.panel,true,false),desk(d){
     body.setSize(380,122);
-    body.addAndMakeVisible(bar);body.addAndMakeVisible(status);body.addAndMakeVisible(stopRender);
+    body.addAndMakeVisible(bar);body.addAndMakeVisible(status);body.addAndMakeVisible(stopRender);body.addAndMakeVisible(stopAll);stopAll.setVisible(d.runningProductionQueue);
     status.setColour(Label::textColourId,d.ink);bar.setColour(ProgressBar::foregroundColourId,d.skin.accent);
-    status.setBounds(14,6,350,28);bar.setBounds(18,39,344,22);stopRender.setBounds(134,76,112,30);
-    stopRender.onClick=[this]{closeButtonPressed();};
+    status.setBounds(14,6,350,28);bar.setBounds(18,39,344,22);stopRender.setBounds(d.runningProductionQueue?70:134,76,112,30);stopAll.setBounds(194,76,112,30);
+        stopRender.onClick=[this]{closeButtonPressed();};
+    stopAll.onClick=[this]{desk.productionQueue.clear();desk.cancelProductionQueue=true;closeButtonPressed();stopAll.setEnabled(false);};
     setContentNonOwned(&body,true);setResizable(false,false);setDraggable(true);centreAroundComponent(&d,getWidth(),getHeight());
     tick();
   }
@@ -96,7 +135,7 @@ struct RenderProgress final : DialogWindow {
   void tick(){
     fraction=desk.job->progress.load();
     auto eta=fraction>.001?String(int((Time::getMillisecondCounterHiRes()-since)*.001*(1-fraction)/fraction))+" s":String("estimating...");
-    status.setText("Rendering   "+String(int(fraction*100))+"%      ETA  "+eta,dontSendNotification);
+    status.setText((desk.job?desk.job->filename+"  /  ":String())+String(int(fraction*100))+"%      ETA  "+eta,dontSendNotification);
   }
 };
 std::unique_ptr<RenderProgress> rendering;
@@ -234,6 +273,7 @@ void place(ValueTree p) {
 }
 void activate(Lane &t) {
   for (auto f : t.rack->slots) {
+    if(f->plugin)continue;
     for(auto n:{"KingKDrums","KingKGuitar","KingKVox"})if(f->desc.name==n&&f->desc.fileOrIdentifier.containsIgnoreCase("\\KingKStudio\\PrivateRC")&&standard(n).exists())f->desc.fileOrIdentifier=standard(n).getFullPathName();
     if(SpaceFX::matches(f->desc)){f->load(engine.sr);continue;}
     if(CrownInsert::matches(f->desc)){
@@ -859,105 +899,16 @@ void clipMenu() {
     dirty = true;
   });
 }
-struct RenderOptions:Component {
-  Desk& desk;
-  TextEditor fields[12];
-  bool mp3List=false;
-  ComboBox format,rate,depth,quality;
-  ToggleButton mono{"Mono"}, stems{"Stems"}, normal{"Normalize"}, tail{"3s tail"};
-  TextButton folder{"Browse"},go{"Export"},cancel{"Cancel"};
-  Label estimate;
-  std::unique_ptr<FileChooser> picker;
-  StringArray names{"Filename","Destination","From (s)","To (s)","Title","Artist","Album","Track","Genre","Year","Comment","Copyright"};
-  Song source;
-  RenderOptions(Desk& owner,const Song* selection=nullptr):desk(owner),source(selection?*selection:owner.song){
-    setSize(602,410);
-    for(int i=0;i<12;++i){
-      auto &e=fields[i];addAndMakeVisible(e);
-      e.setBounds(i<2?99:99+(i%2)*296,i<2?8+32*i:136+32*((i-2)/2),i==0?489:i==1?399:193,26);
-      e.onTextChange=[this]{update();};
-    }
-    fields[0].setText("Studio Mix",false);
-    fields[1].setText(sub("Exports").getFullPathName(),false);
-    fields[2].setText(selection?String(source.inPoint,6):String("0"),false);if(selection)fields[3].setText(String(source.outPoint,6),false);fields[3].setTextToShowWhenEmpty("Song end",dim);
-    for(int i:{2,3})fields[i].setInputRestrictions(12,"0123456789.");
-    format.addItemList({"WAV","OGG Vorbis","MP3 (LAME)"},1);
-    rate.addItemList({"44100 Hz","48000 Hz","88200 Hz","96000 Hz"},1);
-    depth.addItemList({"16 PCM","24 PCM","32 float"},1);
-    quality.addItemList(OggVorbisAudioFormat().getQualityOptions(),1);
-    int x=10;
-    for(auto*b:{&format,&rate,&depth,&quality}){
-      addAndMakeVisible(b);b->setBounds(x,72,140,26);x+=147;
-      b->setSelectedId(b==&format?1:b==&quality?6:2,dontSendNotification);
-      b->onChange=[this]{update();};
-    }
-    x=10;
-    for(auto*b:{&mono,&stems,&normal,&tail}){
-      addAndMakeVisible(b);b->setBounds(x,103,137,27);x+=147;b->onClick=[this]{update();};
-    }
-    tail.setToggleState(true,dontSendNotification);
-    for(Component*c:std::initializer_list<Component*>{&estimate,&folder,&go,&cancel})addAndMakeVisible(c);
-    folder.setBounds(504,40,84,26);
-    folder.onClick=[this]{
-      picker=std::make_unique<FileChooser>("Export destination",sub("Exports"));
-      picker->launchAsync(FileBrowserComponent::openMode|FileBrowserComponent::canSelectDirectories,[p=SafePointer<RenderOptions>(this)](auto& c){
-        if(p && c.getResult().isDirectory())p->fields[1].setText(c.getResult().getFullPathName());
-      });
-    };
-    estimate.setBounds(8,298,585,60);cancel.setBounds(330,366,116,32);go.setBounds(455,366,132,32);
-    cancel.onClick=[this]{exitDialog();};
-    go.onClick=[this]{submit();};update();
-  }
-  void exitDialog(){if(auto*d=findParentComponentOfClass<DialogWindow>())d->exitModalState(0);}
-  void paint(Graphics& g) override {
-    Suite::Style::finish(g,getLocalBounds().toFloat(),panel,6);g.setColour(ink);
-    for(int i=0;i<12;i++)g.drawText(names[i],fields[i].getX()-92,fields[i].getY(),90,26,Justification::centredLeft);
-  }
-  String val(int i){return fields[i].getText().trim();}
-  double endTime(){return val(3).isEmpty()?source.end():val(3).getDoubleValue();}
-  void update(){
-    bool vorbis=format.getSelectedId()==2,isMP3=format.getSelectedId()==3;
-    if(isMP3!=mp3List){
-      mp3List=isMP3;quality.clear(dontSendNotification);
-      quality.addItemList(isMP3?StringArray{"96 kbps","128 kbps","160 kbps","192 kbps","224 kbps","256 kbps","320 kbps"}:OggVorbisAudioFormat().getQualityOptions(),1);
-      quality.setSelectedId(isMP3?7:6,dontSendNotification);
-    }
-    for(int i:{3,4})rate.setItemEnabled(i,!isMP3);
-    if(isMP3&&rate.getSelectedId()>2)rate.setSelectedId(2,dontSendNotification);
-    quality.setEnabled(vorbis||isMP3);depth.setEnabled(!vorbis&&!isMP3);
-    double length=endTime()-val(2).getDoubleValue();
-    double bytes=(length+(tail.getToggleState()?3:0))*((vorbis||isMP3)?quality.getText().getIntValue()*125.:(mono.getToggleState()?1:2)*rate.getText().getIntValue()*depth.getText().getIntValue()/8.);
-    String error,name=Export::safeName(val(0));
-    auto valid=[](String t){return t.isNotEmpty()&&t.containsOnly("0123456789.")&&t!="."&&t.retainCharacters(".").length()<2;};
-    if(name.isEmpty())error="Enter a valid filename.";
-    else if(!File::isAbsolutePath(val(1)))error="Choose a destination folder.";
-    else if(!valid(val(2))||(val(3).isNotEmpty()&&!valid(val(3)))||length<=0||endTime()>source.end()+.00001)error="Enter an increasing time range within the song.";
-    else if(isMP3&&!Export::encoder().existsAsFile())error="Bundled LAME encoder missing.";
-    for(int i=0;i<8&&error.isEmpty();++i)error=Export::tagError(i,val(i+4),vorbis);
-    estimate.setText(error.isNotEmpty()?error:name+(isMP3?".mp3":vorbis?".ogg":".wav")+"  /  Approx. "+String(bytes/1000000.,2)+" MB per file",dontSendNotification);
-    go.setEnabled(error.isEmpty());
-  }
-  void submit(){
-    update();if(!go.isEnabled()||desk.recording()||desk.job)return;
-    auto dir=File(val(1));
-    if(!dir.isDirectory()){estimate.setText("Choose an existing folder",dontSendNotification);return;}
-    auto&d=desk;d.silenceNow();d.engine.play(false);d.engine.suspend();d.engine.monitor=false;d.closeEditors();
-    d.job=std::make_unique<Export>(source,dir.getNonexistentChildFile(Time::getCurrentTime().formatted("%Y-%m-%d"),""),stems.getToggleState(),rate.getText().getIntValue(),depth.getText().getIntValue(),tail.getToggleState()?3.:0.);
-    auto& j=*d.job;j.ogg=format.getSelectedId()==2;j.mono=mono.getToggleState();j.normalize=normal.getToggleState();
-    j.mp3=format.getSelectedId()==3;j.kbps=quality.getText().getIntValue();
-    j.filename=val(0);
-    j.begin=val(2).getDoubleValue();j.finish=endTime();j.quality=quality.getSelectedItemIndex();
-    for(int i=0;i<8;i++)j.tag(i,val(i+4));
-    exitDialog();d.startRender();
-  }
-};
-void renderMenu(const Song* selection=nullptr){
+#include "ProductionWorkspace.h"
+void renderMenu(const Song* selection=nullptr,bool clickOnly=false){
   if(job||recording()||(selection?selection->end():song.end())<=0){message="Add audio or patterns before export";return;}
   releaseKeys();
   DialogWindow::LaunchOptions o;o.dialogTitle="Export Audio";o.dialogBackgroundColour=panel;o.resizable=false;
-  o.content.setOwned(new RenderOptions(*this,selection));o.componentToCentreAround=this;o.launchAsync();
+  o.content.setOwned(new RenderOptions(*this,selection,clickOnly));o.componentToCentreAround=this;
+  o.resizable=true;if(auto* w=o.launchAsync())w->setResizeLimits(820,710,1800,1300);
 }
 #include "Recovery.h"
+#include "ProductionReliability.h"
 void poll() { drainHear();publishMatches();recoveryTick();
   if (scan && !scan->isThreadRunning()) {
     for (auto d : scan->found) {
@@ -1004,6 +955,19 @@ void poll() { drainHear();publishMatches();recoveryTick();
     rendering.reset();
     if(job->one>=0){printDone();return;}
 
+    if(runningProductionQueue){
+      bool ok=job->progress.load()>=1;
+      productionReport+=job->result+"\n";
+      engine.setExportMonitor(nullptr);
+      job.reset();
+      if(ok&&!cancelProductionQueue&&!productionQueue.empty()){nextProductionJob();return;}
+      runningProductionQueue=false;
+      message=productionReport;
+      if(!ok&&!productionQueue.empty())message+="\nRemaining jobs are available in the queue.";
+      auto report=message;
+      AlertWindow::showAsync(MessageBoxOptions().withTitle("Export queue").withMessage(report).withButton("OK"),nullptr);
+      engine.graph.prepare(engine.sr);engine.graph.reset=true;restoreProductionTransport();return;
+    }
     message = job->result;
     auto dir=job->dir;
     AlertWindow::showAsync(MessageBoxOptions().withTitle("Export Audio").withMessage(message).withButton("OK").withButton("Open Folder"),[dir](int r){if(r==0&&dir.isDirectory())dir.startAsProcess();});

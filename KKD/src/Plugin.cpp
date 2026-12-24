@@ -41,8 +41,8 @@ int destination04(int i) {
                            3, 5, 5, 8, 8, 9, 9, 7, 6, 0, 10, 11, 12};
   return i < 26 ? paths[i] : 0;
 }
-const StringArray mixReadyNames{"Raw / Dry","Modern Metalcore","Deathcore","Hardcore","Nu Metal",
-                                 "Progressive Metal","Rock","Pop / R&B"};
+const StringArray mixReadyNames{"Raw Studio","Modern Metalcore","Deathcore","Hardcore","Nu-Metal",
+                                 "Progressive Metal","Arena Rock","Classic Metalcore"};
 #include "MixerPreset.h"
 // v2.0.13/14 saved the unprocessed knobs and a separate processing offset.
 // Convert these once on recall so subsequent edits address the audible values.
@@ -68,6 +68,10 @@ struct Strip {
   float bass[6]{}, smooth[6]{}, env = 0, fast = 0;
 };
 struct Sample {
+  std::unique_ptr<MemoryMappedFile> mapping;
+  const float* multi = nullptr;
+  int frames = 0;
+  int length() const { return multi ? frames : pcm.getNumSamples(); }
   Buf pcm;
   double rate = 0;
   File file;
@@ -106,11 +110,24 @@ File root() {
   }
   return installed;
 }
+#include "Muldjord.h"
 struct Library {
+  MuldjordBank full;
+  Sound splash[2][10][3];
+  bool splashReady=false;
   Sound s[22][6][3];
   int count = 0;
   Library() {
     auto folder = root();
+    full.ready = full.load(folder.getChildFile("MuldjordKit3"));
+    auto splashFolder=folder.getChildFile("NakedSplash");
+    splashReady=true;
+    for(int v=0;v<2;++v)for(int rr=0;rr<10;++rr)for(int m=0;m<3;++m){
+      auto sample=std::make_shared<Sample>();
+      auto file=splashFolder.getChildFile(String(v)+"-"+String(rr)+"-"+String(m)+".flac");
+      if(sample->read(file))splash[v][rr][m]=sample;
+      else splashReady=false;
+    }
     for (int i = 0; i < 22; i++)
       for (int j = 0; j < 6; j++)
         for (int k = 0; k < 3; k++) {
@@ -213,6 +230,54 @@ struct Engine : AudioProcessor {
     return b;
   }
   SharedResourcePointer<Library> lib;
+  bool nativeKit = false;
+  MicInput inputs[16];
+  Reverb ambience;
+  void prepareRoom(double sampleRate){
+    Reverb::Parameters settings;
+    settings.dryLevel=.5f;settings.wetLevel=roomVerb;
+    settings.roomSize=.45f+roomVerb;
+    ambience.setParameters(settings);
+    ambience.setSampleRate(sampleRate);
+  }
+  float parallel=0, roomVerb=0, gate=0;
+  float busLow[26]{},busSmooth[26]{};
+  void setMicMix(int index){
+    resetInputs();
+    auto& style=inputMixes[index];
+    parallel=style.parallel;roomVerb=style.verb;gate=style.gate;
+    inputs[15].db=style.trigger;inputs[15].mute=style.trigger<=-60;
+    inputs[9].db=style.bottom;
+    inputs[7].pan=-.55f;inputs[8].pan=.55f;
+    inputs[2].pan=-.34f;
+    for(int i:{2,7,8})inputs[i].db=style.spot;
+    for(int i=11;i<=14;++i)inputs[i].pan=(i-12.5f)*.28f;
+  }
+  std::atomic<float> inputPeak[16]{};
+  int previousTake[128]{};
+  void resetInputs() {
+    for (auto& m : inputs) m = {};
+    inputs[0].pan = inputs[5].pan = -1;
+    inputs[1].pan = inputs[6].pan = 1;
+    inputs[9].invert = true;
+    inputs[15].mute = true;
+  }
+  void chooseBank(bool full) {
+    const ScopedLock lock(getCallbackLock());
+    if (full && !lib->full.ready) return;
+    // Only update unchanged default assignments. Preserve learned notes.
+    int prior[128]{};
+    std::copy_n(map,128,prior);
+    int defaults[128]{};
+    if(mode==0){mapping(0);std::copy_n(map,128,defaults);}
+    silence();
+    nativeKit = full;
+    if(mode==0){
+      mapping(0);
+      for(int n=0;n<128;++n)if(prior[n]!=defaults[n])map[n]=prior[n];
+    }
+    reseed();
+  }
   Strip mix[32];
   std::atomic<int> mixReady{-1}; // legacy kits retain their exact processing
   void applyMixer(int index){
@@ -228,7 +293,7 @@ struct Engine : AudioProcessor {
         continue;
       }
       bool hat=i>=5&&i<=8, tom=i>=9&&i<=13;
-      auto& v=i<2?style.kick:i<5||i==23?style.snare:tom?style.tom:style.cymbal;
+      auto& v=i<2?style.kick:i<5||i==23?style.snare:tom&&!(nativeKit&&i==12)?style.tom:style.cymbal;
       auto dest=destination04(i);
       float trim=hat?-3.5f:i==4?-3.f:i==3?-1.f:i==17?-1.5f:i==19?-2.f:0.f;
       p[Gain]=v.db+trim;
@@ -244,6 +309,29 @@ struct Engine : AudioProcessor {
         for(auto& z:zones[i]){close|=z.mic==0;over|=z.mic==1;}
         if(!close){p[OH]=over?1:0;p[Room]=over?0:1;}
       }
+    }
+    if(nativeKit){
+      setMicMix(index);
+      for(int i=0;i<20;++i){
+        auto p=mix[i].p;
+        if(!index){
+          p[Gain]=p[Pan]=p[Tune]=p[Fade]=0;
+          p[OH]=p[Room]=1;
+        }else{
+          // Recorded hat and ride spots are quieter than the shells.
+          if(i>=5&&i<=8)p[Gain]+=8;
+          if(i==14||i==15||i==18)p[Gain]+=2.5f;
+          if(i==15)p[Gain]+=2;
+          if(i==13)p[Gain]+=2;
+          if(i==17)p[Gain]+=2;
+          if(i==16||i==19)p[Gain]+=10;
+          if(i==12){p[Gain]=style.cymbal.db+2;p[Pan]=-.3f;p[Decay]=style.cymbal.decay;}
+          if(i==19)p[Pan]=-.3f;
+        }
+      }
+      mix[22].p[Gain]+=inputMixes[index].trim;
+      mix[22].p[Comp]=parallel;
+      if(!index)mix[20].p[Gain]=mix[21].p[Gain]=0;
     }
     mixReady=index;
   }
@@ -271,14 +359,15 @@ struct Engine : AudioProcessor {
     if (multi) {
       separate = true;
       for (int i = 0; i < 32; i++)
-        mix[i].bus = destination04(i);
+        mix[i].bus = nativeKit && (i==12||i==19) ? 8 : destination04(i);
     }
   }
 
   std::vector<Zone> zones[24];
   Voice voices[128];
   unsigned cycles[30][2][128]{};
-  int rr[24][3]{}, map[128], foot = -1, alternate = 0;
+  bool autoDoubleKick = true;
+  int rr[24][3]{}, map[128]{}, foot = -1, alternate = 0;
   std::atomic<int> learn{-1}, last{-1}, preview{-1};
   int kit = 0, mode = 0, pattern = 0;
   float human = .04f, tempo = 120;
@@ -323,6 +412,7 @@ struct Engine : AudioProcessor {
   bool runBefore = false;
   void reseed() {
     random.setSeed(feel.seed);
+    std::fill_n(previousTake,128,-1);
     std::memset(cycles,0,sizeof cycles);
     for (auto &a : rr)
       for (auto &b : a)
@@ -330,8 +420,12 @@ struct Engine : AudioProcessor {
     alternate = 0;
   }
   Engine() : AudioProcessor(layout()) {
+    resetInputs();
+    nativeKit=lib->full.ready;
     mapping(0);
+    reseed();
     factory(0);
+    if(nativeKit)applyMixer(7);
     pattern = 121;
   }
   void mapping(int m) {
@@ -351,6 +445,12 @@ struct Engine : AudioProcessor {
     }
     map[47] = 10;
     map[59] = 16;
+    if (nativeKit && m == 0) {
+      for (int i : {0,1,2,4,5,7,9,10,11,12,13,14,15,16,17,18,19})
+        map[MuldjordBank::note[i]] = i;
+      map[43] = 13;
+      map[112] = 47; // Left ride bell, separate from GM splash.
+    }
     map[83] = 99;
     if (m == 1) {
       map[33] = map[35] = 0;
@@ -460,6 +560,9 @@ struct Engine : AudioProcessor {
   void silence() {
     for (auto &v : voices)
       v.sample = nullptr;
+    ambience.reset();
+    std::fill_n(busLow,26,0.f);std::fill_n(busSmooth,26,0.f);
+    for(auto& peak:inputPeak)peak=0;
     alternate = 0;
     foot = -1;pedalAge=0;
     for (auto &a : mix) {
@@ -473,7 +576,7 @@ struct Engine : AudioProcessor {
   void choke(int id) {
     for (auto &v : voices)
       if (v.sample &&
-          (v.id == id || (id == 99 && v.id >= 14 && v.id <= 19) || (id == 5 && v.id >= 5 && v.id <= 8)))
+          (v.id == id || (id == 99 && ((v.id >= 14 && v.id <= 19) || (nativeKit && v.id==12))) || (id == 5 && v.id >= 5 && v.id <= 8)))
         v.stop = true;
   }
   int mappedHit(int note) const {
@@ -484,6 +587,8 @@ struct Engine : AudioProcessor {
     return map[note];
   }
   void hit(int id, int vel, bool autoFoot = true) {
+    bool leftBell=id==47;
+    if(leftBell)id=12;
     int art=id>=41&&id<=46?id-40:0;
     if(art)id=art==3?15:2;
     if (id == 40)
@@ -494,7 +599,7 @@ struct Engine : AudioProcessor {
     }
     if (id < 0)
       return;
-    if (feel.v[Feel::RR] && autoFoot && id == 0 && zones[0].empty() && zones[1].empty())
+    if (autoDoubleKick && autoFoot && id == 0 && zones[0].empty() && zones[1].empty())
       id = alternate++ % 2;
     if (id >= 5 && id <= 8)
       choke(5);
@@ -504,6 +609,7 @@ struct Engine : AudioProcessor {
         seq = feel.v[Feel::RR] ? rr[id][l]++ : 0, variant = l * 2 + (seq & 1);
     float amp = .44f * std::pow(vel / 127.f, 1.18f) * (1 - human * random.nextFloat());
     flash[id] = .35f+.65f*vel/127.f;
+    if(id==12)flash[20]=leftBell?flash[id].load():0.f;
     auto p = mix[id].p;
     double speed = std::exp2((p[Tune] + human * (random.nextFloat() - .5f)) / 12.);
     int strike=position;
@@ -533,7 +639,7 @@ struct Engine : AudioProcessor {
           v = &a;
       }
       *v = {s,
-            double(mix[id].start) * (s->pcm.getNumSamples() - 2),
+            double(mix[id].start) * (s->length() - 2),
             speed * s->rate / sr,
             id,
             mic,
@@ -569,6 +675,26 @@ struct Engine : AudioProcessor {
         }
       }
     }
+    if(nativeKit && id==19 && !custom && !art && lib->splashReady){
+      int layer=vel<64?0:1;
+      int take=feel.v[Feel::RR]?rr[19][layer]++%10:0;
+      for(int mic=0;mic<3;++mic)add(lib->splash[layer][take][mic].get(),mic,1.f);
+      return;
+    }
+    // The full kit has no rimshot, half-open hat or pedal recording.
+    // Keep the corresponding licensed legacy articulations for those slots.
+    if (nativeKit && id < 20 && id!=3 && id!=6 && id!=8 && id!=19 && !custom && !art) {
+      const int key = leftBell ? 55 : MuldjordBank::note[id];
+      auto& pool = lib->full.notes[key];
+      const int count = int(pool.size());
+      // XML power ranks are sorted at import. No artificial velocity bands.
+      int pick = jlimit(0,count-1, (vel-1)*count/127);
+      if (feel.v[Feel::RR] && count>1 && previousTake[key]==pick)
+        pick += pick==0 ? 1 : pick==count-1 ? -1 : random.nextBool() ? 1 : -1;
+      previousTake[key]=pick;
+      add(pool[pick].get(),0,1.f);
+      return;
+    }
     if (id != 23 && !custom && !art)
       for (int m = 0; m < 3; m++) {
         if (explicitMic[m])
@@ -600,7 +726,8 @@ struct Engine : AudioProcessor {
     if(m.isController()&&m.getControllerNumber()==snareCC)position=m.getControllerValue();
     if (m.isAftertouch() && m.getAfterTouchValue() > 0) {
       int id = map[m.getNoteNumber()];
-      if (id >= 14 && id <= 19)
+      if(id==47)id=12;
+      if ((id >= 14 && id <= 19) || (nativeKit && id==12))
         choke(id);
       else if (id >= 5 && id <= 7)
         choke(5);
@@ -622,6 +749,18 @@ struct Engine : AudioProcessor {
   }
   void render(int begin, int end) {
     pedalAge=jmax(0,pedalAge-(end-begin));
+    float weights[16][2]{}, peaks[16]{};
+    if(nativeKit){
+      bool anySolo=false;
+      for(auto& m:inputs) anySolo |= m.solo;
+      for(int i=0;i<16;++i){
+        auto& m=inputs[i];
+        if(m.mute || (anySolo && !m.solo))continue;
+        float gain=Decibels::decibelsToGain(m.db,-59.9f)*(m.invert?-1.f:1.f);
+        weights[i][0]=gain*jmin(1.f,1-m.pan);
+        weights[i][1]=gain*jmin(1.f,1+m.pan);
+      }
+    }
     for (auto &v : voices)
       if (v.sample) {
         auto &s = *v.sample;
@@ -630,9 +769,10 @@ struct Engine : AudioProcessor {
         auto p = mix[id].p;
         float gain = v.amp * (v.mic == 1 ? p[OH] : v.mic == 2 ? p[Room] : 1.f);
         float dec = float(std::exp(-v.step / (s.rate * p[Decay])));
-        double first = mix[id].start * (b.getNumSamples() - 2);
-        int last = jmax(1, int(mix[id].end * (b.getNumSamples() - 1)));
+        double first = mix[id].start * (s.length() - 2);
+        int last = jmax(1, int(mix[id].end * (s.length() - 1)));
         float e = std::exp(float(-(v.pos - first) / (s.rate * p[Decay])));
+        if(s.multi && mixReady==0 && p[Decay]>=6.f) e=dec=1;
         for (int k = begin; k < end; k++) {
           int a = int(v.pos);
           if (a >= last || v.release <= .0001f) {
@@ -645,7 +785,22 @@ struct Engine : AudioProcessor {
           float scale =
               e * gain * v.release *
               (p[Fade] > 0 ? jmin(1.f, float((v.pos - first) * 1000 / (s.rate * p[Fade]))) : 1);
-          for (int c = 0; c < 2; c++) {
+          if(s.multi){
+            // One voice clock, one interpolator position and one release for every mic.
+            auto frame=s.multi+a*16;
+            float sums[3][2]{};
+            for(int m=0;m<16;++m){
+              int pair=m<2?2:(m==5||m==6)?1:0;
+              float x=scale*(frame[m]+frac*(frame[m+16]-frame[m]));
+              float l=x*weights[m][0],r=x*weights[m][1];
+              peaks[m]=jmax(peaks[m],std::abs(l),std::abs(r));
+              sums[pair][0]+=l;
+              sums[pair][1]+=r;
+            }
+            for(int pair=0;pair<3;++pair)
+              for(int c=0;c<2;++c)
+                scratch.addSample(pair*40+id*2+c,k,sums[pair][c]*(pair==1?p[OH]:pair==2?p[Room]:1.f));
+          }else for (int c = 0; c < 2; c++) {
             auto x = b.getReadPointer(c) + a;
             float y = scale * (x[0] + frac * (x[1] - x[0]));
             if(v.mic==0&&id<20)for(int j=0;j<2;j++)if(leak[id][j]&&id!=2*j)
@@ -656,6 +811,8 @@ struct Engine : AudioProcessor {
           e *= dec;
         }
       }
+    if(nativeKit)for(int i=0;i<16;++i)
+      inputPeak[i]=jmax(peaks[i],inputPeak[i].load()*float(std::exp(-(end-begin)/(.16*sr))));
   }
   void processMix(Buf &out, int offset, int n) {
     const int profile=mixReady.load();
@@ -673,6 +830,7 @@ struct Engine : AudioProcessor {
       int i = step == 23 + groups ? 22 : step >= 22 ? step + 1 : step;
       auto &ch = mix[i];
       auto p=ch.p;
+      if(nativeKit && i==22 && ch.mute){out.clear(offset,n);meters[i]=0;continue;}
       if ((i >= 24 && gs && !ch.solo) || (gs && i < 24 && i != 22 && ch.group < 24) ||
           (i == 23 && solo && !ch.solo) || ch.mute || (i < 20 && solo && !ch.solo) ||
           (i >= 20 && i < 22 && ms && !ch.solo))
@@ -680,8 +838,15 @@ struct Engine : AudioProcessor {
       // Skip only provably empty strips. Microphone sends and filter memory
       // must be drained before a strip can sleep, including split returns.
       const int base = i < 20 ? i * 2 : 120 + (i - 20) * 2;
+      if(nativeKit && i==21 && roomVerb>0){
+        Reverb::Parameters settings;
+        settings.dryLevel=.5f;settings.wetLevel=roomVerb;
+        settings.roomSize=.45f+roomVerb;
+        ambience.setParameters(settings);
+        ambience.processStereo(scratch.getWritePointer(base),scratch.getWritePointer(base+1),n);
+      }
       auto emptyPair=[&](int c){return scratch.getMagnitude(c,0,n)==0.f&&scratch.getMagnitude(c+1,0,n)==0.f;};
-      if(ch.env==0&&ch.fast==0&&ch.bass[0]==0&&ch.bass[1]==0&&ch.smooth[0]==0&&ch.smooth[1]==0&&
+      if(!(nativeKit&&i==22)&&ch.env==0&&ch.fast==0&&ch.bass[0]==0&&ch.bass[1]==0&&ch.smooth[0]==0&&ch.smooth[1]==0&&
          emptyPair(base)&&(i>=20||(emptyPair(base+40)&&emptyPair(base+80)))){
         meters[i]=meters[i].load()*.94f;
         continue;
@@ -710,10 +875,32 @@ struct Engine : AudioProcessor {
         ch.fast = jmax(ch.fast * fast, level);
         float f = g * (1 + p[Punch] * ch.fast / (.03f + ch.env)) /
                   (1 + p[Comp] * jmax(0.f, ch.env - .18f) * 3);
+        if(nativeKit && i==21)f/=1+8*p[Comp]*ch.env;
+        if(nativeKit && gate>0 && (i<5 || (i>=9&&i<=13&&i!=12)))
+          f*=jmin(1.f,ch.env/gate);
         for (int c = 0; c < 2; c++) {
           int ix = base + c;
           float x = scratch.getSample(ix, k);
           float vol = f * jmin(1.f, 1 + (c ? 1 : -1) * p[Pan]);
+          if(nativeKit && i==22){
+            // Filter each return linearly, then apply ONE detector and one
+            // nonlinear transfer ratio derived from the sum to every return.
+            float sum=0;
+            for(int j=c;j<out.getNumChannels();j+=2){
+              float a=out.getSample(j,offset+k);
+              busLow[j]+=lp*(a-busLow[j]);busSmooth[j]+=hp*(a-busSmooth[j]);
+              a+=bass*busLow[j]+bright*(a-busSmooth[j]);
+              out.setSample(j,offset+k,a);sum+=a;
+            }
+            vol*=1-parallel+parallel*2.5f/(1+6*ch.env);
+            vol*=(1+p[Drive])/(1+2*p[Drive]*std::abs(sum*vol));
+            float combined=sum*vol;
+            if(profile!=0 && std::abs(combined)>1.e-7f)vol*=std::tanh(combined)/combined;
+            for(int j=c;j<out.getNumChannels();j+=2)
+              out.setSample(j,offset+k,out.getSample(j,offset+k)*vol);
+            peak=jmax(peak,std::abs(sum*vol));
+            continue;
+          }
           float y = tone(x,c) * vol;
           if (p[Drive] > 0)
             y = y * (1 + p[Drive]) / (1 + p[Drive] * std::abs(y) * 2);
@@ -722,7 +909,7 @@ struct Engine : AudioProcessor {
               float raw = scratch.getSample(ix + mic * 40, k);
               float send = (profile>=0?tone(raw,2*mic+c):raw)*vol;
               peak = jmax(peak, std::abs(send));
-              if (bus && (!separate || (!mix[19 + mic].bus && mix[19 + mic].group < 24)))
+              if (!nativeKit && bus && (!separate || (!mix[19 + mic].bus && mix[19 + mic].group < 24)))
                 y += send;
               else
                 scratch.addSample(118 + mic * 2 + c, k, send);
@@ -735,6 +922,10 @@ struct Engine : AudioProcessor {
           peak = jmax(peak, std::abs(y));
           if (grouped)
             scratch.addSample(120 + (ch.group - 20) * 2 + c, k, y);
+          else if(nativeKit){
+            scratch.addSample(124+c,k,y);
+            out.addSample(dest+c,offset+k,y);
+          }
           else if (bus || i == 22)
             out.addSample(dest + c, offset + k, y);
           else
@@ -882,6 +1073,7 @@ struct Engine : AudioProcessor {
   }
   void prepareToPlay(double r, int) override {
     sr = r;
+    prepareRoom(r);
     scratch.setSize(144, 512);
     silence();
     reseed();
@@ -989,7 +1181,7 @@ struct Engine : AudioProcessor {
     for (auto row : StringArray::fromLines(text))
       if (row.contains(",")) {
         int n = row.getIntValue(), v = row.fromFirstOccurrenceOf(",", false, false).getIntValue();
-        if (isPositiveAndBelow(n, 128) && (v == -1 || v == 99 || isPositiveAndBelow(v, 47)))
+        if (isPositiveAndBelow(n, 128) && (v == -1 || v == 99 || isPositiveAndBelow(v, 48)))
           map[n] = v;
       }
   }
@@ -1115,6 +1307,14 @@ struct Engine : AudioProcessor {
   std::unique_ptr<XmlElement> state(File folder = {}) {
     auto x = std::make_unique<XmlElement>("KingKDrums");
     x->setAttribute("kit", kit);
+    x->setAttribute("muldjord3",nativeKit);
+    x->setAttribute("splashMapping",1);
+    x->setAttribute("parallel",parallel);x->setAttribute("roomVerb",roomVerb);x->setAttribute("gate",gate);
+    for(auto& m:inputs){
+      auto* e=x->createNewChildElement("MicInput");
+      e->setAttribute("db",m.db);e->setAttribute("pan",m.pan);
+      e->setAttribute("mute",m.mute);e->setAttribute("solo",m.solo);e->setAttribute("invert",m.invert);
+    }
     if(mixReady>=0){x->setAttribute("mixReady",mixReady.load());x->setAttribute("mixerSnapshot",true);}
     x->setAttribute("mode", mode);
     x->setAttribute("map", mapText());
@@ -1167,6 +1367,7 @@ struct Engine : AudioProcessor {
     for(int i=0;i<20;i++)for(int j=0;j<2;j++)x->setAttribute("leak"+String(2*i+j),leak[i][j]);
     x->setAttribute("keyboard", keyboard);
     feel.save(*x);
+    x->setAttribute("autoDoubleKick", autoDoubleKick);
     x->setAttribute("groove05", true);
     x->setAttribute("autoPlay", autoPlay);
     for (int j = 0; j < 29; j++)
@@ -1192,6 +1393,7 @@ struct Engine : AudioProcessor {
     return x;
   }
   bool recall(XmlElement &x, File folder = {}) {
+    if(x.getBoolAttribute("muldjord3") && !lib->full.ready)return false;
     if (!x.hasTagName("KingKDrums"))
       return false;
     StringArray lost;
@@ -1221,6 +1423,19 @@ struct Engine : AudioProcessor {
         }
       }
     const ScopedLock lock(getCallbackLock());
+    nativeKit=x.getBoolAttribute("muldjord3");
+    resetInputs();
+    parallel=jlimit(0.f,1.f,float(x.getDoubleAttribute("parallel")));
+    roomVerb=jlimit(0.f,.5f,float(x.getDoubleAttribute("roomVerb")));
+    gate=jlimit(0.f,.1f,float(x.getDoubleAttribute("gate")));
+    int channelIndex=0;
+    for(auto* e:x.getChildWithTagNameIterator("MicInput")){
+      if(channelIndex==16)break;
+      auto& m=inputs[channelIndex++];
+      m.db=jlimit(-60.f,12.f,float(e->getDoubleAttribute("db")));
+      m.pan=jlimit(-1.f,1.f,float(e->getDoubleAttribute("pan")));
+      m.mute=e->getBoolAttribute("mute");m.solo=e->getBoolAttribute("solo");m.invert=e->getBoolAttribute("invert");
+    }
     mixReady=-1;
     factory(jlimit(0, 3, x.getIntAttribute("kit")));
     mixReady=jlimit(-1,7,x.getIntAttribute("mixReady",-1));
@@ -1230,6 +1445,11 @@ struct Engine : AudioProcessor {
     groups = jlimit(0, 8, x.getIntAttribute("groups"));
     mode = jlimit(0, 6, x.getIntAttribute("mode"));
     readMap(x.getStringAttribute("map"));
+    if(nativeKit && !x.hasAttribute("splashMapping")){
+      for(int& target:map)if(target==12)target=47;else if(target==19)target=12;
+      if(mode==0 && map[55]==47)map[55]=19;
+      if(mode==0 && map[112]<0)map[112]=47;
+    }
     human = jlimit(0.f, .5f, float(x.getDoubleAttribute("human")));
     tempo = jlimit(40.f, 300.f, float(x.getDoubleAttribute("tempo", 165)));
     follow = x.getBoolAttribute("follow");tempoLink=x.getBoolAttribute("tempoLink",false);
@@ -1241,6 +1461,8 @@ struct Engine : AudioProcessor {
     snareCC=jlimit(-1,119,x.getIntAttribute("positionCC",-1));position=jlimit(0,127,x.getIntAttribute("position"));
     for(int i=0;i<20;i++)for(int j=0;j<2;j++)leak[i][j]=jlimit(0,100,x.getIntAttribute("leak"+String(2*i+j)));
     feel.load(x);
+    // Old projects used the round-robin switch for both behaviours.
+    autoDoubleKick = x.getBoolAttribute("autoDoubleKick", feel.v[Feel::RR] != 0);
     autoPlay = x.getBoolAttribute("autoPlay");
     for (int j = 0; j < 29; j++)
       pads[j] = jlimit(0, 19, x.getIntAttribute("pad" + String(j), pads[j]));

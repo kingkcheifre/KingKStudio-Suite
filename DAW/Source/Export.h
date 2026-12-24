@@ -1,10 +1,13 @@
 #pragma once
 #include "Engine.h"
 namespace kks {
+#include "ProductionPlan.h"
+#include "Loudness.h"
+#include "Dependencies.h"
 struct Export : Thread {
   Song song;
   File dir;
-  int one=-1;bool cache=false;File printFile;
+  int one=-1;bool cache=false,consolidated=false;File printFile;
   int sr, bits;
   bool stems;
   double tail;
@@ -75,11 +78,57 @@ struct Export : Thread {
     const char* vorbis[]={V::id3title,V::id3artist,V::id3album,V::id3trackNumber,V::id3genre,V::id3date,V::id3comment};
     if(value.isNotEmpty()&&(!ogg||i<7))metadata.set(ogg?vorbis[i]:wav[i],value);
   }
+  ProductionPlan plan;
+  String preparationError;
+  #include "ProductionWorkerClient.h"
   Library lib;
   MixGraph graph;
-  Export(const Song &s, File f, bool all, int rate, int depth, double seconds, bool deferGraph=false)
+  Export(const Song &s, File f, bool all, int rate, int depth, double seconds, bool deferGraph=false, const ProductionPlan* options=nullptr, bool inWorker=false)
       : Thread("WAV mixdown"), song(s), dir(f), sr(rate), bits(depth), stems(all), tail(seconds) {
+    if(options)plan=*options;
+    workerInstance=inWorker;
     if(deferGraph)return;
+    if(plan.enabled&&!workerInstance){useWorker=true;prepareWorker();return;}
+    if(!workerInstance){
+    // Rendering owns its processors. Never reset or automate the live instances.
+    std::map<String,std::shared_ptr<Rack>> copies;
+    auto cloneRack=[&](const std::shared_ptr<Rack>& original,bool keyed)->std::shared_ptr<Rack>{
+      if(auto it=copies.find(original->id);it!=copies.end())return it->second;
+      auto rack=std::make_shared<Rack>();rack->id=original->id;
+      rack->split=original->split;rack->mixerRows=original->mixerRows;
+      for(auto& source:original->slots){
+        auto f=std::make_shared<Slot>();
+        f->desc=source->desc;f->token=source->token;f->bypass=source->bypass;
+        f->trimDb=source->trimDb.load();f->previousTrim=Decibels::decibelsToGain(f->trimDb.load());
+        f->rigTriggers=source->rigTriggers;f->midiBindings=source->midiBindings;
+        f->windowState=source->windowState;f->latencyOffset=source->latencyOffset.load();
+        source->save();f->state=source->state;f->controller=source->controller;
+        if(source->plugin){
+          bool loaded=false;
+          if(CrownInsert::matches(f->desc)){
+            auto p=std::make_unique<CrownInsert>(f->desc.name=="Crown Master");
+            if(f->state.getSize())p->setStateInformation(f->state.getData(),int(f->state.getSize()));
+            p->prepareToPlay(sr,512);f->plugin=std::move(p);loaded=true;
+          }else loaded=f->load(sr,original->split,keyed);
+          if(!loaded&&!source->bypass)preparationError="Cannot initialize render instance: "+source->desc.name+" / "+f->error;
+        }
+        rack->slots.push_back(f);
+      }
+      copies[original->id]=rack;return rack;
+    };
+    song.masterSpace=cloneRack(song.masterSpace,false);
+    for(auto& lane:song.lanes)lane.rack=cloneRack(lane.rack,lane.keySource.isNotEmpty());
+    }
+    if(plan.enabled)for(auto& lane:song.lanes){
+      bool bus=lane.kind=="bus"||lane.kind=="return"||lane.kind=="group";
+      if(!plan.sends){lane.send={};lane.wet=0;}
+      if(!plan.faders){lane.gain=0;lane.pan=0;lane.ramp=0;}
+      if(!plan.inserts||(!plan.buses&&bus)){
+        for(auto& slot:lane.rack->slots)if(!slot->desc.isInstrument)slot->bypass=true;
+        lane.eq.bypass=true;lane.compression=0;
+        lane.crown={};lane.crown.off[0]=lane.crown.off[1]=true;
+      }
+    }
     graph.build(song, lib);
     graph.prepare(sr);
   }
@@ -87,8 +136,14 @@ struct Export : Thread {
     signalThreadShouldExit();
     waitForThreadToExit(-1);
     graph.releaseAutomation();
+    if(workerFolder!=File()&&workerFolder.getParentDirectory()==File::getSpecialLocation(File::tempDirectory)&&
+       workerFolder.getFileName().startsWith("KingKRender-"))workerFolder.deleteRecursively();
   }
+  #include "ProductionRender.h"
   void run() override {
+    if(preparationError.isNotEmpty()&&(!plan.incomplete||useWorker)){result=preparationError;return;}
+    if(useWorker){runWorker();return;}
+    if(plan.enabled){runProduction();return;}
     for(int i=0;i<8;i++){result=tagError(i,tags[i],ogg);if(result.isNotEmpty())return;}
     if(mp3&&(!encoder().existsAsFile()||sr>48000)){result="MP3 needs the bundled LAME encoder and 44.1 or 48 kHz.";return;}
     filename=safeName(filename);
@@ -198,6 +253,7 @@ struct Export : Thread {
     result = "Exported "+String(count)+(mp3?" MP3":ogg?" OGG":" WAV")+" / peak "+Decibels::toString(Decibels::gainToDecibels(peak))+(peak>1?" / OVER":"")+"\n"+dir.getFullPathName();
   }
 };
+#include "ProductionWorkerServer.h"
 inline PluginDescription isolate(File path, std::vector<PluginDescription> *found = nullptr) {
   auto dir = sub("Scanner").getChildFile(Uuid().toString());
   dir.createDirectory();

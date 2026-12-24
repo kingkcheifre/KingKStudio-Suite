@@ -1,0 +1,23 @@
+MuldjordKit 3.0 (7 August 2018) by Lars Muldjord
+Drum samples provided by DrumGizmo.org
+https://www.muldjord.com/
+https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit
+Original archive: https://drumgizmo.org/kits/MuldjordKit/MuldjordKit3.zip
+
+The drumkit source files are licensed under Creative Commons Attribution
+4.0 International (CC BY 4.0). See metal-license.txt and
+https://creativecommons.org/licenses/by/4.0/
+Commercial sharing and adaptation are permitted with attribution, a
+license link, retention of notices and indication of changes. No endorsement
+is implied. No additional restrictions apply to the recordings.
+
+KKD preparation preserves the original recordings, XML and README.TXT.
+It adds a machine-readable take index and licensing documentation.
+DrumGizmo recommends reversing the bottom snare microphone polarity
+during mixing. The stored recordings retain their original polarity.
+
+For compositions, DrumGizmo requests the following credit in album
+credits or similar liner notes: "Drum samples provided by DrumGizmo.org".
+When no such credits are available, DrumGizmo allows omission of that
+composition credit. This exception does not waive sample redistribution
+obligations.

@@ -15,6 +15,137 @@ int checks() {
       errors++;
     fflush(stdout);
   };
+  if(SystemStats::getEnvironmentVariable("KKD_MULDJORD_CHECK","")=="1"){
+    check(p.nativeKit && p.mixReady==7 && p.lib->full.takes==302,"Full kit and Classic default");
+    if(!p.nativeKit)return errors;
+    p.prepareToPlay(48000,512);
+    p.outputs(false);
+    p.human=0;
+    p.feel.v[Feel::RR]=0;
+    p.autoDoubleKick=false;
+    for(int id:{0,1,2,4,5,7,9,10,11,12,13,14,15,16,17,18}){
+      int key=MuldjordBank::note[id];
+      auto& pool=p.lib->full.notes[key];
+      std::set<Sample*> reached;
+      for(int vel=1;vel<=127;++vel){
+        p.silence();
+        p.message(MidiMessage::noteOn(10,key,(uint8)vel));
+        reached.insert(p.voices[0].sample);
+      }
+      bool all=reached.size()==pool.size();
+      for(auto& sound:pool)all &= reached.count(sound.get())!=0;
+      check(all && p.flash[id]>0,"All recorded takes on note "+String(key));
+    }
+    check(p.lib->splashReady,"All Naked Drums Splash microphones loaded");
+    const int keys[20]={36,35,38,40,37,42,23,46,44,48,47,45,59,41,49,57,51,53,52,55};
+    View mappingView(p);
+    for(int id=0;id<20;++id){
+      p.silence();
+      p.message(MidiMessage::noteOn(10,keys[id],(uint8)115));
+      bool source=false;
+      auto* sample=p.voices[0].sample;
+      if(id==19)source=sample==p.lib->splash[1][0][0].get();
+      else if(id==3||id==6||id==8)source=sample==p.lib->s[id][4][0].get();
+      else for(auto& s:p.lib->full.notes[MuldjordBank::note[id]])source|=sample==s.get();
+      check(p.map[keys[id]]==id && source && p.flash[id]>0,
+            "MIDI source and feedback "+String(keys[id]));
+      check(mappingView.locate(mappingView.centre(id))==id,"Artwork target "+String(id));
+    }
+    p.silence();p.message(MidiMessage::noteOn(10,112,(uint8)115));
+    bool bell=false;
+    for(auto& s:p.lib->full.notes[55])bell|=p.voices[0].sample==s.get();
+    check(p.map[112]==47&&bell&&p.flash[12]>0&&p.flash[20]>0,"Left ride bell source");
+    p.silence();p.message(MidiMessage::noteOn(10,55,(uint8)115));
+    check(p.voices[0].sample==p.lib->splash[1][0][0].get()&&
+          p.voices[1].sample==p.lib->splash[1][0][1].get()&&
+          p.voices[2].sample==p.lib->splash[1][0][2].get()&&p.flash[19]>0&&p.flash[15]==0,
+          "GM 55 plays three Splash microphones only");
+    auto clickTarget=[&](Point<float> point,int selected,int sounding,bool bell=false){
+      p.silence();
+      auto now=Time::getCurrentTime();
+      MouseEvent event(Desktop::getInstance().getMainMouseSource(),point,
+                       ModifierKeys(ModifierKeys::leftButtonModifier),1.f,0,0,0,0,
+                       &mappingView,&mappingView,now,point,now,1,false);
+      mappingView.mouseDown(event);
+      bool selection=mappingView.id==selected;
+      Buf audio(2,512);MidiBuffer midi;
+      p.processBlock(audio,midi);
+      auto* sample=p.voices[0].sample;
+      bool source=false;
+      if(sounding==19){
+        for(auto& layer:p.lib->splash)for(auto& take:layer)source|=sample==take[0].get();
+      }else if(sounding==3||sounding==6||sounding==8){
+        for(auto& take:p.lib->s[sounding])source|=sample==take[0].get();
+      }else{
+        int key=bell?55:MuldjordBank::note[sounding];
+        for(auto& take:p.lib->full.notes[key])source|=sample==take.get();
+      }
+      return selection&&source&&p.flash[sounding]>0&&(!bell||p.flash[20]>0)
+             &&audio.getMagnitude(0,512)>0;
+    };
+    for(int id=0;id<20;++id)
+      check(clickTarget(mappingView.centre(id),id,id),"Click selection, source, audio and flash "+String(id));
+    check(clickTarget(mappingView.platePoint(273,114),12,12,true),"Left ride bell click");
+    check(p.map[52]==18 && p.lib->full.notes[52].size()==12,"China map and recordings");
+    View view(p);
+    check(view.locate(view.centre(18))==18,"Far right China hit");
+    for(int profile=0;profile<8;++profile){
+      p.selectMix(profile);p.silence();
+      Buf audio(2,512);MidiBuffer midi;
+      midi.addEvent(MidiMessage::noteOn(10,52,(uint8)118),0);
+      float peak=0;
+      for(int block=0;block<20;++block){
+        p.processBlock(audio,midi);
+        peak=jmax(peak,audio.getMagnitude(0,512));
+      }
+      check(peak>0 && peak<1 && p.flash[18]>0,"China audio and flash "+mixReadyNames[profile]);
+    }
+    p.inputs[8].db=-6;p.inputs[8].solo=true;
+    auto state=p.state();p.selectMix(2);
+    check(p.recall(*state)&&p.nativeKit&&p.inputs[8].db==-6&&p.inputs[8].solo&&
+          p.mixReady==7&&!p.autoDoubleKick,"Full kit recall");
+    p.resetInputs();
+    p.enableAllBuses();
+    p.human=0;
+    p.feel.v[Feel::RR]=0;
+    p.autoDoubleKick=false;
+    for (double rate : {44100.,48000.,96000.}) {
+      p.prepareToPlay(rate,512);
+      for (int profile=0;profile<8;++profile) {
+        p.selectMix(profile);
+        auto render=[&](bool multi) {
+          p.outputs(multi);p.reset();
+          std::vector<float> result;
+          Buf out(26,512);
+          for(int block=0;block<12;++block) {
+            MidiBuffer midi;
+            if(!block) for(auto hit:std::array<std::pair<int,int>,4>{{{36,0},{38,100},{48,200},{52,300}}})
+              midi.addEvent(MidiMessage::noteOn(10,hit.first,(uint8)115),hit.second);
+            p.processBlock(out,midi);
+            for(int k=0;k<512;++k)for(int c=0;c<2;++c) {
+              float sum=out.getSample(c,k);
+              if(multi)for(int j=c+2;j<26;j+=2)sum+=out.getSample(j,k);
+              result.push_back(sum);
+            }
+          }
+          return result;
+        };
+        auto stereo=render(false), split=render(true);
+        float error=0,peak=0;
+        for(size_t i=0;i<stereo.size();++i) {
+          error=jmax(error,std::abs(stereo[i]-split[i]));
+          peak=jmax(peak,std::abs(stereo[i]));
+        }
+        printf("Split %.0f Hz profile %d error %.9g peak %.6f\\n",rate,profile,error,peak);
+        check(peak>0&&error<2.e-5f,"Native stereo versus summed returns");
+      }
+    }
+    return errors;
+  }
+  // Existing reference tests below use the original factory content.
+  if(p.nativeKit && SystemStats::getEnvironmentVariable("CROWN_VIEWS","")!="1"){
+    p.chooseBank(false);p.mixReady=-1;p.factory(0);
+  }
   if(SystemStats::getEnvironmentVariable("KKD_MIX213","")=="1"){
     p.enableAllBuses();p.prepareToPlay(48000,512);p.outputs(true);p.human=0;
     Buf out(26,512);
@@ -133,12 +264,12 @@ int checks() {
     p.prepareToPlay(48000,512);p.outputs(false);p.human=0;
     Editor ui(p);ui.setSize(1350,882);auto& view=ui.view;view.tab=0;view.refresh();
     for(int i=0;i<20;i++){
-      Point<float> xy{18+view.pos[i][0]*813.f/720,149+view.pos[i][1]*457.f/405};
+      auto xy=view.centre(i);
       check(view.locate(xy)==i,"strike target "+String(i));
     }
     check(view.locate({25,155})<0,"ignore empty floor");
     auto click=[&](int modifiers){
-      p.silence();auto t=Time::getCurrentTime();Point<float> at{216,419};
+      p.silence();auto t=Time::getCurrentTime();auto at=view.centre(2);
       view.mouseDown(MouseEvent(Desktop::getInstance().getMainMouseSource(),at,ModifierKeys(modifiers|ModifierKeys::leftButtonModifier),1,0,0,0,0,&view,&view,t,at,t,1,false));
       Buf buf(2,512);MidiBuffer midi;float peak=0;
       for(int j=0;j<4;j++){buf.clear();p.processBlock(buf,midi);peak=jmax(peak,buf.getMagnitude(0,512));}
@@ -156,6 +287,25 @@ int checks() {
     return errors;
   }
   check(p.lib->count == 360, "Factory bank");
+  {
+    auto original = p.state();
+    p.feel.v[Feel::RR] = 0;
+    p.autoDoubleKick = true;
+    auto independent = p.state();
+    p.autoDoubleKick = false;
+    p.recall(*independent);
+    p.hit(0, 100);
+    p.hit(0, 100);
+    check(p.alternate == 2 && !p.feel.v[Feel::RR], "Alternating feet without RR");
+    independent->removeAttribute("autoDoubleKick");
+    p.recall(*independent);
+    check(!p.autoDoubleKick, "Legacy RR off disables alternating feet");
+    p.feel.v[Feel::RR] = 100;
+    p.hit(0, 100);
+    p.hit(0, 100);
+    check(!p.alternate && p.rr[0][2] == 2, "RR without alternating feet");
+    p.recall(*original);
+  }
   check(p.clips.size() == 156, "grooves");
   Buf b(2, 512);
   MidiBuffer m;
@@ -363,7 +513,7 @@ int checks() {
   Editor ui(p);
   auto &rack = ui.view;
   for (int page : {0, 1}) {
-    rack.tab = page;
+    rack.tab = page ? 1 : 3;
     rack.refresh();
     int rotary = 0, vertical = 0;
     for (auto *item : rack.items)
@@ -383,8 +533,14 @@ int checks() {
               "reset range");
         if (s->getProperties().contains("strip")) {
           int strip = int(s->getProperties()["strip"]);
-          s->setValue(s->getValueFromText("-7.5 dB"), sendNotificationSync);
-          check(p.mix[strip].p[Gain] == -7.5f, "direct gain entry");
+          int key = int(s->getProperties()["mixKey"]);
+          if (key == Gain) {
+            s->setValue(s->getValueFromText("-7.5 dB"), sendNotificationSync);
+            check(p.mix[strip].p[Gain] == -7.5f, "direct gain entry");
+          } else {
+            s->setValue((s->getMinimum() + s->getMaximum()) * .5, sendNotificationSync);
+            check(std::abs(p.mix[strip].p[key] - s->getValue()) < .001, "direct strip entry");
+          }
           s->setValue(old, sendNotificationSync);
         }
       }

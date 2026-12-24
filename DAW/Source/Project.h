@@ -477,6 +477,21 @@ struct Song {
   }
 };
 struct Library {
+  // Pattern sample paths travel with a collected project when they live beside it.
+  static void patternPaths(ValueTree tree,File project,bool saving){
+    if(!tree.isValid())return;
+    for(auto key:{"path","layer"}){
+      auto path=tree.getProperty(key).toString();
+      if(path.isEmpty())continue;
+      if(saving&&File::isAbsolutePath(path)){
+        File f(path);
+        if(f.isAChildOf(project.getParentDirectory()))
+          tree.setProperty(key,f.getRelativePathFrom(project.getParentDirectory()),nullptr);
+      }else if(!saving&&!File::isAbsolutePath(path))
+        tree.setProperty(key,project.getParentDirectory().getChildFile(path).getFullPathName(),nullptr);
+    }
+    for(auto child:tree)patternPaths(child,project,saving);
+  }
   AudioFormatManager formats;
   std::map<String, std::weak_ptr<Buffer>> cache;
   std::map<String, double> rates;
@@ -557,7 +572,8 @@ struct Library {
         e->setAttribute("cutGroup", c.cutGroup);
       }
     }
-    doc.addChildElement(song.patterns.createXml().release());
+    auto patterns=song.patterns.createCopy();patternPaths(patterns,path,true);
+    doc.addChildElement(patterns.createXml().release());
     doc.setAttribute("numerator", song.numerator);
     doc.setAttribute("denominator", song.denominator);
     doc.setAttribute("preRoll", int(song.preRoll));
@@ -591,7 +607,11 @@ struct Library {
       t->setAttribute("name", l.name);
       l.sound.save(*t);
       if(l.clipSampler.isValid())if(auto xml=l.clipSampler.createXml())t->addChildElement(xml.release());
-      if(l.printed)t->setAttribute("freeze",l.printPath.getFullPathName());
+      if(l.printPath!=File()){
+        t->setAttribute("freeze",l.printPath.getFullPathName());
+        if(l.printPath.isAChildOf(path.getParentDirectory()))
+          t->setAttribute("freezeMedia",l.printPath.getRelativePathFrom(path.getParentDirectory()));
+      }
       t->setAttribute("align",l.alignSamples);t->setAttribute("keySource",l.keySource);l.comp.save(*t);l.crown.save(*t);l.eq.save(*t);t->setAttribute("compression",l.compression);
       t->setAttribute("kind", l.kind);
       if(l.hiddenInstrument)t->setAttribute("hiddenInstrument",1);
@@ -654,7 +674,13 @@ struct Library {
     auto state=snapshot(song,path);
     auto& doc=*state;
     TemporaryFile tmp(path);
-    if (!doc.writeTo(tmp.getFile()) || !parseXML(tmp.getFile()))
+    if (!doc.writeTo(tmp.getFile()))
+      return false;
+    auto verified=parseXML(tmp.getFile());
+    if (!verified || !verified->hasTagName("KINGK_SESSION") ||
+        verified->getIntAttribute("schema")!=doc.getIntAttribute("schema") ||
+        verified->getStringAttribute("title")!=doc.getStringAttribute("title") ||
+        verified->getNumChildElements()!=doc.getNumChildElements())
       return false;
     if (path.existsAsFile()) {
       auto dir = path.getParentDirectory().getChildFile("Backups");
@@ -778,8 +804,9 @@ struct Library {
     song.preRoll = doc->getBoolAttribute("preRoll");
     song.loop = doc->getBoolAttribute("loop");
     song.click = doc->getBoolAttribute("click");
-    if (auto *bank = doc->getChildByName("Patterns"))
-      song.patterns = ValueTree::fromXml(*bank);
+    if (auto *bank = doc->getChildByName("Patterns")){
+      song.patterns = ValueTree::fromXml(*bank);patternPaths(song.patterns,f,false);
+    }
     int totalTracks=0;
     if(progress)for(auto* t:doc->getChildWithTagNameIterator("Track")){(void)t;++totalTracks;}
     for (auto *t : doc->getChildWithTagNameIterator("Track")) {
@@ -850,9 +877,11 @@ struct Library {
         }
       }
       auto freeze=t->getStringAttribute("freeze");
-      if(File::isAbsolutePath(freeze)){
-        Lane cached;cached.file=File(freeze);
-        if(read(cached)){l.printed=cached.data;l.printRate=cached.rate;l.printPath=cached.file;}
+      auto relative=t->getStringAttribute("freezeMedia");
+      if(relative.isNotEmpty()||File::isAbsolutePath(freeze)){
+        Lane cached;cached.file=relative.isNotEmpty()?resolveMedia(f,relative,freeze):File(freeze);
+        l.printPath=cached.file;
+        if(read(cached)){l.printed=cached.data;l.printRate=cached.rate;}
       }
       auto path = t->getStringAttribute("media");
       auto source=t->getStringAttribute("source");

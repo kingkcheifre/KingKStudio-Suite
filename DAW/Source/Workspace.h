@@ -117,6 +117,7 @@ struct Internal : Component {
   float requestedScale = 0, lastScale = -1;
   int preferredW = 0, preferredH = 0;
   std::function<void()> reflow;
+  std::function<void()> geometryChanged;
   bool audioClip = false;
   int minWidth() const {
     return effect      ? 260
@@ -339,7 +340,10 @@ struct Internal : Component {
     if (!ed->isResizable())
       scale = jmin(scale, requestedScale > 0 ? double(requestedScale) : 1.);
     // Built-in reference artwork and its hitboxes share the same logical scale.
-    if (ed->isResizable() && dynamic_cast<RoyalReferenceView*>(ed)==nullptr) {
+    // The hosted KKD editor uses a native VST3 child window. Apply its
+    // content scale so Windows resizes the native surface along with the frame.
+    const bool kkdNativeScale = effect && effect->desc.name == "KingKDrums";
+    if (ed->isResizable() && !kkdNativeScale && dynamic_cast<RoyalReferenceView*>(ed)==nullptr) {
       int ww = roundToInt(preferredW * scale), hh = roundToInt(preferredH * scale);
       if (ww != ed->getWidth() || hh != ed->getHeight())
         ed->setBoundsConstrained({0, 0, ww, hh});
@@ -475,6 +479,7 @@ struct Internal : Component {
 
     body.setBounds(0, 0, logical(), 125 + roundToInt(h / sy));
     body.setTransform(AffineTransform::translation(0, -125).scaled(sx, sy));
+    if (geometryChanged) geometryChanged();
     if (id >= 2)
       for (auto c : body.getChildren())
         if (auto p = dynamic_cast<PatternEditor *>(c))
@@ -551,6 +556,10 @@ struct Internal : Component {
   bool surfaceDragging=false;
   bool windowSurface(const MouseEvent& e) {
     auto* target=e.eventComponent;
+    // Playlist dragging belongs to its title bar. The clip is a viewport,
+    // never a window-drag surface over the editable grid.
+    if(id==0&&!effect&&(target==this||target==&clip))
+      return e.getEventRelativeTo(this).getPosition().y<27;
     if(target==this||target==&clip||target==&viewer||target==&editorHolder)return true;
     if(target!=&body)return false;
     // Painted arrangement and mixer regions remain available for editing.
@@ -734,11 +743,10 @@ void wire(Internal &w) {
       refreshPage();
   };
 }
+#include "ParameterEditor.h"
 AudioProcessorEditor* editorFor(const Insert& fx){
   if(auto* ed=fx->plugin->createEditorIfNeeded())return ed;
-  if(fx->desc.pluginFormatName=="VST"||fx->desc.name=="mda JX10"||fx->desc.name=="mda Limiter")
-    return new GenericAudioProcessorEditor(*fx->plugin);
-  return nullptr;
+  return new ParameterEditor(*fx->plugin);
 }
 void targetInstrument(String id){
   for(auto p:song.patterns){
@@ -1209,6 +1217,12 @@ void initWindows() {
     w.id = i;
     w.title = StringArray{"Playlist    F5", "Mixer    F9", "Beat Rack    F6", "Piano Roll    F7"}[i];
     workspace.addAndMakeVisible(w);
+    if (i == 0)
+      w.geometryChanged = [this] {
+        // Keep hit testing, cursor zones and time conversion in the same
+        // logical coordinates as the freshly resized Playlist body.
+        x1 = windows[0].logical() - rail;
+      };
     if (i == 1)
       w.reflow = [this] { refreshPage(); };
     w.focus = [this, i] { focusView(i); };

@@ -2,7 +2,19 @@
 #include "Graph.h"
 #include <bitset>
 #include "Recorder.h"
+#if JUCE_WINDOWS
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#define Rectangle Win32GdiRectangle
+#include <windows.h>
+#undef Rectangle
+#undef MessageBox
+#undef near
+#undef far
+#endif
 namespace kks {
+#include "MonitorRing.h"
 struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   AudioDeviceManager devices;
   std::atomic<bool> outputReceived{false};
@@ -10,6 +22,10 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   Library samples;
   std::atomic<int> armed{-1},monitorStrip{-1};
   std::atomic<bool> suspended{false};
+  std::atomic<MonitorRing*> exportMonitor{nullptr};
+  void setExportMonitor(MonitorRing* p){
+    const ScopedLock guard(devices.getAudioCallbackLock());exportMonitor.store(p);
+  }
   std::unique_ptr<StemWorkers> stemWorkers;
   MixGraph graph;
   uint64 publishedGraph=0; // Message-thread publications, including temporary auditions.
@@ -479,8 +495,10 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
     for (int c = 0; c < no; c++)
       if (out[c])
         FloatVectorOperations::clear(out[c], n);
-    if (suspended)
+    if (suspended){
+      if(auto* monitor=exportMonitor.load())monitor->readDevice(out,no,n);
       return;
+    }
     // Some backends expose sparse physical channel slots, others pack the active pair.
     float* activeOutputs[2]{};
     int activeCount = 0;

@@ -120,7 +120,7 @@ struct Console : Component, Timer {
         return true;
     return false;
   }
-  String name(int i) const { return p.mix[i].name.isEmpty() ? piece(i) : p.mix[i].name; }
+  String name(int i) const { return p.mix[i].name.isEmpty() ? (i<20?view.drums[i]:piece(i)) : p.mix[i].name; }
   void pull() {
     selected = jmin(count() - 1, selected);
     first = jlimit(0, jmax(0, count() - visible()), first);
@@ -176,7 +176,7 @@ struct Console : Component, Timer {
     g.setColour(grey);
     if (getWidth() > 730)
       g.drawText(p.keyboard ? "Keys   /   " + view.padNames[view.selectedPad] + "   " +
-                                  drums[p.pads[view.selectedPad]]
+                                  view.drums[p.pads[view.selectedPad]]
                             : "Settings   /   Pad mapping",
                  645, 0, getWidth() - 660, 24, Justification::centredLeft);
     if (folded)

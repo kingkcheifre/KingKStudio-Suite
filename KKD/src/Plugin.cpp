@@ -120,6 +120,7 @@ File root() {
 #include "BakedBank.h"
 #include "CrocellBank.h"
 #include "ProductionDSP.h"
+#include "ProductionV2.h"
 struct Library {
   MuldjordBank full;
   CrocellBank crocell;
@@ -263,6 +264,7 @@ struct Engine : AudioProcessor {
   MicInput inputs[16];
   bool productionRevision=true;
   bool approvedProduction=true;
+  bool productionV2=true;
   bool metalShells=true;
   bool crocellKit=false;
   bool restoreNakedAfterRaw=false;
@@ -271,6 +273,12 @@ struct Engine : AudioProcessor {
     return nativeKit&&!crocellKit&&approvedProduction&&productionRevision&&p>0&&p<8&&lib->baked[p].ready;
   }
   DrumProduction::StripDSP production[32];
+  bool productionLive[32]{}, productionDirty[32]{};
+  float micWeights[16][2]{}, bakedMicWeights[16][2]{}, productionWeights[20][16][2]{};
+  MicInput cachedInputs[16];
+  bool micWeightsValid=false, cachedProduction=false, cachedNative=false;
+  double mixCoefficientRate=0;
+  float mixLp=0,mixHp=0,mixRelease=0,mixFast=0;
   DrumProduction::MasterDSP productionMaster;
   Reverb ambience;
   void prepareRoom(double sampleRate){
@@ -324,7 +332,7 @@ struct Engine : AudioProcessor {
     }
     restoreNakedAfterRaw=false;
     nativeKit=bank!=0;metalShells=bank==2;crocellKit=bank==3;
-    if(nativeKit&&profile>=0){
+    if((nativeKit||productionV2)&&profile>=0){
       applyMixer(profile);
       if(bank!=0 && oldNative){
         for(int i=0;i<32;++i){
@@ -340,6 +348,7 @@ struct Engine : AudioProcessor {
   }
   Strip mix[32];
   std::atomic<int> mixReady{-1}; // legacy kits retain their exact processing
+  bool bakedModeFor(int index) const noexcept {return nativeKit&&!crocellKit&&approvedProduction&&productionRevision&&index>0&&lib->baked[index].ready;}
   void applyMixer(int index){
     if(!isPositiveAndBelow(index,int(std::size(drumMixes))))return;
     const auto& style=drumMixes[index];
@@ -444,10 +453,30 @@ struct Engine : AudioProcessor {
       for(int i:{16,17})mix[i].p[Gain]-=3.5f;
       if(nativeKit)mix[12].p[Gain]-=3.5f;
     }
+    if(productionV2){
+      const auto& bank=DrumCalibration::banks[bankIndex()];
+      for(int i=0;i<20;++i){
+        auto p=mix[i].p;
+        p[Gain]=jlimit(lo[Gain],hi[Gain],p[Gain]+DrumCalibration::trim(bank,DrumCalibration::family(i)));
+        if(index==0){p[Low]=p[Air]=p[Comp]=p[Punch]=p[Drive]=0;continue;}
+        if(bakedModeFor(index)){
+          const auto& v=i<2?style.kick:i<5?style.snare:DrumCalibration::family(i)==2?style.tom:style.cymbal;
+          p[Low]=v.low*.30f;p[Air]=v.air*.30f;p[Comp]=v.comp*.24f;
+          p[Punch]=v.attack*.22f;p[Drive]=v.drive*.18f;
+        }
+      }
+      mix[20].p[Gain]=jlimit(lo[Gain],hi[Gain],mix[20].p[Gain]+bank.oh);
+      mix[21].p[Gain]=jlimit(lo[Gain],hi[Gain],mix[21].p[Gain]+bank.room);
+      mix[22].p[Gain]=jlimit(lo[Gain],hi[Gain],mix[22].p[Gain]+bank.master+(nativeKit&&!crocellKit&&index>0&&lib->baked[index].ready?7.f:0.f));
+      if(index>0){
+        mix[22].p[Comp]=style.roomComp*.25f;
+        mix[22].p[Punch]=.035f;mix[22].p[Drive]=style.roomComp*.09f;
+      }else mix[22].p[Comp]=mix[22].p[Punch]=mix[22].p[Drive]=0;
+    }
     mixReady=index;
   }
   void selectMix(int index){
-    {const ScopedLock lock(getCallbackLock());productionRevision=true;approvedProduction=true;if(index==0 && metalShells){restoreNakedAfterRaw=true;metalShells=false;}else if(index>0 && restoreNakedAfterRaw){metalShells=lib->metalReady;restoreNakedAfterRaw=false;}applyMixer(index);}
+    {const ScopedLock lock(getCallbackLock());productionRevision=true;approvedProduction=true;productionV2=true;if(index==0 && metalShells){restoreNakedAfterRaw=true;metalShells=false;}else if(index>0 && restoreNakedAfterRaw){metalShells=lib->metalReady;restoreNakedAfterRaw=false;}applyMixer(index);}
     updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
   }
   std::atomic<float> meters[32]{}, flash[24]{};
@@ -537,7 +566,7 @@ struct Engine : AudioProcessor {
     mapping(0);
     reseed();
     factory(0);
-    if(nativeKit)applyMixer(7);
+    if(nativeKit||productionV2)applyMixer(7);
     pattern = 121;
   }
   void mapping(int m) {
@@ -679,6 +708,7 @@ struct Engine : AudioProcessor {
       v.sample = nullptr;
     ambience.reset();
     for(auto& d:production)d.reset();
+    std::fill_n(productionLive,32,false);std::fill_n(productionDirty,32,false);
     productionMaster.reset();
     std::fill_n(busLow,26,0.f);std::fill_n(busSmooth,26,0.f);
     for(auto& peak:inputPeak)peak=0;
@@ -757,12 +787,30 @@ struct Engine : AudioProcessor {
         if (a.pos > v->pos)
           v = &a;
       }
+      // Source calibration compensates for the recording banks' different
+      // capture levels before the user-adjustable strip and shared buses.
+      float sourceTrim=0.f;
+      if(productionV2){
+        int family=DrumCalibration::family(id);
+        if(s->crocell){
+          constexpr float trims[]={8.f,10.f,7.f,22.f,19.f};
+          sourceTrim=trims[family];
+        }else if(s->metalMic){
+          constexpr float trims[]={8.f,9.f,7.f,0.f,0.f};
+          sourceTrim=trims[family];
+        }else if(!nativeKit){
+          constexpr float trims[]={4.f,4.f,5.f,14.f,14.f};
+          sourceTrim=trims[family];
+        }else if(id==19&&!s->baked){
+          sourceTrim=8.f;
+        }
+      }
       *v = {s,
             double(mix[id].start) * (s->length() - 2),
             speed * s->rate / sr,
             id,
             mic,
-            amp * weight,
+            amp * weight * Decibels::decibelsToGain(sourceTrim),
             1,
             false};
       v->delay=delaySamples;
@@ -853,7 +901,7 @@ struct Engine : AudioProcessor {
       for (int m = 0; m < 3; m++) {
         if (explicitMic[m])
           continue;
-        bool carry = m == 1 && !lib->s[id][variant][0] && mix[id].bus && !stereoOnly && separate;
+        bool carry = !productionV2 && m == 1 && !lib->s[id][variant][0] && mix[id].bus && !stereoOnly && separate;
         add(lib->s[id][variant][m].get(), carry ? 0 : m,
             carry                 ? p[OH]
             : id == 2 && kit == 2 ? .42f
@@ -915,7 +963,16 @@ struct Engine : AudioProcessor {
   }
   void render(int begin, int end) {
     pedalAge=jmax(0,pedalAge-(end-begin));
-    float weights[16][2]{}, bakedWeights[16][2]{}, peaks[16]{};
+    float (&weights)[16][2]=micWeights, (&bakedWeights)[16][2]=bakedMicWeights;
+    float (&voiceWeights)[20][16][2]=productionWeights;
+    float peaks[16]{};
+    const bool produced=nativeKit && productionRevision && mixReady>=0;
+    bool changed=!micWeightsValid||cachedProduction!=produced||cachedNative!=nativeKit;
+    for(int i=0;i<16&&!changed;++i){auto& a=inputs[i];auto& b=cachedInputs[i];
+      changed=a.db!=b.db||a.pan!=b.pan||a.mute!=b.mute||a.solo!=b.solo||a.invert!=b.invert;}
+    if(changed){
+      std::copy_n(inputs,16,cachedInputs);cachedProduction=produced;cachedNative=nativeKit;micWeightsValid=true;
+      std::fill_n(&weights[0][0],32,0.f);std::fill_n(&bakedWeights[0][0],32,0.f);
     if(nativeKit){
       bool anySolo=false;
       for(auto& m:inputs) anySolo |= m.solo;
@@ -932,10 +989,10 @@ struct Engine : AudioProcessor {
         bakedWeights[i][1]=bg*jmin(1.f,1+pan);
       }
     }
-    float voiceWeights[20][16][2]{};
-    if(nativeKit && productionRevision && mixReady>=0)
+    if(produced)
       for(int id=0;id<20;++id)for(int m=0;m<16;++m)for(int c=0;c<2;++c)
         voiceWeights[id][m][c]=weights[m][c]*DrumProduction::micWeight(id,m);
+    }
     for (auto &v : voices)
       if (v.sample) {
         auto &s = *v.sample;
@@ -1042,7 +1099,12 @@ struct Engine : AudioProcessor {
       solo |= mix[i].solo;
     for (int i = 20; i <= 21; i++)
       ms |= mix[i].solo;
-    float lp = 1 - std::exp(-1256.f / float(sr)), hp = 1 - std::exp(-30160.f / float(sr));
+    if(mixCoefficientRate!=sr){
+      mixCoefficientRate=sr;
+      mixLp=1-std::exp(-1256.f/float(sr));mixHp=1-std::exp(-30160.f/float(sr));
+      mixRelease=std::exp(-1.f/float(.09*sr));mixFast=std::exp(-1.f/float(.006*sr));
+    }
+    const float lp=mixLp,hp=mixHp;
     bool gs = false;
     for (int j = 24; j < 24 + groups; j++)
       gs |= mix[j].solo;
@@ -1066,8 +1128,11 @@ struct Engine : AudioProcessor {
         ambience.processStereo(scratch.getWritePointer(base),scratch.getWritePointer(base+1),n);
       }
       auto emptyPair=[&](int c){return scratch.getMagnitude(c,0,n)==0.f&&scratch.getMagnitude(c+1,0,n)==0.f;};
-      if(nativeKit&&productionRevision&&profile>=0&&!production[i].active())production[i].reset();
-      if(!(nativeKit&&i==22)&&!(nativeKit&&productionRevision&&profile>=0&&production[i].active())&&ch.env==0&&ch.fast==0&&ch.bass[0]==0&&ch.bass[1]==0&&ch.smooth[0]==0&&ch.smooth[1]==0&&
+      const bool usesProduction=(productionV2||nativeKit&&productionRevision)&&profile>=0;
+      if(usesProduction&&!productionLive[i]&&productionDirty[i]){
+        production[i].reset();productionDirty[i]=false;
+      }
+      if(!(nativeKit&&i==22)&&!(usesProduction&&productionLive[i])&&ch.env==0&&ch.fast==0&&ch.bass[0]==0&&ch.bass[1]==0&&ch.smooth[0]==0&&ch.smooth[1]==0&&
          emptyPair(base)&&(i>=20||(emptyPair(base+40)&&emptyPair(base+80)))){
         meters[i]=meters[i].load()*.94f;
         continue;
@@ -1081,21 +1146,24 @@ struct Engine : AudioProcessor {
       int dest = getChannelIndexInProcessBlockBuffer(false, bus, 0);
       float g = Decibels::decibelsToGain(p[Gain], -59.9f) * (ch.flip ? -1 : 1), peak = 0;
       float bass = Decibels::decibelsToGain(p[Low]) - 1, bright = Decibels::decibelsToGain(p[Air]) - 1;
-      float rel = std::exp(-1.f / float(.09 * sr)), fast = std::exp(-1.f / float(.006 * sr));
+      const float rel=mixRelease,fast=mixFast;
       auto tone=[&](float x,int c){
         ch.bass[c]+=lp*(x-ch.bass[c]);ch.smooth[c]+=hp*(x-ch.smooth[c]);
         return x+bass*ch.bass[c]+bright*(x-ch.smooth[c]);
       };
-      if(nativeKit && productionRevision && profile>=0 && (!bakedMode() || (metalShells&&lib->metalReady&&Library::metalIndex(i)>=0))) {
+      if(profile>=0 && (productionV2 || (nativeKit && productionRevision && (!bakedMode() || (metalShells&&lib->metalReady&&Library::metalIndex(i)>=0))))) {
         if(i==22) {
-          productionMaster.process(out,offset,n,sr,p,profile);
+          productionMaster.process(out,offset,n,sr,p,profile,productionV2);
           float peak=0;
           for(int c=0;c<out.getNumChannels();++c)peak=jmax(peak,out.getMagnitude(c,offset,n));
           meters[i]=jmax(peak,meters[i].load()*.94f);
           continue;
         }
         auto& dsp=production[i];
-        dsp.configure(DrumProduction::role(i),sr,p[Low],p[Air],profile);
+        int family=DrumCalibration::family(i);
+        int shape=i>=20?5:family==0?0:family==1?1:family==2?2:family==3?3:4;
+        float color=productionV2?(bakedMode()?DrumCalibration::banks[bankIndex()].color:1.f):1.f;
+        dsp.configure(productionV2?shape:DrumProduction::role(i),sr,p[Low],p[Air],profile,color);
         for(int k=0;k<n;++k) {
           float x[6]{};
           int count=i<20?6:2;
@@ -1103,7 +1171,8 @@ struct Engine : AudioProcessor {
           // Microphone sends occupy separate stereo pairs in the scratch buffer.
           if(i<20)for(int mic=1;mic<=2;++mic)for(int c=0;c<2;++c)
             x[mic*2+c]=scratch.getSample(base+mic*40+c,k);
-          dsp.process(x,count,g,p[Comp],p[Punch],p[Drive]);
+          if(productionV2&&profile==0){for(int c=0;c<count;++c)x[c]*=g;}
+          else dsp.process(x,count,g,p[Comp],p[Punch],p[Drive]);
           for(int c=0;c<2;++c) {
             float pan=jmin(1.f,1+(c?1:-1)*p[Pan]);
             float y=x[c]*pan;
@@ -1123,6 +1192,7 @@ struct Engine : AudioProcessor {
             }
           }
         }
+        productionDirty[i]=true;productionLive[i]=dsp.active();
         meters[i]=jmax(peak,meters[i].load()*.94f);
         continue;
       }
@@ -1572,6 +1642,7 @@ struct Engine : AudioProcessor {
     x->setAttribute("splashMapping",1);
     x->setAttribute("productionRevision",productionRevision);
     x->setAttribute("approvedProduction",approvedProduction);
+    x->setAttribute("productionV2",productionV2);
     x->setAttribute("metalShells",metalShells);
     x->setAttribute("crocellKit",crocellKit);
     x->setAttribute("sampleBank",bankIndex());
@@ -1694,6 +1765,7 @@ struct Engine : AudioProcessor {
     nativeKit=x.getBoolAttribute("muldjord3");
     productionRevision=x.getBoolAttribute("productionRevision",false);
     approvedProduction=x.getBoolAttribute("approvedProduction",false);
+    productionV2=x.getBoolAttribute("productionV2",false);
     metalShells=x.getBoolAttribute("metalShells",false);
     crocellKit=false;
     restoreNakedAfterRaw=x.getBoolAttribute("restoreNakedAfterRaw",false);

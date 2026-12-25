@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(KingKDrums VERSION 1.0.9 LANGUAGES C CXX)
+project(KingKDrums VERSION 1.0.10 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 if(MSVC)
  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -70,3 +70,11 @@ if(WIN32)
  target_sources(${PROJECT_NAME}_Standalone PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/SuiteStandalone.cpp")
 endif()
 
+
+# Offline installer utility. Restores verified FLAC stems to the existing mapped format.
+if(WIN32)
+ add_executable(KKDAssetTool src/AssetTool.cpp)
+ target_include_directories(KKDAssetTool PRIVATE "${juce_SOURCE_DIR}/modules")
+ target_compile_definitions(KKDAssetTool PRIVATE JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_USE_FLAC=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+ target_link_libraries(KKDAssetTool PRIVATE KingKDrums bcrypt)
+endif()

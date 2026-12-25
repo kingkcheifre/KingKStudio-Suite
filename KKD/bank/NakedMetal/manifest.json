@@ -1,0 +1,1089 @@
+{
+  "source": "https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums",
+  "author": "Wilkinson Audio",
+  "conversion": "kinwie",
+  "license": "CC BY 4.0",
+  "archiveSha256": "78201a1a9a7ba3596d49e2bfa88b76ed827ca5cdc95026666b6f88cd5100610b",
+  "recordings": [
+    {
+      "file": "0-0-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_10_one-FHW3.flac",
+      "sha256": "17a7bcc666344128b3f3370c9f388c5d257de62ed6cb8b76cb38ebbecaf12085"
+    },
+    {
+      "file": "0-0-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_10_one-H05H.flac",
+      "sha256": "75fd6631b313342f594b013893cf14e7ce3403361eba41d0ab0a69653b81edc5"
+    },
+    {
+      "file": "0-0-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_10_one-J072.flac",
+      "sha256": "491efaf8fbd7929d07eb36a73ed48591cffe04aaaa027324f0ec8f01967c6459"
+    },
+    {
+      "file": "0-0-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_10_four-OQJY.flac",
+      "sha256": "bd3da63dfbaa697af26bbe877818f241b6bca1b5ccfa8c7978fdfb70cf8ffc42"
+    },
+    {
+      "file": "0-0-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_10_four-L2KY.flac",
+      "sha256": "9f91fb4f31e86421f3bf003c7e0e26a0f9307a626d7ad78bb99d347babe30f5d"
+    },
+    {
+      "file": "0-0-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_10_four-9DB0.flac",
+      "sha256": "5ac37f0c9397418ddca05eef812377917c3922c223fdfd15425dc002e4e670d0"
+    },
+    {
+      "file": "0-0-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_10_seven-KO6C.flac",
+      "sha256": "3c632a3f8c92dfb6b66a3e063a54271fb11108c499460a0dcb19db29c34bc320"
+    },
+    {
+      "file": "0-0-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_10_seven-0F8N.flac",
+      "sha256": "6b28f0b1c253f4f693fb37bd3277b6db081b88f09aa1cb604f4675b571439886"
+    },
+    {
+      "file": "0-0-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_10_seven-CTUX.flac",
+      "sha256": "f9a719e8a67b6c88a40cb23a2a800913a685a7b71c75f58128ada577703822fb"
+    },
+    {
+      "file": "0-0-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_10_ten-Q9F0.flac",
+      "sha256": "d07649bccd7d46d4f922bf61826f98b085981250ef0b8eb99043c726b7bac88e"
+    },
+    {
+      "file": "0-0-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_10_ten-HIYF.flac",
+      "sha256": "d9d3bdbbeaf9da356c5816aa0734810986ea444d785e643b0860864e56e89213"
+    },
+    {
+      "file": "0-0-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_10_ten-CESV.flac",
+      "sha256": "5f55ae2d499e2dd65d95d6c43e04a023a2f171d8b26b52fc5d61046ca5b7ef89"
+    },
+    {
+      "file": "0-1-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_30_one-IULU.flac",
+      "sha256": "ea45a0acf23ea5f9946db686f620940595f9112e666793328e7de79c03d397b7"
+    },
+    {
+      "file": "0-1-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_30_one-YFZG.flac",
+      "sha256": "ec7400259842cc5512009fae9bea37fbdf0e97b4ded9d73018b4b49edbd3609c"
+    },
+    {
+      "file": "0-1-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_30_one-SWH3.flac",
+      "sha256": "e1213b9f45ab582f20c3d7090065b5f71b78eabd7b78ac533d45e73aff7f12a4"
+    },
+    {
+      "file": "0-1-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_30_four-Z8SX.flac",
+      "sha256": "fe3ef2880647b1d738cddce0c33cdc8176751eb6d0e951adf218421daaa35b0c"
+    },
+    {
+      "file": "0-1-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_30_four-7MPB.flac",
+      "sha256": "256e1286776d5f28a21a8f6113ce865f2fc649faa04a26145e61a258169d761e"
+    },
+    {
+      "file": "0-1-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_30_four-DIHA.flac",
+      "sha256": "446b05b9bc53016b05b493ee8d05190d9e5bb549ea7649514a9560f2db7be018"
+    },
+    {
+      "file": "0-1-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_30_seven-RY3Q.flac",
+      "sha256": "e60568d764ffb7207b4c9fd292d5cc802dd3451d302fae923ca981ccf5ecc3ae"
+    },
+    {
+      "file": "0-1-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_30_seven-M91W.flac",
+      "sha256": "aaccc737eec9e0e43bdfc02c12b3b2480dd8dfa95c50657c7621fbc790fcbdda"
+    },
+    {
+      "file": "0-1-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_30_seven-BL7W.flac",
+      "sha256": "22008196b3b68a337b2f9ea7441ec869d80f7febc54ac863b6bc0dd538da623a"
+    },
+    {
+      "file": "0-1-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_30_ten-5TG5.flac",
+      "sha256": "2c318475522f50d3e2f96831fbbcaa4539b5761d45855b2b4d9d31af81d9df99"
+    },
+    {
+      "file": "0-1-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_30_ten-LBRJ.flac",
+      "sha256": "cc3dc156e7fc207e3eb9814fef9a5ab864cfc1da80e4dc7f1e0493274749babc"
+    },
+    {
+      "file": "0-1-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_30_ten-X1JA.flac",
+      "sha256": "c11d01d288dd0e297dab4f29b7de319b0b7fcbd0ec6240213fcf6434ecf3552c"
+    },
+    {
+      "file": "0-2-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_50_one-6FQE.flac",
+      "sha256": "3b8ac1266cecc15ddc75cabeca768ae0ae85b90ddb4ca9d59fccdda8bd8d5917"
+    },
+    {
+      "file": "0-2-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_50_one-Q5Q2.flac",
+      "sha256": "332607cf352f05e11373828df477b66a56ef68b64c9b96767b8246bc67fbf7e8"
+    },
+    {
+      "file": "0-2-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_50_one-5AX8.flac",
+      "sha256": "cdac4bdf7a5c0da6eda78d40445dfce591cda39f06833e41041b8c501d7e6696"
+    },
+    {
+      "file": "0-2-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_50_four-YQU3.flac",
+      "sha256": "fb69086c7be88a1ec59e477c35386ea686339351ac2a11c233132a6ee60d7381"
+    },
+    {
+      "file": "0-2-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_50_four-T78L.flac",
+      "sha256": "92d95db3e914a70e75f6f61a6265166b1a21aab4e3911f908a1c6a91c3c1dec1"
+    },
+    {
+      "file": "0-2-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_50_four-YK5O.flac",
+      "sha256": "fbc9667bb393ce9f7701f9c834edbfea1e6af03c62843de6a120a20c87bffa7c"
+    },
+    {
+      "file": "0-2-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_50_seven-RNK2.flac",
+      "sha256": "f61a1f7bb85cb2f3c2eafa61e5bbc0b969c84547580b06f1ad02d5350115b6ee"
+    },
+    {
+      "file": "0-2-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_50_seven-KJDZ.flac",
+      "sha256": "73cc410b433e32994f3b706eef6364c1130ecfa5d0621100a3b378c75b8d53e9"
+    },
+    {
+      "file": "0-2-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_50_seven-7QP4.flac",
+      "sha256": "308e2c6e9237602012d010d8efee247c25a5b2b0fd168f921b3bd14e868b4b8c"
+    },
+    {
+      "file": "0-2-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_50_ten-HTGY.flac",
+      "sha256": "151563c77481aed7c94df944a56c3e519212130cd2f37d42309982b7cc548bc2"
+    },
+    {
+      "file": "0-2-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_50_ten-05V4.flac",
+      "sha256": "3a41b150e10c649b5ec8c59f740305597b79cf2e1d544e477ad26640f7153d55"
+    },
+    {
+      "file": "0-2-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_50_ten-FGUE.flac",
+      "sha256": "c0b514d3290864f92094bc3871827b21bc48a18da8f0dd821ca35843e071e183"
+    },
+    {
+      "file": "2-0-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_10_one-NDOX.flac",
+      "sha256": "daf681d1305d969805ddfd586134621aaa40fe4e51456e1587e6d8bc4cfaa62f"
+    },
+    {
+      "file": "2-0-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_10_one-UD4F.flac",
+      "sha256": "47d97696c36e9ab83e598a7092bbd0bde4c65c10b7913af279eb0a5d4afd66cc"
+    },
+    {
+      "file": "2-0-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_10_one-PSJF.flac",
+      "sha256": "953a2bda14c409090902d3eeecbb3bde9c6ff2cd699d0b74f20a58c7ec70cdcf"
+    },
+    {
+      "file": "2-0-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_10_four-PIVO.flac",
+      "sha256": "e9b6d7461ae4c9a000c20c8b23effade522af44f20ea3baf7cc7542e5962cc46"
+    },
+    {
+      "file": "2-0-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_10_four-727O.flac",
+      "sha256": "e1b2466aab8cc14119a45252e1ef249de456c3913e3bebe73770f7f26e11d602"
+    },
+    {
+      "file": "2-0-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_10_four-CHGD.flac",
+      "sha256": "ed1c181fa780731273e35bd762f20a401f7c4869b0f5d4acef9f40fc9403b4a6"
+    },
+    {
+      "file": "2-0-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_10_seven-8ECE.flac",
+      "sha256": "7b8efb2212cdd7a3a64630b8f1269391b2c33ef2dbc1cfe449a91f125b469cfe"
+    },
+    {
+      "file": "2-0-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_10_seven-8TCF.flac",
+      "sha256": "4f885aab72a20849694d77032c08dca9411a72341ebcc8577cadc2adfcaa1922"
+    },
+    {
+      "file": "2-0-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_10_seven-CT28.flac",
+      "sha256": "13b23bc6120b8e15f9ce881482d8ca15215b92c9fc448eca5b386384abad0c2b"
+    },
+    {
+      "file": "2-0-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_10_ten-XGQ1.flac",
+      "sha256": "7ff19656a629794a7ea6a1d33519a5e35883c06968ad8c4ac470048ece8875f6"
+    },
+    {
+      "file": "2-0-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_10_ten-9OEA.flac",
+      "sha256": "bf6db80c7f9d03bf46b640e017347bb9f2ebd0150bfc256ffb7203df5752cf76"
+    },
+    {
+      "file": "2-0-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_10_ten-5DXT.flac",
+      "sha256": "7223196e60cf8304fa0f3b86c2636f9a48b937216d2ab20ad174b7d6ac4d2015"
+    },
+    {
+      "file": "2-1-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_30_one-D1ZY.flac",
+      "sha256": "e62777a8f80c0cdc8f1e4be2d5578a987aca9ea749f073ae669b1241a3a5f2c6"
+    },
+    {
+      "file": "2-1-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_30_one-YSQC.flac",
+      "sha256": "0817feb7250b0f154f13953766dc627927f614e32e60881489ed579fbea80ccd"
+    },
+    {
+      "file": "2-1-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_30_one-NL00.flac",
+      "sha256": "a666d2608c704408948e110ed6472f9af6a4f2d3f22a34f96150fcfd5bc231dd"
+    },
+    {
+      "file": "2-1-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_30_four-DAKO.flac",
+      "sha256": "56dd8abe8cfa1d7f686e84e80caefb17bb4b2adeea1d0832c7471dd829663054"
+    },
+    {
+      "file": "2-1-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_30_four-XXXF.flac",
+      "sha256": "e37f31e8094ddc7c43bc310a24b68eb39db51070aeb587e7d94b9ae9a3a8591d"
+    },
+    {
+      "file": "2-1-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_30_four-O764.flac",
+      "sha256": "e99a3bd013c54ac508080e8ce00971ff0472b23c290cb6dc52ba7450e4e27e53"
+    },
+    {
+      "file": "2-1-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_30_seven-NZAU.flac",
+      "sha256": "a9b3ace870d71e61f2213a1735d0906f41dff0220a0df6b652f3b7a6e5ad6c1e"
+    },
+    {
+      "file": "2-1-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_30_seven-0LJR.flac",
+      "sha256": "7c253a2db10023180c1f4473e2f935b2e4d4aa539ece21ab1fa9c211a7ae972d"
+    },
+    {
+      "file": "2-1-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_30_seven-B6GG.flac",
+      "sha256": "95f87133902e4489088dab254c752d0d5b394d8a24d50893e29c277996fd071e"
+    },
+    {
+      "file": "2-1-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_30_ten-QNJE.flac",
+      "sha256": "f7c97cbd217b160d1359fc76c054bca3df9f5f0a44844ebfa290a3921927c985"
+    },
+    {
+      "file": "2-1-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_30_ten-TC2U.flac",
+      "sha256": "6884139552bbd01ee3058c8c1352d4ab504730c7896c3df25afbabeb13b41559"
+    },
+    {
+      "file": "2-1-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_30_ten-QUY2.flac",
+      "sha256": "fc94d21ae0095e95be88280df752a86ea2ffd2845d39df54bca4f38197442435"
+    },
+    {
+      "file": "2-2-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_50_one-TPAQ.flac",
+      "sha256": "96c3473b94d2e30f40d9132b1d54d50ca1b3e4c319a230bdeca4463e02931a97"
+    },
+    {
+      "file": "2-2-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_50_one-QGEQ.flac",
+      "sha256": "fc5722a3aac57d6af43cb3904b1bc42fdf1e71f22c91567cfe4639988de2b859"
+    },
+    {
+      "file": "2-2-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_50_one-8FHS.flac",
+      "sha256": "577ab785b1bea0a7166e2455bf2fa2db139ce5ee6e83e266d2fc08d82c6df2b7"
+    },
+    {
+      "file": "2-2-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_50_four-QKDS.flac",
+      "sha256": "24843d7479f1679f853bfaf8df403e343ea7d1ef7b97e9c0e6165f83d26613ba"
+    },
+    {
+      "file": "2-2-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_50_four-HBC8.flac",
+      "sha256": "c5bbcdc439183d40759df68c199c7a9ad538c699a32c654869505f58bc819659"
+    },
+    {
+      "file": "2-2-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_50_four-1V7R.flac",
+      "sha256": "e2af8ae9d9230e482705f45cc59a3b91c89a41e1d4d17e71b0ae927849f9d823"
+    },
+    {
+      "file": "2-2-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_50_seven-TN1G.flac",
+      "sha256": "7cd7aaeb9d5bbe0da33b8872ce9523c952ca9371039e6f65d2b7f0e5723271ac"
+    },
+    {
+      "file": "2-2-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_50_seven-JBP6.flac",
+      "sha256": "2c2966789f49fe3417348df8e2111c26e662fa41af7a5236b128f2c061aa7adb"
+    },
+    {
+      "file": "2-2-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_50_seven-I8Z6.flac",
+      "sha256": "dcc77e50bd8c27425282a163cdbd79f20fa3debb2f4e9a237175bb2136898e44"
+    },
+    {
+      "file": "2-2-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_Black_D2_50_ten-3PPA.flac",
+      "sha256": "33a06cfddbfef9643f14c91a24f07c7036d1a55c9e3951a5a773aec9cdcc541c"
+    },
+    {
+      "file": "2-2-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_Black_D2_50_ten-CFUH.flac",
+      "sha256": "7cca48557b774dcccc78c318babcadb841809ab9991139363089a98d7d5187c4"
+    },
+    {
+      "file": "2-2-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_Black_D2_50_ten-FIGG.flac",
+      "sha256": "6ad646096180eecc3c0b7c41f2ef50df4972343b80523f06ad150b3a1a40ef0c"
+    },
+    {
+      "file": "9-0-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_one-NU9V.flac",
+      "sha256": "69f4b8e2228ddceb912bfa8cdd15c9725244b86ae43811ff00e5fff67ac70dbf"
+    },
+    {
+      "file": "9-0-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_one-K58E.flac",
+      "sha256": "85a2b40085375e7019c5b63b0acae8c2f7e0104b15dd320bdd4d63c2dc928720"
+    },
+    {
+      "file": "9-0-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_one-ZRZJ.flac",
+      "sha256": "070a3b1b4dad8c2e251216892b82d0f81505aa070c0ced3f8427513d13dffa4b"
+    },
+    {
+      "file": "9-0-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_four-3TZV.flac",
+      "sha256": "e1559000b54d422d1dcee6f79f82f185feeecfa5697a09c31e41809d7dd9ba85"
+    },
+    {
+      "file": "9-0-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_four-ZRRT.flac",
+      "sha256": "bdedcb43a3cc4bd2a08654c4fd7f7a111eb556f7ea45835e11c9e74ac47a2572"
+    },
+    {
+      "file": "9-0-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_four-Q01R.flac",
+      "sha256": "3d7ba4e8dec2071b44c1ba4f81129e4fdb4bd6bc9844f1ac37c4e781e8655c21"
+    },
+    {
+      "file": "9-0-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_seven-5R18.flac",
+      "sha256": "c4c10c08dd6499509d693faffd4cbc4057df018698ddc397df28f62148d4945f"
+    },
+    {
+      "file": "9-0-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_seven-LOHI.flac",
+      "sha256": "26a1c4ce0914c12a9e93a3f369d34d55efd577c62523181f2d05d6d6f0019a36"
+    },
+    {
+      "file": "9-0-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_seven-IVZU.flac",
+      "sha256": "9a4c877f838c7cd298bd6ec324dfce11c99d6ed34f97ff83a4968e1e1ce80629"
+    },
+    {
+      "file": "9-0-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_ten-ZFVJ.flac",
+      "sha256": "eb17f4e73291ab32f52021b9b2bff4ac0f770cc04f0ee7b4085e8ce65c8fcb05"
+    },
+    {
+      "file": "9-0-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_ten-4GFD.flac",
+      "sha256": "f725e15afa5d1565777312f0d91c204e5e0de78740981423c065a46b314ca765"
+    },
+    {
+      "file": "9-0-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_ten-BM94.flac",
+      "sha256": "7c170321b7f1dc6cb5729524766d66fe1f3eaf6d90b136697db3546c3f2be31f"
+    },
+    {
+      "file": "9-1-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_one-SPLR.flac",
+      "sha256": "97b4e06bda132ed17556302eaa7592ceafc98718414e97cd93874a9edf3f4acf"
+    },
+    {
+      "file": "9-1-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_one-SCPM.flac",
+      "sha256": "794418965e81633e2492edb50f391f23255d8178d78e96cf381a4d46f1b782bf"
+    },
+    {
+      "file": "9-1-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_one-ESF6.flac",
+      "sha256": "2a14b983120d151960e929d44d6c175c0635eefc94b3af7d365b143e820cc214"
+    },
+    {
+      "file": "9-1-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_four-I15A.flac",
+      "sha256": "4a1e02ab769013a4d1d9ace414dec0aa6adcff9ca2621c65ec779c51864c457c"
+    },
+    {
+      "file": "9-1-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_four-RA40.flac",
+      "sha256": "8a57cacac62c4e56d1493f171098255989cc52725aa2019ff0ea937f1c8a1b73"
+    },
+    {
+      "file": "9-1-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_four-B5JL.flac",
+      "sha256": "62dc86a3dd6a748a9e67fcf1cfa90f143228c4e9f075548e8d995be0fa73be99"
+    },
+    {
+      "file": "9-1-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_seven-0GH3.flac",
+      "sha256": "3c66832b6267b8a40ec17d2ffec9f8203bcab1133eb48917c0f52cb5078f78a7"
+    },
+    {
+      "file": "9-1-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_seven-88FT.flac",
+      "sha256": "a8f86e27a5645f13eb6862cb883ef9d0abce3514d98644afc544b79f176817ea"
+    },
+    {
+      "file": "9-1-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_seven-ZMGJ.flac",
+      "sha256": "5b1d72d4476f83f720d30d629ccb32cf4acdb8ade7caef243f87199ec381f8f7"
+    },
+    {
+      "file": "9-1-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_ten-A66G.flac",
+      "sha256": "6ed68959a879487656a0c019947bbf5afc3dd82053c00aa7183575c0dca9d0a8"
+    },
+    {
+      "file": "9-1-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_ten-RO2K.flac",
+      "sha256": "c18d035529ee25bfee499447173340fce096781a45bb1eb6babbba95c3973308"
+    },
+    {
+      "file": "9-1-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_ten-DB9Z.flac",
+      "sha256": "925bf83c94ca7280b0525ab9a20901362224eb23474d915e11cbc1cf4b7692d8"
+    },
+    {
+      "file": "9-2-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_one-XPRP.flac",
+      "sha256": "4e3b5ae503b985380c7920c5e9ec659e5a3a65d6cf36de8e21ba6b689078ba51"
+    },
+    {
+      "file": "9-2-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_one-E1OL.flac",
+      "sha256": "b4fd27799a09e2b3cf9171cb73c80e4eca42a0b380542a354f48c91bc87d070c"
+    },
+    {
+      "file": "9-2-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_one-1PQO.flac",
+      "sha256": "7aaf62d498eb904d14b61f9d0e8b9db16dc29cfbb2a314c9cc27eeb19fc10f2c"
+    },
+    {
+      "file": "9-2-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_four-UIXW.flac",
+      "sha256": "3442f8b82ac973335ea3921afe8c4aa26a2a81f38c38d009779ce48802229244"
+    },
+    {
+      "file": "9-2-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_four-SA65.flac",
+      "sha256": "167da5bd85d2a4972f6be471938ac5e700f3dcce89547043644042eb5fdd9a0e"
+    },
+    {
+      "file": "9-2-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_four-P287.flac",
+      "sha256": "9d06747b82dfc4b671f9b604356a5a92113ed2a6fd0a12780fa5977794c63b43"
+    },
+    {
+      "file": "9-2-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_seven-9XX5.flac",
+      "sha256": "9fbcdfeebbfd2d4f2877b44191e5ba9468ea64cffd27d1c5c3b17ce9c2618ceb"
+    },
+    {
+      "file": "9-2-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_seven-YV8N.flac",
+      "sha256": "961ff71e05493119bc35042dc3581ca2d28f5321b9fdb6e8158318fb038ed19f"
+    },
+    {
+      "file": "9-2-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_seven-511I.flac",
+      "sha256": "0922bde52d8fbc3b74c229c180f1e5fd8b4b470be4b0168daff510d16344f5aa"
+    },
+    {
+      "file": "9-2-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_ten-HOOB.flac",
+      "sha256": "36668abee981b4ee40b352bfd8b4abbfc3aa0c82edfafac23ea311fb8a8fb0fc"
+    },
+    {
+      "file": "9-2-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_ten-TNR3.flac",
+      "sha256": "b01394ad37d129e50ce839df4392473b2831e0a4fe6932f3c81694aca327644d"
+    },
+    {
+      "file": "9-2-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_ten-YHOS.flac",
+      "sha256": "65fe3581e4232d75a913fb8cfd7fa1773914db5ccbd85a8e03443d109b027173"
+    },
+    {
+      "file": "10-0-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_one-NHRO.flac",
+      "sha256": "87869e26c72101af09e29c0859afc6b1d53dd840c9040f32803a8429f32a24b4"
+    },
+    {
+      "file": "10-0-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_one-C75T.flac",
+      "sha256": "7d0b13910055653a7e4d23712c30e31ec29781800445458c6eefe921fbcc9611"
+    },
+    {
+      "file": "10-0-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_one-O1YY.flac",
+      "sha256": "1c559ba7f97ec9e08ec93355d999909af8c252cbe1fe030bca84472c57d079ea"
+    },
+    {
+      "file": "10-0-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_four-Y0VH.flac",
+      "sha256": "c2bc547545e538ec878cef9154beda53a9273953944c0c5c95b881143f0cc58a"
+    },
+    {
+      "file": "10-0-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_four-Q6AT.flac",
+      "sha256": "93a389636ce67e171012898c7ec21963cbe1d07dc702b82b8fc68343e06da63f"
+    },
+    {
+      "file": "10-0-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_four-1EXN.flac",
+      "sha256": "bb4339056248038937fea021ca0dc49e5c3b7e5e7d80ce12fffd4290d374d2a8"
+    },
+    {
+      "file": "10-0-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_seven-3I7F.flac",
+      "sha256": "72685f0b252cd9790494b18b89b2d219bd39389e335bf44a0da3cb6a712e9ffb"
+    },
+    {
+      "file": "10-0-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_seven-ALYI.flac",
+      "sha256": "5971bf21044137c7ac50ad770a785211a64245edc484952d1521abe9eb175090"
+    },
+    {
+      "file": "10-0-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_seven-IW3X.flac",
+      "sha256": "2021156c4135bcad0194b41f375516f31391f89d2289d2407f737336659550aa"
+    },
+    {
+      "file": "10-0-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_ten-HUJ7.flac",
+      "sha256": "61c0ab68fb172478fc1be3e66258bfa74be8dd526c99f3f5a39fa142d7e878a3"
+    },
+    {
+      "file": "10-0-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_ten-Y72T.flac",
+      "sha256": "dcba8a01eed6e857e3cafd3341d1bc5dbe939194bf072137adc7bc193cc19526"
+    },
+    {
+      "file": "10-0-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_ten-1QFI.flac",
+      "sha256": "546e4e6e385b3e0f982b9a960e650e63ad3b7bb917185d5c60fd928de056cd4b"
+    },
+    {
+      "file": "10-1-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_one-P2LC.flac",
+      "sha256": "52b99fffb7814e854dfd9c84160cf4c092184740a387b72dc455b313008066c0"
+    },
+    {
+      "file": "10-1-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_one-6XRU.flac",
+      "sha256": "fd3e979a8215e5b03770e78054486efd95cf3b4fda5969731ba06c918be17c9d"
+    },
+    {
+      "file": "10-1-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_one-YJUC.flac",
+      "sha256": "c2dd0c0d892679bd5b2c42a583abfe3c59409c42cc5ab645f9c88baea6967cc9"
+    },
+    {
+      "file": "10-1-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_four-ORER.flac",
+      "sha256": "8dcc46a8f555225a09208c3d10c10b87a11a8d3222e63c95bf61430e9a1bbbfa"
+    },
+    {
+      "file": "10-1-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_four-17FY.flac",
+      "sha256": "13d17dd519619461e3508f4cb7a048b6c5f74f029e9c1dcf1ddca691dc45f6f4"
+    },
+    {
+      "file": "10-1-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_four-GL6B.flac",
+      "sha256": "1203fd1f43d27eaadc6bb9ebe7189ddca4603232f2566bb16eaedc92b8642cc1"
+    },
+    {
+      "file": "10-1-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_seven-BHZT.flac",
+      "sha256": "0c9eecd3ee806df6b61665a6e4715e28e500ab90fe49f64c1bc1d2fe2624e1f2"
+    },
+    {
+      "file": "10-1-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_seven-59CL.flac",
+      "sha256": "d5dc047a4862dfbd97a8326b8808c2c6a365a48c83ba028162e2cf8e059217c2"
+    },
+    {
+      "file": "10-1-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_seven-VSZS.flac",
+      "sha256": "0a2ece288a1d6ef5e84a7be0bd6782f0d631ec6a2ff3db5de59ecd283c4ee72b"
+    },
+    {
+      "file": "10-1-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_ten-4E5P.flac",
+      "sha256": "3e62bc68c45ea31f82ef846d60fbe2f1f3c71c17bc570f48e569ae52033af50a"
+    },
+    {
+      "file": "10-1-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_ten-U4AV.flac",
+      "sha256": "f8ba2bfafe66ddb51da98652dd14cad3f13c271a77356f27296fcc2e3957879f"
+    },
+    {
+      "file": "10-1-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_ten-9PI4.flac",
+      "sha256": "c29a238909171b034426e52580805faeb377dd28e9a68d4ab47ef3cd19c5b3f5"
+    },
+    {
+      "file": "10-2-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_one-LMST.flac",
+      "sha256": "ce0deba73321ec8cb631dc620afe2429b0242bbb02466ccd6a0fd73ca13b5c66"
+    },
+    {
+      "file": "10-2-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_one-G8NW.flac",
+      "sha256": "b47d23ecf34dd81fa08075451b414d2a20eb56056d5bd235f1a9673cb47e4512"
+    },
+    {
+      "file": "10-2-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_one-JL9H.flac",
+      "sha256": "8b6fbbeb9c0386c083b2df84be93ceec5e2a3089eef2f806685e62fc2adbb2bc"
+    },
+    {
+      "file": "10-2-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_four-9YCY.flac",
+      "sha256": "fdcb7084764c1c54357a60304af1f0ab1dcf1beea462e93c9700a768a9518509"
+    },
+    {
+      "file": "10-2-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_four-2SNS.flac",
+      "sha256": "fdfd68f62c0d71799559c2072a05d4e82db02f117ddf3bb943d4c8fba99ef5d4"
+    },
+    {
+      "file": "10-2-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_four-4S61.flac",
+      "sha256": "761416d3fe7162b90625301fc84eeed914c6f5138cb9c7497c98b4cc0c9d4de4"
+    },
+    {
+      "file": "10-2-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_seven-Y5QW.flac",
+      "sha256": "55234fd35599127f1797b406e8c857d3bca0c315a41cf80f7ef744a66431e43e"
+    },
+    {
+      "file": "10-2-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_seven-0TEJ.flac",
+      "sha256": "afba440c8b35f5383cb67cbc8796b4b3ff1a4e50acca9a72c589818da462161c"
+    },
+    {
+      "file": "10-2-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_seven-OJXT.flac",
+      "sha256": "10878eb109bb29327212354ff0592b17d53cd283177c96bca31fc838c102f50e"
+    },
+    {
+      "file": "10-2-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_ten-KM5X.flac",
+      "sha256": "2cc35aa7aec555d8387d66781976b4b5b7cb4cc554290cd5efb68a099e08a7cc"
+    },
+    {
+      "file": "10-2-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_ten-8O5F.flac",
+      "sha256": "4c615a2d3042ec9b5281b965d973d49f578a2bc58e8a7215de15b4cbeaf9857b"
+    },
+    {
+      "file": "10-2-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_ten-QDDP.flac",
+      "sha256": "d49c653ea84abaa7b74041da05587ddb44f0692cae02343f0d34788afe98e85d"
+    },
+    {
+      "file": "11-0-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_one-ZNU9.flac",
+      "sha256": "991837fe438c6e802e61d795bb57ddd92d211ba0631d27b234fa306c2a0495a9"
+    },
+    {
+      "file": "11-0-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_one-9AG1.flac",
+      "sha256": "bb7d3b9cddd6945f74b3d9f1adc68afa2d654cf145f4413cb4249f5c57c5f4a9"
+    },
+    {
+      "file": "11-0-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_one-A8UW.flac",
+      "sha256": "4647794fbd94776f352323858c90de174192e133d3b8f93f96d30110092f385d"
+    },
+    {
+      "file": "11-0-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_four-2S1B.flac",
+      "sha256": "cc09f2d1d781afc3e9259c5255438ec723597051838931f0aaf34e39094bad8f"
+    },
+    {
+      "file": "11-0-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_four-ETB0.flac",
+      "sha256": "eeb2b6e6948db73fedd4fb4f557fd0b90f012c73df28514bae043b7632e7b7e2"
+    },
+    {
+      "file": "11-0-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_four-0GZ4.flac",
+      "sha256": "867aa302388f935fc1511e11aa55179ed9e6b60c04c6575a09106b0623316b9f"
+    },
+    {
+      "file": "11-0-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_seven-I4RR.flac",
+      "sha256": "dd5ac6d53efc8a14907967636c23bf9c2dc2184758633a02cd054b9fe66d1333"
+    },
+    {
+      "file": "11-0-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_seven-3SIU.flac",
+      "sha256": "67e058926702c3ab61a40afc421139f4559c1f347820edb0f488db7181285ea5"
+    },
+    {
+      "file": "11-0-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_seven-05WM.flac",
+      "sha256": "22c75c6774527ca668324e88b3523c36f271fee506b10fbdcf22c6bee185664a"
+    },
+    {
+      "file": "11-0-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_ten-MAVH.flac",
+      "sha256": "2c864364c6c025d76b918ad333418bd62ca8675a429992974fd5d308c5c7d6eb"
+    },
+    {
+      "file": "11-0-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_ten-NWSC.flac",
+      "sha256": "bfaeb5035d576f2c64baf405bd999d371d2fc6c2b1998341c782de96ddd049e6"
+    },
+    {
+      "file": "11-0-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_ten-SVPU.flac",
+      "sha256": "851b5cb8db2c213f24c6e53d621a93a760a4b9d9cb2b93c17035a87daf30f163"
+    },
+    {
+      "file": "11-1-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_one-UKXC.flac",
+      "sha256": "edaabdb990345798a86b7e5f28c73e04f90a4d914ab2b0a05de73f8cbe493a3f"
+    },
+    {
+      "file": "11-1-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_seven-OJXT.flac",
+      "sha256": "10878eb109bb29327212354ff0592b17d53cd283177c96bca31fc838c102f50e"
+    },
+    {
+      "file": "11-1-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_one-H55B.flac",
+      "sha256": "81a443308b9a4edeac2f1304b4cf5b08e323c6d4931250713b335d34da4b4716"
+    },
+    {
+      "file": "11-1-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_four-MSPB.flac",
+      "sha256": "539fae9f8cb562a07b9bfbb0fe523bd4994ea9401e33186814dd4c221ebb86af"
+    },
+    {
+      "file": "11-1-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_four-BW5M.flac",
+      "sha256": "8211dfe3da0cf1a1bd66e3dc497247778f7c62d0c53eefbb3e6d8661a680d3d0"
+    },
+    {
+      "file": "11-1-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_four-3LOY.flac",
+      "sha256": "038b390ca66ca3c46cb4e4d3223c5934053a4d3d46e62ad72a8bf6a7b9368c17"
+    },
+    {
+      "file": "11-1-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_seven-57TZ.flac",
+      "sha256": "518f6bf15f34aab0c0cc90e5611410d8c8061b4d85fd512cbf34407d3c1acc0f"
+    },
+    {
+      "file": "11-1-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_seven-PA6R.flac",
+      "sha256": "a35f048186f440b9a5eaa5c7ae18c1308ffe3b3a24b3af3b5d31253f03da61ce"
+    },
+    {
+      "file": "11-1-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_seven-RXYG.flac",
+      "sha256": "f7261ce06286cf165a8899c06249d4d01370b751473e4e47289411beed930db2"
+    },
+    {
+      "file": "11-1-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_ten-OKB4.flac",
+      "sha256": "78bac455c9ccd41a0e5752624bb0f29ebd8636160bf4d39267dde842cfe91976"
+    },
+    {
+      "file": "11-1-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_ten-J5V1.flac",
+      "sha256": "a1595faf51dbc5b8fa355f3394ce23a6d775031ffe1e3e824414215f06c6c918"
+    },
+    {
+      "file": "11-1-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_ten-6LT9.flac",
+      "sha256": "e536722ce3f2d8ddfcfe671a6690002f068609766e485fb4525449041441f357"
+    },
+    {
+      "file": "11-2-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_one-9BS2.flac",
+      "sha256": "95a0d3f530cd94a8646afbd7a5262e01ad1c01e1e97ae52169cc54e2177d808a"
+    },
+    {
+      "file": "11-2-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_one-AATE.flac",
+      "sha256": "54f87682b6193ea14164ed80c7f154035473a49a8633a073f012920d711f39ff"
+    },
+    {
+      "file": "11-2-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_one-LV8W.flac",
+      "sha256": "ecbf26f0347fd14a361d40f7d8f89efbe891906bfc6a8d2e32eee9431f1ea15c"
+    },
+    {
+      "file": "11-2-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_four-2FEY.flac",
+      "sha256": "e23697db0ecaacedd3b582ea41e620cc58b7062de68a55c8be9e90436582c61e"
+    },
+    {
+      "file": "11-2-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_four-KAL6.flac",
+      "sha256": "730c878ec345bf4726ab8b9a9ba05b0ab8fc9a335bdb1085ac603a11410bdcea"
+    },
+    {
+      "file": "11-2-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_four-04WB.flac",
+      "sha256": "c3c375a0a6e78f491dc741bf856459faa11f1760014ea5d69ee1d65c3ca58da6"
+    },
+    {
+      "file": "11-2-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_seven-F7HE.flac",
+      "sha256": "5a04f5b5b899928686d058c6dd529c12e280f8798829ef931e528bd2c261230c"
+    },
+    {
+      "file": "11-2-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_seven-CTAX.flac",
+      "sha256": "74136efafa28c290a7b4e2aeb750c8eb73b213b94a2b9c7284a44a8cb17ada46"
+    },
+    {
+      "file": "11-2-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_seven-O7XT.flac",
+      "sha256": "7165898d2d8d0629281fc59a78fab5f77c863395fde5f67f2b28221fa7de5066"
+    },
+    {
+      "file": "11-2-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_ten-FJ10.flac",
+      "sha256": "a8ef6a54bd25e4651a8523e307fc40de01557c601dd7571b0d385c59ef87d1c3"
+    },
+    {
+      "file": "11-2-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_ten-MOV4.flac",
+      "sha256": "a8fab00969524e2c552844c0160461200d11c2ab739969c6e94eded4b12ea26e"
+    },
+    {
+      "file": "11-2-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_ten-MYO0.flac",
+      "sha256": "166412825d315c7fa7004a67197e09f2dba149f943d968d75bd65040765fb24f"
+    },
+    {
+      "file": "13-0-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_one-DJ8O.flac",
+      "sha256": "9eff980de699ef4374096914d9226fc6623f4a5ee7d8db4e591d3e0f85e0b740"
+    },
+    {
+      "file": "13-0-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_one-MKLJ.flac",
+      "sha256": "b017ada8d104e90f5b1c42ed58131a861d3a399e2f74ec835e8b0c1a8a38b702"
+    },
+    {
+      "file": "13-0-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_one-3XMK.flac",
+      "sha256": "4a24d6f79989e6cab6ae98287ebcedca878380cb56036272d1415d43ee55afc3"
+    },
+    {
+      "file": "13-0-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_four-MBPY.flac",
+      "sha256": "5630986a322e23b9d79170472f366ccae1fbb5a878947709febb9e17923decf5"
+    },
+    {
+      "file": "13-0-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_four-EMMV.flac",
+      "sha256": "e4c76a7f6327e2fd8bab1a6727f74ef4a29efaa03b6b718bb8992ac697b5569a"
+    },
+    {
+      "file": "13-0-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_four-I8WH.flac",
+      "sha256": "3fea9a139c55742987ca46436ade5fea68b5932f4afb7d947d3b19d090bc1ec4"
+    },
+    {
+      "file": "13-0-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_seven-A7RM.flac",
+      "sha256": "c0097b24f50e918ad2471b77991ef44ce32b75b65038e329b2769ed5cb79175a"
+    },
+    {
+      "file": "13-0-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_seven-93M8.flac",
+      "sha256": "7d89818e2c2daafe86e870963f2801e9dab71cdb77604d76a645968654b3ed0c"
+    },
+    {
+      "file": "13-0-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_seven-29V1.flac",
+      "sha256": "1bbf172494d72060749d4413e6f10400730b46a6c288424a9dd9b7a79fa1b8be"
+    },
+    {
+      "file": "13-0-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_10_ten-X6GL.flac",
+      "sha256": "7c93a83fbea48cca3b8d127c8ff3c94cc2aeaa113409245a18c0a404a594df84"
+    },
+    {
+      "file": "13-0-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_10_ten-VRMP.flac",
+      "sha256": "3d59b59f661df58ee03fb196bb1e092c1d65ecc203794de55d2d301f3269783d"
+    },
+    {
+      "file": "13-0-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_10_ten-K2Y2.flac",
+      "sha256": "669d56706103c5598aec958ce230daad617be9cb82872485ab06f3d4aee99e84"
+    },
+    {
+      "file": "13-1-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_one-N5ZE.flac",
+      "sha256": "69fd2a5d3fa8608b55062dc36d388efffe6c28a8358636526a3ccf2b9a149ec0"
+    },
+    {
+      "file": "13-1-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_one-K1TI.flac",
+      "sha256": "df3e9e04b8d111f5a9f683fc6fd5fcfe7e5175f375cf44a82fcacd1af234882c"
+    },
+    {
+      "file": "13-1-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_one-GMZ1.flac",
+      "sha256": "9879c8be6098196843c20b9fd25fdb2e518111f0c6415696bef7b8d4ac3a7c47"
+    },
+    {
+      "file": "13-1-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_four-T555.flac",
+      "sha256": "631c8a107e447d7fa02ef2b805713125590b0b8c999f732776b79dbe5b442b2d"
+    },
+    {
+      "file": "13-1-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_four-L8JX.flac",
+      "sha256": "f9b968e02642451a5bfe9b8d15d39b7c3f64467747c6ac990692b3ea9ebd817c"
+    },
+    {
+      "file": "13-1-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_four-TDQU.flac",
+      "sha256": "c28ed54a5dc389fa2a9322220027e745ad98041330668aa638706b2c1f769eaa"
+    },
+    {
+      "file": "13-1-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_seven-ACSN.flac",
+      "sha256": "bba05cc099aa6bb7d5794c616a6ee51cab6016ecb758ef843f5f1a6036486916"
+    },
+    {
+      "file": "13-1-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_seven-6GF9.flac",
+      "sha256": "7a623dc76d1c97f7aefcec4128ee7d3e8435ef7e53c730ce1f12430d4f4eb2e7"
+    },
+    {
+      "file": "13-1-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_seven-NXGD.flac",
+      "sha256": "9d15234bb1944ea102ad3fe3286d678cdd266d3219a0f7cfa89be2e981681a2a"
+    },
+    {
+      "file": "13-1-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_20_ten-I0WH.flac",
+      "sha256": "87cf473d92a5681df60c350bcf16e02516e2f115d0f7336b4ef369515c1daba5"
+    },
+    {
+      "file": "13-1-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_20_ten-LZRK.flac",
+      "sha256": "1e355f9c36f9027edc81be26b682c64fff6940513ae14da94b693481204cae7a"
+    },
+    {
+      "file": "13-1-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_20_ten-3D3Y.flac",
+      "sha256": "45912191e9fc2a6e8a249b0e6dcdde2eedc86206a33d82cf6fb7627ac487e1f1"
+    },
+    {
+      "file": "13-2-0-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_one-A4DQ.flac",
+      "sha256": "c4bf92f81041ae36ccc88809ea190cd4f940ea542add2ad6e45340c8363fbc9f"
+    },
+    {
+      "file": "13-2-0-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_one-AW1C.flac",
+      "sha256": "78c5a4d495a18d6fda447a105e0e3257f3319c1b43e017d4d222243fbec60099"
+    },
+    {
+      "file": "13-2-0-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_one-RHC9.flac",
+      "sha256": "ada4e973859ffe611991c1bc37d85126775ce976c3ceedde2125f67b713346f7"
+    },
+    {
+      "file": "13-2-1-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_four-E9HR.flac",
+      "sha256": "2a88a63cb889e627c9a16e87bea04a70bb84c6491e28360a512008b0ae9d90d2"
+    },
+    {
+      "file": "13-2-1-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_four-O8HK.flac",
+      "sha256": "95e4ff2c04cdd40565b707b435d057d363901c9c4ed63459200be6e5dad87437"
+    },
+    {
+      "file": "13-2-1-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_four-FXQI.flac",
+      "sha256": "9d7e8a3b3fe1f21fa26294cff2e5f3167cac755fe43ba50a27dc036e40835413"
+    },
+    {
+      "file": "13-2-2-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_seven-WL88.flac",
+      "sha256": "396e60d6d2a102c6e959f507b0ebbad80b8f62b93f3cf2d77294be5a6aad6405"
+    },
+    {
+      "file": "13-2-2-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_seven-VO3C.flac",
+      "sha256": "4a73c758c3b837c6729b88549bf54b9bb677f94021f8c49df146da0f7a71796a"
+    },
+    {
+      "file": "13-2-2-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_seven-GV89.flac",
+      "sha256": "77fbe915f7d7bbd7f0f7333298a665a8e92485836afda171feeb6c14f0a55fd4"
+    },
+    {
+      "file": "13-2-3-0.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-TopOne_D3_30_ten-HJHE.flac",
+      "sha256": "df6fd53712db778b3f57ae88b522753499208d63d746e43294ec42d505518b4a"
+    },
+    {
+      "file": "13-2-3-1.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-OH_D3_30_ten-THWI.flac",
+      "sha256": "7729335dcfec92a27164c422f206801f146142662cf99507d0edab1bf2809fca"
+    },
+    {
+      "file": "13-2-3-2.flac",
+      "source": "WilkinsonAudio.NakedDrums-master/Wilkinson Audio/Naked Drums/Samples/-CloseRoom_D3_30_ten-CTRC.flac",
+      "sha256": "9eefb819d4f256e0ae7cb9dc9f06f47538f25abfb4ddb992fd0d85b852c4f4ee"
+    }
+  ]
+}

@@ -130,7 +130,7 @@ internal sealed class Discovery {
    if(good)cache[path]=stamp;
   }
  }
- void Walk(string folder,string prefix,bool shared,int depth){
+ void Walk(string folder,string prefix,bool shared,int depth,bool force=false){
   if(depth>9||!Directory.Exists(folder))return;
   try{
    if(!Plain(folder))return;
@@ -138,8 +138,8 @@ internal sealed class Discovery {
     try{
      if(!Plain(p))continue;
      string rel=Path.Combine(prefix,Path.GetFileName(p));
-     if(Directory.Exists(p)){Walk(p,rel,shared,depth+1);continue;}
-     if(DateTime.UtcNow-File.GetLastWriteTimeUtc(p)<TimeSpan.FromSeconds(3))continue;
+     if(Directory.Exists(p)){Walk(p,rel,shared,depth+1,force);continue;}
+     if(!force&&DateTime.UtcNow-File.GetLastWriteTimeUtc(p)<TimeSpan.FromSeconds(3))continue;
      if(p.EndsWith(".zip",StringComparison.OrdinalIgnoreCase))Archive(p,shared);
      else{
       int i=rel.IndexOf('\\');
@@ -149,7 +149,7 @@ internal sealed class Discovery {
    }
   }catch{report.Add("Missing or inaccessible / "+folder);}
  }
- public void Scan(string[] roots){
+ public void Scan(string[] roots,bool expansionOnly=false){
   Directory.CreateDirectory(content);
   string db=Path.Combine(content,"Index.txt");
   if(File.Exists(db))foreach(var line in File.ReadAllLines(db)){
@@ -159,8 +159,8 @@ internal sealed class Discovery {
    cache[line.Substring(0,i)]=entry;
   }
   string inbox=Path.Combine(content,"Incoming");Directory.CreateDirectory(inbox);
-  Walk(inbox,"",true,0);
-  foreach(string dir in roots.Distinct(StringComparer.OrdinalIgnoreCase))Walk(dir,"",false,0);
+  if(!expansionOnly)Walk(inbox,"",true,0);
+  foreach(string dir in roots.Distinct(StringComparer.OrdinalIgnoreCase))Walk(dir,expansionOnly?Path.GetFileName(dir):"",expansionOnly,0,expansionOnly);
   foreach(var p in cache.Values.Select(v=>v.Split('|').Last()).Where(x=>x.Length>0).Distinct())
    report.Add((File.Exists(p)?"Installed / ":"Missing / ")+p);
   report.Insert(0,"Available / Expand Your Studio catalog in Plugin Manager\r\nLocal import folder / "+inbox+"\r\n");

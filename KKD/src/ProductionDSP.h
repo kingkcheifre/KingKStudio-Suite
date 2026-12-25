@@ -62,6 +62,7 @@ struct StripDSP {
   double rate=0;
   float low=999,air=999;
   int shape=-1,profile=-1;
+  float color=1;
   float detector=0,fast=0,bodyState=0,clickState=0;
   float attack=0,release=0,quick=0,slow=0,threshold=0,exponent=0;
   void reset() noexcept {
@@ -76,15 +77,15 @@ struct StripDSP {
     return std::abs(bodyFilter.z1)+std::abs(bodyFilter.z2)
          + std::abs(clickFilter.z1)+std::abs(clickFilter.z2)>1.e-7f;
   }
-  void configure(int r,double sr,float lo,float hi,int preset) {
-    if(shape==r&&rate==sr&&low==lo&&air==hi&&profile==preset)return;
-    shape=r;rate=sr;low=lo;air=hi;profile=preset;
+  void configure(int r,double sr,float lo,float hi,int preset,float amountColor=1) {
+    if(shape==r&&rate==sr&&low==lo&&air==hi&&profile==preset&&color==amountColor)return;
+    shape=r;rate=sr;low=lo;air=hi;profile=preset;color=amountColor;
     auto& s=shapes[r];
     static constexpr float strength[]={0,.92f,1.10f,.76f,.88f,.68f,.73f,1.f};
     float amount=strength[juce::jlimit(0,7,preset)];
     coeff[0]=highpass(sr,s.hp);
-    coeff[1]=bell(sr,s.mud,1.05,s.mudDb*amount);
-    coeff[2]=bell(sr,s.attackHz,1.15,s.attackDb*amount);
+    coeff[1]=bell(sr,s.mud,1.05,s.mudDb*amount*color);
+    coeff[2]=bell(sr,s.attackHz,1.15,s.attackDb*amount*color);
     coeff[3]=shelf(sr,s.lowHz,lo,false);
     coeff[4]=shelf(sr,s.airHz,hi,true);
     // Separate, phase-coherent bands from the same strike reinforce the close signal.
@@ -120,7 +121,7 @@ struct StripDSP {
       float close=.5f*(x[0]+x[1]);
       float lowBand=bodyFilter.run(close,body)-close;
       float highBand=clickFilter.run(close,click)-close;
-      float layer=(profile==0?.15f:1.f)*(s.body*lowBand+s.click*highBand);
+      float layer=color*(profile==0?.15f:1.f)*(s.body*lowBand+s.click*highBand);
       x[0]+=layer;x[1]+=layer;
       peak=juce::jmax(peak,std::abs(x[0]),std::abs(x[1]));
     }
@@ -145,7 +146,7 @@ struct MasterDSP {
     controls.reset();
     for(auto& channel:filters)for(auto& f:channel)f={};
   }
-  void process(juce::AudioBuffer<float>& out,int offset,int n,double rate,const float* p,int profile) {
+  void process(juce::AudioBuffer<float>& out,int offset,int n,double rate,const float* p,int profile,bool protectOutput=false) {
     controls.configure(5,rate,p[Low],p[Air],profile);
     const int channels=juce::jmin(26,out.getNumChannels());
     float gain=juce::Decibels::decibelsToGain(p[Gain],-59.9f);
@@ -161,7 +162,8 @@ struct MasterDSP {
       float d=1+juce::jlimit(0.f,1.f,p[Drive])*2;
       float peak=juce::jmax(std::abs(sum[0]*f),std::abs(sum[1]*f));
       float z=peak*d;
-      if(z>1.e-6f)f*=std::tanh(z)/z;
+      if(p[Drive]>0&&z>1.e-6f)f*=std::tanh(z)/z;
+        if(protectOutput && peak>.98f)f*=.98f/peak;
       for(int c=0;c<channels;++c)out.setSample(c,offset+k,v[c]*f);
     }
   }

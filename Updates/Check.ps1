@@ -5,7 +5,7 @@ $dir=if($Test){Join-Path $root ("QA/Update-"+[guid]::NewGuid().ToString('N'))}el
 New-Item -ItemType Directory -Force $dir|Out-Null
 $exe="$dir\CrownUpdates.exe"
 [string[]]$options=if($Test){'/target:exe','/define:TEST'}else{'/target:winexe'}
-& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo @options /optimize+ "/win32icon:$root\branding\KKS.ico" "/out:$exe" /r:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,System.Drawing.dll,System.Windows.Forms.dll "$PSScriptRoot\CrownUpdates.cs"
+& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /nologo @options /optimize+ "/win32icon:$root\branding\KKS.ico" "/out:$exe" /r:System.IO.Compression.dll,System.IO.Compression.FileSystem.dll,System.Drawing.dll,System.Windows.Forms.dll "$PSScriptRoot\CrownUpdates.cs" "$PSScriptRoot\VerifiedTransfer.cs" "$PSScriptRoot\CrocellExpansion.cs" /r:System.Web.Extensions.dll "$PSScriptRoot\OnlineUpdate.cs" "$PSScriptRoot\ExpansionCatalog.cs" "$PSScriptRoot\Discovery.cs"
 if($LASTEXITCODE){throw "Offline tool compile failed"}
 if(!$Test){return}
 $target='KingKStudio DAW\KingKStudio DAW.exe'

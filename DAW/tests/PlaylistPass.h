@@ -8,7 +8,6 @@ if((args=="--marquee217"||args=="--roll216"||args=="--transport207"||args=="--pl
     int failures=0;
     auto test=[&](bool ok,String name){log.appendText(String(ok?"PASS ":"FAIL ")+name+"\n");if(!ok)++failures;};
 #include "Workspace226.h"
-#include "Stems222.h"
     u.install(false,{});u.setMode(false);s.bpm=120;s.master=0;s.guard.enabled=false;
     if(marquee217){
       auto& r=u.roll;auto pat=u.beat.pattern;auto ch=u.beat.active();

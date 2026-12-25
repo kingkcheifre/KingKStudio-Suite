@@ -1,0 +1,997 @@
+{
+  "rate": 44100,
+  "instruments": {
+    "China": {
+      "takes": [
+        {
+          "file": "China-0.kkdp"
+        },
+        {
+          "file": "China-1.kkdp"
+        },
+        {
+          "file": "China-2.kkdp"
+        },
+        {
+          "file": "China-3.kkdp"
+        },
+        {
+          "file": "China-4.kkdp"
+        },
+        {
+          "file": "China-5.kkdp"
+        },
+        {
+          "file": "China-6.kkdp"
+        },
+        {
+          "file": "China-7.kkdp"
+        },
+        {
+          "file": "China-8.kkdp"
+        },
+        {
+          "file": "China-9.kkdp"
+        },
+        {
+          "file": "China-10.kkdp"
+        },
+        {
+          "file": "China-11.kkdp"
+        }
+      ],
+      "note": 52
+    },
+    "CrashL": {
+      "takes": [
+        {
+          "file": "CrashL-0.kkdp"
+        },
+        {
+          "file": "CrashL-1.kkdp"
+        },
+        {
+          "file": "CrashL-2.kkdp"
+        },
+        {
+          "file": "CrashL-3.kkdp"
+        },
+        {
+          "file": "CrashL-4.kkdp"
+        },
+        {
+          "file": "CrashL-5.kkdp"
+        },
+        {
+          "file": "CrashL-6.kkdp"
+        },
+        {
+          "file": "CrashL-7.kkdp"
+        },
+        {
+          "file": "CrashL-8.kkdp"
+        }
+      ],
+      "note": 49
+    },
+    "CrashR": {
+      "takes": [
+        {
+          "file": "CrashR-0.kkdp"
+        },
+        {
+          "file": "CrashR-1.kkdp"
+        },
+        {
+          "file": "CrashR-2.kkdp"
+        },
+        {
+          "file": "CrashR-3.kkdp"
+        },
+        {
+          "file": "CrashR-4.kkdp"
+        },
+        {
+          "file": "CrashR-5.kkdp"
+        },
+        {
+          "file": "CrashR-6.kkdp"
+        },
+        {
+          "file": "CrashR-7.kkdp"
+        },
+        {
+          "file": "CrashR-8.kkdp"
+        },
+        {
+          "file": "CrashR-9.kkdp"
+        },
+        {
+          "file": "CrashR-10.kkdp"
+        },
+        {
+          "file": "CrashR-11.kkdp"
+        }
+      ],
+      "note": 57
+    },
+    "HihatClosed": {
+      "takes": [
+        {
+          "file": "HihatClosed-0.kkdp"
+        },
+        {
+          "file": "HihatClosed-1.kkdp"
+        },
+        {
+          "file": "HihatClosed-2.kkdp"
+        },
+        {
+          "file": "HihatClosed-3.kkdp"
+        },
+        {
+          "file": "HihatClosed-4.kkdp"
+        },
+        {
+          "file": "HihatClosed-5.kkdp"
+        },
+        {
+          "file": "HihatClosed-6.kkdp"
+        },
+        {
+          "file": "HihatClosed-7.kkdp"
+        },
+        {
+          "file": "HihatClosed-8.kkdp"
+        },
+        {
+          "file": "HihatClosed-9.kkdp"
+        },
+        {
+          "file": "HihatClosed-10.kkdp"
+        },
+        {
+          "file": "HihatClosed-11.kkdp"
+        },
+        {
+          "file": "HihatClosed-12.kkdp"
+        },
+        {
+          "file": "HihatClosed-13.kkdp"
+        },
+        {
+          "file": "HihatClosed-14.kkdp"
+        },
+        {
+          "file": "HihatClosed-15.kkdp"
+        },
+        {
+          "file": "HihatClosed-16.kkdp"
+        },
+        {
+          "file": "HihatClosed-17.kkdp"
+        },
+        {
+          "file": "HihatClosed-18.kkdp"
+        },
+        {
+          "file": "HihatClosed-19.kkdp"
+        },
+        {
+          "file": "HihatClosed-20.kkdp"
+        },
+        {
+          "file": "HihatClosed-21.kkdp"
+        },
+        {
+          "file": "HihatClosed-22.kkdp"
+        },
+        {
+          "file": "HihatClosed-23.kkdp"
+        },
+        {
+          "file": "HihatClosed-24.kkdp"
+        },
+        {
+          "file": "HihatClosed-25.kkdp"
+        },
+        {
+          "file": "HihatClosed-26.kkdp"
+        },
+        {
+          "file": "HihatClosed-27.kkdp"
+        },
+        {
+          "file": "HihatClosed-28.kkdp"
+        }
+      ],
+      "note": 42
+    },
+    "HihatOpen": {
+      "takes": [
+        {
+          "file": "HihatOpen-0.kkdp"
+        },
+        {
+          "file": "HihatOpen-1.kkdp"
+        },
+        {
+          "file": "HihatOpen-2.kkdp"
+        },
+        {
+          "file": "HihatOpen-3.kkdp"
+        },
+        {
+          "file": "HihatOpen-4.kkdp"
+        },
+        {
+          "file": "HihatOpen-5.kkdp"
+        },
+        {
+          "file": "HihatOpen-6.kkdp"
+        },
+        {
+          "file": "HihatOpen-7.kkdp"
+        },
+        {
+          "file": "HihatOpen-8.kkdp"
+        },
+        {
+          "file": "HihatOpen-9.kkdp"
+        },
+        {
+          "file": "HihatOpen-10.kkdp"
+        },
+        {
+          "file": "HihatOpen-11.kkdp"
+        },
+        {
+          "file": "HihatOpen-12.kkdp"
+        },
+        {
+          "file": "HihatOpen-13.kkdp"
+        },
+        {
+          "file": "HihatOpen-14.kkdp"
+        },
+        {
+          "file": "HihatOpen-15.kkdp"
+        },
+        {
+          "file": "HihatOpen-16.kkdp"
+        },
+        {
+          "file": "HihatOpen-17.kkdp"
+        },
+        {
+          "file": "HihatOpen-18.kkdp"
+        },
+        {
+          "file": "HihatOpen-19.kkdp"
+        },
+        {
+          "file": "HihatOpen-20.kkdp"
+        },
+        {
+          "file": "HihatOpen-21.kkdp"
+        },
+        {
+          "file": "HihatOpen-22.kkdp"
+        },
+        {
+          "file": "HihatOpen-23.kkdp"
+        },
+        {
+          "file": "HihatOpen-24.kkdp"
+        },
+        {
+          "file": "HihatOpen-25.kkdp"
+        },
+        {
+          "file": "HihatOpen-26.kkdp"
+        },
+        {
+          "file": "HihatOpen-27.kkdp"
+        },
+        {
+          "file": "HihatOpen-28.kkdp"
+        },
+        {
+          "file": "HihatOpen-29.kkdp"
+        }
+      ],
+      "note": 46
+    },
+    "KdrumL": {
+      "takes": [
+        {
+          "file": "KdrumL-0.kkdp"
+        },
+        {
+          "file": "KdrumL-1.kkdp"
+        },
+        {
+          "file": "KdrumL-2.kkdp"
+        },
+        {
+          "file": "KdrumL-3.kkdp"
+        },
+        {
+          "file": "KdrumL-4.kkdp"
+        },
+        {
+          "file": "KdrumL-5.kkdp"
+        },
+        {
+          "file": "KdrumL-6.kkdp"
+        },
+        {
+          "file": "KdrumL-7.kkdp"
+        },
+        {
+          "file": "KdrumL-8.kkdp"
+        },
+        {
+          "file": "KdrumL-9.kkdp"
+        },
+        {
+          "file": "KdrumL-10.kkdp"
+        },
+        {
+          "file": "KdrumL-11.kkdp"
+        },
+        {
+          "file": "KdrumL-12.kkdp"
+        },
+        {
+          "file": "KdrumL-13.kkdp"
+        },
+        {
+          "file": "KdrumL-14.kkdp"
+        },
+        {
+          "file": "KdrumL-15.kkdp"
+        },
+        {
+          "file": "KdrumL-16.kkdp"
+        },
+        {
+          "file": "KdrumL-17.kkdp"
+        },
+        {
+          "file": "KdrumL-18.kkdp"
+        },
+        {
+          "file": "KdrumL-19.kkdp"
+        },
+        {
+          "file": "KdrumL-20.kkdp"
+        },
+        {
+          "file": "KdrumL-21.kkdp"
+        },
+        {
+          "file": "KdrumL-22.kkdp"
+        },
+        {
+          "file": "KdrumL-23.kkdp"
+        },
+        {
+          "file": "KdrumL-24.kkdp"
+        }
+      ],
+      "note": 35
+    },
+    "KdrumR": {
+      "takes": [
+        {
+          "file": "KdrumR-0.kkdp"
+        },
+        {
+          "file": "KdrumR-1.kkdp"
+        },
+        {
+          "file": "KdrumR-2.kkdp"
+        },
+        {
+          "file": "KdrumR-3.kkdp"
+        },
+        {
+          "file": "KdrumR-4.kkdp"
+        },
+        {
+          "file": "KdrumR-5.kkdp"
+        },
+        {
+          "file": "KdrumR-6.kkdp"
+        },
+        {
+          "file": "KdrumR-7.kkdp"
+        },
+        {
+          "file": "KdrumR-8.kkdp"
+        },
+        {
+          "file": "KdrumR-9.kkdp"
+        },
+        {
+          "file": "KdrumR-10.kkdp"
+        },
+        {
+          "file": "KdrumR-11.kkdp"
+        },
+        {
+          "file": "KdrumR-12.kkdp"
+        },
+        {
+          "file": "KdrumR-13.kkdp"
+        },
+        {
+          "file": "KdrumR-14.kkdp"
+        },
+        {
+          "file": "KdrumR-15.kkdp"
+        },
+        {
+          "file": "KdrumR-16.kkdp"
+        },
+        {
+          "file": "KdrumR-17.kkdp"
+        },
+        {
+          "file": "KdrumR-18.kkdp"
+        },
+        {
+          "file": "KdrumR-19.kkdp"
+        },
+        {
+          "file": "KdrumR-20.kkdp"
+        },
+        {
+          "file": "KdrumR-21.kkdp"
+        },
+        {
+          "file": "KdrumR-22.kkdp"
+        },
+        {
+          "file": "KdrumR-23.kkdp"
+        },
+        {
+          "file": "KdrumR-24.kkdp"
+        },
+        {
+          "file": "KdrumR-25.kkdp"
+        }
+      ],
+      "note": 36
+    },
+    "RideL": {
+      "takes": [
+        {
+          "file": "RideL-0.kkdp"
+        },
+        {
+          "file": "RideL-1.kkdp"
+        },
+        {
+          "file": "RideL-2.kkdp"
+        },
+        {
+          "file": "RideL-3.kkdp"
+        },
+        {
+          "file": "RideL-4.kkdp"
+        },
+        {
+          "file": "RideL-5.kkdp"
+        },
+        {
+          "file": "RideL-6.kkdp"
+        },
+        {
+          "file": "RideL-7.kkdp"
+        },
+        {
+          "file": "RideL-8.kkdp"
+        },
+        {
+          "file": "RideL-9.kkdp"
+        }
+      ],
+      "note": 59
+    },
+    "RideLBell": {
+      "takes": [
+        {
+          "file": "RideLBell-0.kkdp"
+        },
+        {
+          "file": "RideLBell-1.kkdp"
+        },
+        {
+          "file": "RideLBell-2.kkdp"
+        }
+      ],
+      "note": 55
+    },
+    "RideR": {
+      "takes": [
+        {
+          "file": "RideR-0.kkdp"
+        },
+        {
+          "file": "RideR-1.kkdp"
+        },
+        {
+          "file": "RideR-2.kkdp"
+        },
+        {
+          "file": "RideR-3.kkdp"
+        },
+        {
+          "file": "RideR-4.kkdp"
+        },
+        {
+          "file": "RideR-5.kkdp"
+        },
+        {
+          "file": "RideR-6.kkdp"
+        },
+        {
+          "file": "RideR-7.kkdp"
+        },
+        {
+          "file": "RideR-8.kkdp"
+        },
+        {
+          "file": "RideR-9.kkdp"
+        }
+      ],
+      "note": 51
+    },
+    "RideRBell": {
+      "takes": [
+        {
+          "file": "RideRBell-0.kkdp"
+        },
+        {
+          "file": "RideRBell-1.kkdp"
+        },
+        {
+          "file": "RideRBell-2.kkdp"
+        },
+        {
+          "file": "RideRBell-3.kkdp"
+        },
+        {
+          "file": "RideRBell-4.kkdp"
+        },
+        {
+          "file": "RideRBell-5.kkdp"
+        },
+        {
+          "file": "RideRBell-6.kkdp"
+        },
+        {
+          "file": "RideRBell-7.kkdp"
+        }
+      ],
+      "note": 53
+    },
+    "Snare": {
+      "takes": [
+        {
+          "file": "Snare-0.kkdp"
+        },
+        {
+          "file": "Snare-1.kkdp"
+        },
+        {
+          "file": "Snare-2.kkdp"
+        },
+        {
+          "file": "Snare-3.kkdp"
+        },
+        {
+          "file": "Snare-4.kkdp"
+        },
+        {
+          "file": "Snare-5.kkdp"
+        },
+        {
+          "file": "Snare-6.kkdp"
+        },
+        {
+          "file": "Snare-7.kkdp"
+        },
+        {
+          "file": "Snare-8.kkdp"
+        },
+        {
+          "file": "Snare-9.kkdp"
+        },
+        {
+          "file": "Snare-10.kkdp"
+        },
+        {
+          "file": "Snare-11.kkdp"
+        },
+        {
+          "file": "Snare-12.kkdp"
+        },
+        {
+          "file": "Snare-13.kkdp"
+        },
+        {
+          "file": "Snare-14.kkdp"
+        },
+        {
+          "file": "Snare-15.kkdp"
+        },
+        {
+          "file": "Snare-16.kkdp"
+        },
+        {
+          "file": "Snare-17.kkdp"
+        },
+        {
+          "file": "Snare-18.kkdp"
+        },
+        {
+          "file": "Snare-19.kkdp"
+        },
+        {
+          "file": "Snare-20.kkdp"
+        },
+        {
+          "file": "Snare-21.kkdp"
+        },
+        {
+          "file": "Snare-22.kkdp"
+        },
+        {
+          "file": "Snare-23.kkdp"
+        },
+        {
+          "file": "Snare-24.kkdp"
+        },
+        {
+          "file": "Snare-25.kkdp"
+        },
+        {
+          "file": "Snare-26.kkdp"
+        },
+        {
+          "file": "Snare-27.kkdp"
+        },
+        {
+          "file": "Snare-28.kkdp"
+        },
+        {
+          "file": "Snare-29.kkdp"
+        },
+        {
+          "file": "Snare-30.kkdp"
+        },
+        {
+          "file": "Snare-31.kkdp"
+        },
+        {
+          "file": "Snare-32.kkdp"
+        },
+        {
+          "file": "Snare-33.kkdp"
+        },
+        {
+          "file": "Snare-34.kkdp"
+        },
+        {
+          "file": "Snare-35.kkdp"
+        },
+        {
+          "file": "Snare-36.kkdp"
+        },
+        {
+          "file": "Snare-37.kkdp"
+        },
+        {
+          "file": "Snare-38.kkdp"
+        },
+        {
+          "file": "Snare-39.kkdp"
+        },
+        {
+          "file": "Snare-40.kkdp"
+        },
+        {
+          "file": "Snare-41.kkdp"
+        },
+        {
+          "file": "Snare-42.kkdp"
+        },
+        {
+          "file": "Snare-43.kkdp"
+        },
+        {
+          "file": "Snare-44.kkdp"
+        },
+        {
+          "file": "Snare-45.kkdp"
+        },
+        {
+          "file": "Snare-46.kkdp"
+        },
+        {
+          "file": "Snare-47.kkdp"
+        },
+        {
+          "file": "Snare-48.kkdp"
+        },
+        {
+          "file": "Snare-49.kkdp"
+        },
+        {
+          "file": "Snare-50.kkdp"
+        },
+        {
+          "file": "Snare-51.kkdp"
+        },
+        {
+          "file": "Snare-52.kkdp"
+        },
+        {
+          "file": "Snare-53.kkdp"
+        },
+        {
+          "file": "Snare-54.kkdp"
+        },
+        {
+          "file": "Snare-55.kkdp"
+        }
+      ],
+      "note": 38
+    },
+    "SnareRest": {
+      "takes": [
+        {
+          "file": "SnareRest-0.kkdp"
+        },
+        {
+          "file": "SnareRest-1.kkdp"
+        },
+        {
+          "file": "SnareRest-2.kkdp"
+        },
+        {
+          "file": "SnareRest-3.kkdp"
+        },
+        {
+          "file": "SnareRest-4.kkdp"
+        },
+        {
+          "file": "SnareRest-5.kkdp"
+        },
+        {
+          "file": "SnareRest-6.kkdp"
+        },
+        {
+          "file": "SnareRest-7.kkdp"
+        },
+        {
+          "file": "SnareRest-8.kkdp"
+        },
+        {
+          "file": "SnareRest-9.kkdp"
+        },
+        {
+          "file": "SnareRest-10.kkdp"
+        },
+        {
+          "file": "SnareRest-11.kkdp"
+        },
+        {
+          "file": "SnareRest-12.kkdp"
+        }
+      ],
+      "note": 37
+    },
+    "Tom1": {
+      "takes": [
+        {
+          "file": "Tom1-0.kkdp"
+        },
+        {
+          "file": "Tom1-1.kkdp"
+        },
+        {
+          "file": "Tom1-2.kkdp"
+        },
+        {
+          "file": "Tom1-3.kkdp"
+        },
+        {
+          "file": "Tom1-4.kkdp"
+        },
+        {
+          "file": "Tom1-5.kkdp"
+        },
+        {
+          "file": "Tom1-6.kkdp"
+        },
+        {
+          "file": "Tom1-7.kkdp"
+        },
+        {
+          "file": "Tom1-8.kkdp"
+        },
+        {
+          "file": "Tom1-9.kkdp"
+        },
+        {
+          "file": "Tom1-10.kkdp"
+        }
+      ],
+      "note": 48
+    },
+    "Tom2": {
+      "takes": [
+        {
+          "file": "Tom2-0.kkdp"
+        },
+        {
+          "file": "Tom2-1.kkdp"
+        },
+        {
+          "file": "Tom2-2.kkdp"
+        },
+        {
+          "file": "Tom2-3.kkdp"
+        },
+        {
+          "file": "Tom2-4.kkdp"
+        },
+        {
+          "file": "Tom2-5.kkdp"
+        },
+        {
+          "file": "Tom2-6.kkdp"
+        },
+        {
+          "file": "Tom2-7.kkdp"
+        },
+        {
+          "file": "Tom2-8.kkdp"
+        },
+        {
+          "file": "Tom2-9.kkdp"
+        },
+        {
+          "file": "Tom2-10.kkdp"
+        },
+        {
+          "file": "Tom2-11.kkdp"
+        },
+        {
+          "file": "Tom2-12.kkdp"
+        }
+      ],
+      "note": 47
+    },
+    "Tom3": {
+      "takes": [
+        {
+          "file": "Tom3-0.kkdp"
+        },
+        {
+          "file": "Tom3-1.kkdp"
+        },
+        {
+          "file": "Tom3-2.kkdp"
+        },
+        {
+          "file": "Tom3-3.kkdp"
+        },
+        {
+          "file": "Tom3-4.kkdp"
+        },
+        {
+          "file": "Tom3-5.kkdp"
+        },
+        {
+          "file": "Tom3-6.kkdp"
+        },
+        {
+          "file": "Tom3-7.kkdp"
+        },
+        {
+          "file": "Tom3-8.kkdp"
+        },
+        {
+          "file": "Tom3-9.kkdp"
+        },
+        {
+          "file": "Tom3-10.kkdp"
+        },
+        {
+          "file": "Tom3-11.kkdp"
+        },
+        {
+          "file": "Tom3-12.kkdp"
+        },
+        {
+          "file": "Tom3-13.kkdp"
+        },
+        {
+          "file": "Tom3-14.kkdp"
+        }
+      ],
+      "note": 45
+    },
+    "Tom4": {
+      "takes": [
+        {
+          "file": "Tom4-0.kkdp"
+        },
+        {
+          "file": "Tom4-1.kkdp"
+        },
+        {
+          "file": "Tom4-2.kkdp"
+        },
+        {
+          "file": "Tom4-3.kkdp"
+        },
+        {
+          "file": "Tom4-4.kkdp"
+        },
+        {
+          "file": "Tom4-5.kkdp"
+        },
+        {
+          "file": "Tom4-6.kkdp"
+        },
+        {
+          "file": "Tom4-7.kkdp"
+        },
+        {
+          "file": "Tom4-8.kkdp"
+        },
+        {
+          "file": "Tom4-9.kkdp"
+        },
+        {
+          "file": "Tom4-10.kkdp"
+        },
+        {
+          "file": "Tom4-11.kkdp"
+        },
+        {
+          "file": "Tom4-12.kkdp"
+        },
+        {
+          "file": "Tom4-13.kkdp"
+        },
+        {
+          "file": "Tom4-14.kkdp"
+        },
+        {
+          "file": "Tom4-15.kkdp"
+        },
+        {
+          "file": "Tom4-16.kkdp"
+        },
+        {
+          "file": "Tom4-17.kkdp"
+        },
+        {
+          "file": "Tom4-18.kkdp"
+        },
+        {
+          "file": "Tom4-19.kkdp"
+        }
+      ],
+      "note": 41
+    }
+  },
+  "version": 1
+}

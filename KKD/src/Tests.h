@@ -7,10 +7,14 @@
 #include "ApprovedCheck.h"
 #include "MetalCheck.h"
 #include "CrocellCheck.h"
+#include "ProductionMatrixCheck.h"
 int checks() {
   ScopedJuceInitialiser_GUI gui;
+  double loadStarted=Time::getMillisecondCounterHiRes();
   auto e = std::make_unique<Engine>();
+  if(SystemStats::getEnvironmentVariable("KKD_LOAD_TIMING","")=="1") std::fprintf(stderr,"KKD engine and sample-map initialization: %.2f ms\n",Time::getMillisecondCounterHiRes()-loadStarted);
   auto &p = *e;
+  if(SystemStats::getEnvironmentVariable("KKD_PRODUCTION_V2_CHECK","")=="1")return checkProductionV2(p);
   if(SystemStats::getEnvironmentVariable("KKD_CROCELL_CHECK","")=="1")return checkCrocell(p);
   if(SystemStats::getEnvironmentVariable("KKD_BANK_CHECK","")=="1")return checkBankSelection(p);
   if(SystemStats::getEnvironmentVariable("KKD_METAL_CHECK","")=="1")return checkMetalShells(p);

@@ -7,10 +7,10 @@ using System.Windows.Forms;
 using System.Security.Cryptography;
 using System.Collections.Generic;
 
-[assembly: System.Reflection.AssemblyVersion("3.0.10.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.0.10.0")]
+[assembly: System.Reflection.AssemblyVersion("3.0.11.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.0.11.0")]
 class Patcher {
- const string Version="3.0.10";
+ const string Version="3.0.11";
  // Only public RSA material may be provisioned here. An empty pin intentionally fails closed.
  static string Publisher="";
  static System.Version Parse(string value){
@@ -157,6 +157,10 @@ class Patcher {
   return Apply(file)?"Patch installed and verified.":"Cancelled.";
  }
  [STAThread] static int Main(string[] args){
+  if(args.Length==1&&args[0]=="--expansions")return ExpansionCatalog.Show();
+  if(args.Length==1&&args[0]=="--crocell")return ExpansionCatalog.Show("crocell");
+  if(args.Length==1&&args[0]=="--crocell-auto")return CrocellExpansion.Show(true);
+  if(args.Length==2&&args[0]=="--expansions-auto")return ExpansionCatalog.Show(args[1],true);
 #if !TEST
   if(args.Length!=1||args[0]!="--manual")return 0;
 #endif

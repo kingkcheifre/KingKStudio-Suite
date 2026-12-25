@@ -31,11 +31,11 @@ UninstallDisplayIcon={app}\KingKStudio DAW\KingKStudio DAW.exe
 CreateUninstallRegKey=not IsProbe
 UsePreviousAppDir=no
 OutputDir=..\publish
-OutputBaseFilename=KingKStudio-3.0.10-Windows-Setup
+OutputBaseFilename=KingKStudio-3.0.11-Core-Setup
 WizardStyle=modern
 Compression=lzma2/fast
 SolidCompression=no
-DiskSpanning=yes
+DiskSpanning=no
 DiskSliceSize=1900000000
 [Tasks]
 Name: desktop; Description: "Create KingKStudio 3 desktop shortcut"
@@ -43,7 +43,9 @@ Name: desktop; Description: "Create KingKStudio 3 desktop shortcut"
 #ifdef WorkflowPatch
 Source: "{#bin}\Standalone\KingKStudio DAW.exe"; DestDir: "{app}\KingKStudio DAW"; Flags: ignoreversion
 #ifdef FinalPatch
-Source: "KKD\bank\CrocellKit\*"; DestDir: "{app}\PrivateRC1Bank\CrocellKit"; Flags: recursesubdirs onlyifdoesntexist
+Source: "KKD\bank\CrocellKit\index.json"; DestDir: "{app}\KingKDrums\ExpansionMetadata"; Flags: ignoreversion
+Source: "KKD\bank\CrocellKit\integrity.json"; DestDir: "{app}\KingKDrums\ExpansionMetadata"; Flags: ignoreversion
+Source: "KKD\ExpansionCatalog.json"; DestDir: "{app}\KingKDrums\ExpansionMetadata"; Flags: ignoreversion
 Source: "KKD\notices\CrocellKit.txt"; DestDir: "{app}\Notices\Drums"; Flags: ignoreversion
 Source: "{#bin}\Standalone\KingKDrums.exe"; DestDir: "{app}\KingKDrums"; Flags: ignoreversion
 Source: "{#bin}\VST3\KingKDrums.vst3\*"; DestDir: "{app}\VST3\KingKDrums.vst3"; Flags: recursesubdirs ignoreversion
@@ -67,9 +69,9 @@ Source: "{#bin}\VST3\KingKVox.vst3\*"; DestDir: "{app}\VST3\KingKVox.vst3"; Flag
 Source: "{#bin}\CrownUpdates.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "Updates\Crown.channel"; DestDir: "{app}"; Flags: ignoreversion
 #ifdef MaintenancePatch
-Source: "RELEASE-3.0.10.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "RELEASE-3.0.11.md"; DestDir: "{app}"; Flags: ignoreversion
 #else
-Source: "RELEASE-3.0.10.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "RELEASE-3.0.11.md"; DestDir: "{app}"; Flags: ignoreversion
 #endif
 #else
 Source: "{#bin}\Standalone\KingKStudio DAW.exe"; DestDir: "{app}\KingKStudio DAW"; Flags: ignoreversion
@@ -86,9 +88,9 @@ Source: "DAW\KKS Factory 01\*"; DestDir: "{app}\KingKStudio DAW\KKS Factory 01";
 Source: "DAW\FluidR3_GM.sf2"; DestDir: "{app}\KingKStudio DAW"; Flags: onlyifdoesntexist
 Source: "KKD\bank\NakedMetal\*"; DestDir: "{app}\PrivateRC1Bank\NakedMetal"; Flags: recursesubdirs ignoreversion
 Source: "KKD\bank\NakedSplash\*"; DestDir: "{app}\PrivateRC1Bank\NakedSplash"; Flags: recursesubdirs ignoreversion
-Source: "KKD\bank\MuldjordProduction\*"; DestDir: "{app}\PrivateRC1Bank\MuldjordProduction"; Flags: recursesubdirs ignoreversion
-Source: "KKD\bank\MuldjordKit3\*"; DestDir: "{app}\PrivateRC1Bank\MuldjordKit3"; Flags: recursesubdirs ignoreversion
-Source: "KKD\bank\CrocellKit\*"; DestDir: "{app}\PrivateRC1Bank\CrocellKit"; Flags: recursesubdirs onlyifdoesntexist
+Source: "KKD\bank\CrocellKit\index.json"; DestDir: "{app}\KingKDrums\ExpansionMetadata"; Flags: ignoreversion
+Source: "KKD\bank\CrocellKit\integrity.json"; DestDir: "{app}\KingKDrums\ExpansionMetadata"; Flags: ignoreversion
+Source: "KKD\ExpansionCatalog.json"; DestDir: "{app}\KingKDrums\ExpansionMetadata"; Flags: ignoreversion
 Source: "KKD\notices\CrocellKit.txt"; DestDir: "{app}\Notices\Drums"; Flags: ignoreversion
 Source: "KKD\bank\*"; DestDir: "{app}\PrivateRC1Bank"; Flags: onlyifdoesntexist
 Source: "Notices\*"; DestDir: "{app}\Notices"; Flags: recursesubdirs ignoreversion
@@ -117,20 +119,69 @@ Source: "{#bin}\VST3\Crown Compressor.vst3\*"; DestDir: "{app}\VST3\Crown Compre
 Source: "{#bin}\VST3\Crown Reverb.vst3\*"; DestDir: "{app}\VST3\Crown Reverb.vst3"; Flags: recursesubdirs ignoreversion
 Source: "{#bin}\VST3\Crown Delay.vst3\*"; DestDir: "{app}\VST3\Crown Delay.vst3"; Flags: recursesubdirs ignoreversion
 #ifdef MaintenancePatch
-Source: "RELEASE-3.0.10.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "RELEASE-3.0.11.md"; DestDir: "{app}"; Flags: ignoreversion
 #else
-Source: "RELEASE-3.0.10.md"; DestDir: "{app}"; Flags: ignoreversion
+Source: "RELEASE-3.0.11.md"; DestDir: "{app}"; Flags: ignoreversion
 #endif
 Source: "RELEASE-3.0.md"; DestDir: "{app}"; Flags: ignoreversion
-Source: "docs\kingkstudio3\*"; DestDir: "{app}\docs\kingkstudio3"; Flags: recursesubdirs ignoreversion
+Source: "docs\kingkstudio3\*"; DestDir: "{app}\docs\kingkstudio3"; Excludes: "\gallery\*,\releases\*"; Flags: recursesubdirs ignoreversion
 #endif
 [Icons]
 Name: "{userdesktop}\KingKStudio 3"; Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; WorkingDir: "{app}"; Tasks: desktop; Check: not IsProbe
 Name: "{group}\KingKStudio 3"; Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; WorkingDir: "{app}"; Check: not IsProbe
 [Code]
+var
+  DrumLibraries: TInputOptionWizardPage;
+  ExpansionIds: array[0..6] of String;
+procedure InitializeWizard;
+begin
+  ExpansionIds[0] := 'crocell'; ExpansionIds[1] := 'jester-ir';
+  ExpansionIds[2] := 'avl-drums'; ExpansionIds[3] := 'freepats-bass';
+  ExpansionIds[4] := 'freepats-guitar'; ExpansionIds[5] := 'midi-chords';
+  ExpansionIds[6] := 'midi-progressions';
+  DrumLibraries := CreateInputOptionPage(wpSelectTasks, 'Optional expansions',
+    'Choose free studio libraries',
+    'All downloads are optional. You can install or resume them later in Expand Your Studio.',
+    False, False);
+  DrumLibraries.Add('CrocellKit 1.1 - 5.65 GB download, 9.02 GB installed');
+  DrumLibraries.Add('Jester Dyne Brutal IR 1.0 - 3.92 MB download');
+  DrumLibraries.Add('AVL Drumkits 1.0 - 29.35 MB download');
+  DrumLibraries.Add('FreePats Picked Bass SF2 - 2.35 MB download');
+  DrumLibraries.Add('FreePats Clean Guitar SF2 - 6.60 MB download');
+  DrumLibraries.Add('Free MIDI Chords - 6.27 MB download');
+  DrumLibraries.Add('Free MIDI Progressions - 4.63 MB download');
+end;
+procedure CurPageChanged(CurPageID: Integer);
+begin
+  if (CurPageID = DrumLibraries.ID) and
+     FileExists(ExpandConstant('{app}\PrivateRC1Bank\CrocellKit\index.json')) then begin
+    DrumLibraries.Values[0] := False;
+    DrumLibraries.CheckListBox.ItemEnabled[0] := False;
+    DrumLibraries.CheckListBox.Items[0] := 'CrocellKit 1.1 - already installed';
+  end;
+end;
+procedure CurStepChanged(CurStep: TSetupStep);
+var ResultCode, I: Integer; Selected: String;
+begin
+  if (CurStep = ssPostInstall) and not WizardSilent then begin
+    Selected := '';
+    for I := 0 to 6 do if DrumLibraries.Values[I] then begin
+      if Selected <> '' then Selected := Selected + ',';
+      Selected := Selected + ExpansionIds[I];
+    end;
+    if Selected <> '' then
+      if not Exec(ExpandConstant('{app}\CrownUpdates.exe'), '--expansions-auto ' + Selected,
+          '', SW_SHOWNORMAL, ewNoWait, ResultCode) then
+        MsgBox('Core installation succeeded. Retry optional downloads from Expand Your Studio.', mbInformation, MB_OK);
+  end;
+end;
 function IsProbe: Boolean;
 begin
   Result := ExpandConstant('{param:KKSQA|0}')='1';
+end;
+function IsOnline: Boolean;
+begin
+  Result := ExpandConstant('{param:KKSOnline|0}')='1';
 end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
@@ -143,4 +194,4 @@ begin
 end;
 
 [Run]
-Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; Description: "Run KingKStudio"; Flags: nowait postinstall skipifsilent; Check: not IsProbe
+Filename: "{app}\KingKStudio DAW\KingKStudio DAW.exe"; Description: "Run KingKStudio"; Flags: nowait postinstall skipifsilent; Check: not IsProbe and not IsOnline

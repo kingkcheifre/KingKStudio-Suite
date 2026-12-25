@@ -132,7 +132,7 @@ class StudioGuide : public DocumentWindow {
       MessageManager::callAsync([page,item]{if(page!=nullptr)page->select(item);});
     }
     int navigationTarget=0;
-    Button close{"×"}, previous{String::charToString(0x2190)+"  Previous"}, next{"Next lesson  "+String::charToString(0x2192)}, reset{"Reset pan"}, resource{"Open resource catalog  "+String::charToString(0x2192)}, status{"Open content status  "+String::charToString(0x2192)};
+    Button expansion{"Install free expansions"}, close{"×"}, previous{String::charToString(0x2190)+"  Previous"}, next{"Next lesson  "+String::charToString(0x2192)}, reset{"Reset pan"}, resource{"Open resource catalog  "+String::charToString(0x2192)}, status{"Open content status  "+String::charToString(0x2192)};
     struct PanLook : LookAndFeel_V4 {
       void drawLinearSlider(Graphics& g,int x,int y,int width,int height,float position,float,float,
                             Slider::SliderStyle,Slider&) override {
@@ -178,7 +178,12 @@ class StudioGuide : public DocumentWindow {
           auto* b=cards.add(new Button(groups[i]));canvas.addAndMakeVisible(b);b->card=true;
           b->setTooltip(cardText[i-1]);b->onClick=[this,i]{select(i);};
         }
-        canvas.addAndMakeVisible(resource);canvas.addAndMakeVisible(status);
+        canvas.addAndMakeVisible(resource);canvas.addAndMakeVisible(status);canvas.addAndMakeVisible(expansion);
+        expansion.onClick=[]{
+          auto helper=File::getSpecialLocation(File::currentExecutableFile).getParentDirectory().getParentDirectory().getChildFile("CrownUpdates.exe");
+          if(!helper.existsAsFile()||!helper.startAsProcess("--expansions"))
+            AlertWindow::showMessageBoxAsync(MessageBoxIconType::WarningIcon,"CrocellKit","The expansion installer is unavailable.");
+        };
         resource.onClick=[]{File::getSpecialLocation(File::currentExecutableFile).getSiblingFile("Catalog.html").startAsProcess();};
         status.onClick=[]{
           auto file=File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("KingKStudio/Content/Library.txt");
@@ -270,6 +275,7 @@ class StudioGuide : public DocumentWindow {
       }else{
         for(int i=0;i<cards.size();++i){cards[i]->setVisible(index==0);cards[i]->setBounds(24,221+i*105,w-48,93);}
         resource.setBounds(25,204,w-50,46);status.setBounds(25,268,w-50,46);
+        expansion.setBounds(25,332,w-50,46);expansion.setVisible(index>=1&&index<=5);
         resource.setVisible(index!=0);status.setVisible(index!=0);
       }
     }

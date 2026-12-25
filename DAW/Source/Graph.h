@@ -124,6 +124,32 @@ struct LayerPart {
 #include "Objectives.h"
 #include "AnalysisAudio.h"
 #include "StemWorkers.h"
+// Enabled only by the explicit real-time diagnostic. Worker times are additive.
+struct RtStages {
+  enum {stem,plugin,mixer,master,stageCount};
+  std::array<std::atomic<int64>,stageCount> elapsed{};
+  struct SlotTime { const void* slot=nullptr; std::atomic<int64> ticks{0},calls{0},peak{0}; };
+  std::array<SlotTime,512> slots{};
+  int slotCount=0;
+};
+inline std::atomic<RtStages*> rtStages{nullptr};
+struct RtScope {
+  RtStages* target; int stage; int64 start;
+  int slotIndex=-1;
+  explicit RtScope(int s,const void* slot=nullptr):target(rtStages.load(std::memory_order_relaxed)),stage(s),start(target?Time::getHighResolutionTicks():0){
+    if(target&&slot)for(int i=0;i<target->slotCount;++i)if(target->slots[i].slot==slot){slotIndex=i;break;}
+  }
+  ~RtScope(){
+    if(!target)return;
+    auto dt=Time::getHighResolutionTicks()-start;
+    target->elapsed[stage].fetch_add(dt,std::memory_order_relaxed);
+    if(slotIndex>=0){
+      auto& s=target->slots[slotIndex];s.ticks.fetch_add(dt,std::memory_order_relaxed);s.calls.fetch_add(1,std::memory_order_relaxed);
+      auto old=s.peak.load(std::memory_order_relaxed);
+      while(old<dt&&!s.peak.compare_exchange_weak(old,dt,std::memory_order_relaxed)){}
+    }
+  }
+};
 struct MixGraph {
   bool captureDry=false;
   AnalysisAudio* offline=nullptr;
@@ -267,6 +293,7 @@ struct MixGraph {
     bool drumBus=false;
     int kitSource=-1;
     bool keepPlayer=false,independent=false,hasTail=false,pitchActive=false;
+    bool idleCandidate=false,everFed=false;
 
     Buffer work,dry; int dryLatency=0;
     MidiBuffer midi;
@@ -303,6 +330,7 @@ struct MixGraph {
   bool canSleep=false;
   StemWorkers* workers=nullptr;
   std::vector<int> stems,scheduled;
+  std::vector<std::vector<int>> stemInputs;
   bool runInstruments=false,spaceTail=false,chase=false;
   std::unique_ptr<Channel> masterSpace;
   int guardIndex=-1,masterDelay=0;
@@ -695,20 +723,37 @@ struct MixGraph {
       for(int i=0;i<int(channels.size());++i)
         if(channels[i]->lane.solo&&!channels[i]->lane.mute)feedSolo(i);
     }
-    // Exclude every cross-channel dependency, automation target and generator.
-    // Rendering may finish out of order but summing must not.
+    // Independent guitar chains may include several audio lanes feeding one
+    // destination. Each group owns its inputs and destination exclusively.
+    // Preserve the original topological order inside each group and during summing.
     stems.clear();
+    stemInputs.clear();
+    stemInputs.resize(channels.size());
     for(int i:order){
       auto& c=*channels[i];auto& slots=c.lane.rack->slots;
-      if(c.lane.kind=="audio"&&!c.lane.printed&&!c.player&&!c.keepPlayer&&c.curves.empty()&&
-         c.hits.empty()&&c.parent<0&&c.bus<0&&c.send<0&&c.key<0&&!slots.empty()&&
-         slots.front()->desc.name=="KingKGuitar"&&std::all_of(slots.begin(),slots.end(),known)&&
-         std::none_of(slots.begin(),slots.end(),[](auto& f){return f->desc.isInstrument;})&&
-         std::none_of(channels.begin(),channels.end(),[i](auto& src){
-           return src->bus==i||src->send==i||src->key==i||src->parent==i;
-         })){
-        c.independent=true;stems.push_back(i);
+      if(c.lane.kind!="audio"||c.lane.printed||c.player||c.keepPlayer||!c.curves.empty()||
+         !c.hits.empty()||c.parent>=0||c.bus>=0||c.send>=0||c.key>=0||c.kitSource>=0||c.drumBus||
+         slots.empty()||slots.front()->desc.name!="KingKGuitar"||
+         !std::all_of(slots.begin(),slots.end(),known)||
+         std::any_of(slots.begin(),slots.end(),[](auto& f){return f->desc.isInstrument;}))continue;
+      auto& inputs=stemInputs[i];
+      bool safe=true;
+      for(int j:order){
+        auto& src=*channels[j];
+        if(src.bus!=i&&src.send!=i&&src.key!=i&&src.parent!=i&&src.kitSource!=i)continue;
+        if(src.bus!=i||src.send>=0||src.key>=0||src.parent>=0||src.kitSource>=0||src.drumBus||
+           src.lane.kind!="audio"||src.player||src.keepPlayer||!src.lane.rack->slots.empty()){
+          safe=false;break;
+        }
+        for(auto& other:channels)
+          if(other->bus==j||other->send==j||other->key==j||other->parent==j||other->kitSource==j){safe=false;break;}
+        if(!safe)break;
+        inputs.push_back(j);
       }
+      if(!safe){inputs.clear();continue;}
+      c.independent=true;
+      for(int j:inputs)channels[j]->independent=true;
+      stems.push_back(i);
     }
     scheduled.resize(stems.size());
     for(int i=0;i<int(channels.size());i++){
@@ -794,6 +839,18 @@ struct MixGraph {
     }
     std::reverse(order.begin(), order.end());
     timing();
+    // Only never-fed, unconnected, empty strips may sleep. Runtime inputs wake
+    // them permanently until the next graph publication, preserving DSP tails.
+    for(int i=0;i<int(channels.size());++i){
+      auto& c=*channels[i];auto& l=c.lane;
+      bool connected=std::any_of(channels.begin(),channels.end(),[i](auto& p){
+        return p->bus==i||p->send==i||p->parent==i||p->key==i||p->kitSource==i;
+      });
+      c.idleCandidate=!connected&&l.kind=="strip"&&!l.data&&!l.printed&&!l.sound.valid()
+        &&l.pattern.isEmpty()&&l.rack->slots.empty()&&c.hits.empty()&&c.curves.empty()
+        &&c.bus<0&&c.send<0&&c.parent<0&&c.key<0&&c.kitSource<0
+        &&c.time.master.memory.getNumSamples()==0;
+    }
   }
   void preparePitch(double sr){
     for(auto& c:channels)if(c->routedPitch)c->routedPitch->prepare(sr);
@@ -956,7 +1013,38 @@ struct MixGraph {
   }
   static void mixClip(Buffer& out,Lane& l,double pos,double sr,int n,double bpm,
                       const std::vector<Envelope>& curves,const TempoMap& clock,bool sourcePitch=true,bool clipGainAutomation=true){
+    RtScope timing(RtStages::stem);
     const bool pitchAuto=sourcePitch&&std::any_of(curves.begin(),curves.end(),[](auto& e){return e.kind==6&&!e.mute;});
+    // Common stem clips need only the original linear interpolation. Keep the
+    // general path for every edit, modulation, envelope or tempo transformation.
+    const auto& params=l.edit;const auto& sm=l.sampler;
+    bool plain=l.data&&!params.bypass&&params.speed==1&&params.stretch==1&&params.pitch==0&&params.width==1&&params.balance==0
+      &&params.trem==0&&params.autoPan==0&&!params.invert&&!params.normal&&!l.reverse&&!l.sampleAdsr
+      &&l.fadeIn==0&&l.fadeOut==0&&l.cutHead==0&&l.cutTail==0&&sm.levelModX==0&&sm.levelModY==0
+      &&sm.trackPan==0&&sm.trackX==0&&sm.trackY==0&&clock.segments.empty()&&!pitchAuto&&clipGainAutomation;
+    if(plain){
+      for(auto& m:sm.mods)if(m.active())plain=false;
+      if(clipGainAutomation)for(auto& e:curves)if(e.kind==4&&!e.mute)plain=false;
+    }
+    if(plain){
+      if(pos+n/sr<=l.start||pos>=l.start+l.length())return;
+      const int first=jlimit(0,n,int(std::ceil((l.start-pos)*sr-1.e-6)));
+      const double begin=jmax(0.,l.offset),len=l.length();
+      const double end=jmin(double(l.data->getNumSamples()),(begin+len)*l.rate);
+      const float gain=Decibels::decibelsToGain(l.clipGain);
+      const float* src[2]={l.data->getReadPointer(0),l.data->getReadPointer(jmin(1,l.data->getNumChannels()-1))};
+      auto* left=out.getWritePointer(0);auto* right=out.getWritePointer(1);
+      for(int i=first;i<n;++i){
+        double t=jmax(0.,pos-l.start+i/sr);if(t>=len-1.e-6/sr)break;
+        double x=(begin+t)*l.rate;if(x<begin*l.rate||x>=end)continue;
+        int j=int(x),next=j+1<end?j+1:j;double f=x-j;
+        double l0=src[0][j]+(src[0][next]-src[0][j])*f;
+        double r0=src[1][j]+(src[1][next]-src[1][j])*f;
+        double mid=(l0+r0)*.5,side=(l0-r0)*.5;
+        left[i]+=float((mid+side)*gain);right[i]+=float((mid-side)*gain);
+      }
+      return;
+    }
     if(clipGainAutomation&&clock.segments.empty()&&(!pitchAuto||!l.edit.bypass)){
       mix(out,l.data,l.rate,l.start,l.length(),l.offset,Decibels::decibelsToGain(l.clipGain),0,pos,sr,n,&l,bpm,&curves,sourcePitch);
       return;
@@ -1020,7 +1108,7 @@ struct MixGraph {
               int panicStrip = -1,std::vector<LayerPart>* parts=nullptr, bool loopWrapped=false, bool premaster=false) {
     sum.clear();spaceTail=false;
     const bool cachedSum=offline&&offline->useStereo&&offline->stereo.read;
-    if(!cachedSum)for (auto &c : channels){c->work.clear();c->time.arrivals.clear();}
+    if(!cachedSum)for (auto &c : channels){c->work.clear(0,n);c->time.arrivals.clear(0,n);}
     if(parts&&keys)for(auto& part:*parts)if(part.sample){
       auto& dst=isPositiveAndBelow(part.target,int(channels.size()))?channels[part.target]->work:sum;
       part.process(*keys,nullptr,dst,sr,n);
@@ -1035,6 +1123,16 @@ struct MixGraph {
       auto &ch = *channels[id];ch.hasTail=false;
       auto &l = ch.lane;
       auto &rack = *l.rack;
+      if(ch.idleCandidate&&!ch.everFed&&ch.time.master.memory.getNumSamples()==0){
+        bool fed=(listen&&id==armed)||id==live||id==panicStrip||(played&&id==output);
+        if(parts)for(auto& p:*parts)fed|=p.target==id;
+        if(fed)ch.everFed=true;
+        else if(!offline&&!measure&&!captureDry&&stem<0){
+          for(auto& v:rack.stereo)v.store(v.load(std::memory_order_relaxed)*.94f,std::memory_order_relaxed);
+          rack.peak.store(rack.peak.load(std::memory_order_relaxed)*.95f,std::memory_order_relaxed);
+          return;
+        }
+      }
       auto &b = ch.work;
       auto &midi = ch.midi;
       midi.clear();
@@ -1165,7 +1263,7 @@ struct MixGraph {
           const bool metering=fx.measure.load();
           double t=metering?Time::getMillisecondCounterHiRes():0.;
           if(metering)fx.inPeak=block.getMagnitude(0,n);
-          insertAutomation(ch,fx,block,midi,pos,sr,n);
+          {RtScope timing(RtStages::plugin,&fx);insertAutomation(ch,fx,block,midi,pos,sr,n);}
           if(metering)fx.finishMeter(block,n,sr,Time::getMillisecondCounterHiRes()-t);
         }
         if(l.kitMainMuted){b.clear(0,0,n);b.clear(1,0,n);}
@@ -1235,7 +1333,7 @@ struct MixGraph {
             fx->inPeak=jmax(block.getMagnitude(0,n),fx->inPeak.load()*float(std::exp(-n/(.35*sr))));
             start=Time::getMillisecondCounterHiRes();
           }
-          insertAutomation(ch,*fx,block,midi,pos-double(elapsedLatency)/sr,sr,n);
+          {RtScope timing(RtStages::plugin,fx.get());insertAutomation(ch,*fx,block,midi,pos-double(elapsedLatency)/sr,sr,n);}
           if(fx->space&&fx->space->awake)ch.hasTail=true;
             elapsedLatency+=fx->latency();
           if(fx->desc.pluginFormatName=="VST"&&p->getTotalNumOutputChannels()==1)b.copyFrom(1,0,b,0,0,n);
@@ -1249,6 +1347,7 @@ struct MixGraph {
       capture();
       if(offline)offline->source[id].write(b,offline->offset,n);
       }
+      RtScope mixerTiming(RtStages::mixer);
       ch.time.phase.process(b,n,reset);
       ch.filter.apply(b, l.eq, sr, n, reset);
       dynamicsAutomation(ch.compressor,b,detector,n,sr,l.comp,reset,ch.curves,pos-double(ch.time.total)/sr);
@@ -1295,8 +1394,11 @@ struct MixGraph {
         }
         std::atomic<size_t> next{0};
         auto renderStems=[&]{
-          for(size_t i;(i=next.fetch_add(1,std::memory_order_relaxed))<stems.size();)
-            processLane(scheduled[i]);
+          for(size_t i;(i=next.fetch_add(1,std::memory_order_relaxed))<stems.size();){
+            int id=scheduled[i];
+            for(int input:stemInputs[id])processLane(input);
+            processLane(id);
+          }
         };
         auto renderRoutes=[&]{
           // Do not serialize the entire kit ahead of independent stem work.
@@ -1317,6 +1419,7 @@ struct MixGraph {
         Buffer stereo(sum.getArrayOfWritePointers(),2,n);
         int elapsed=pdc-masterDelay;
         auto processMaster=[&]{
+          RtScope timing(RtStages::master);
           if(offline&&offline->useStereo)offline->stereo.write(sum,offline->offset,n);
           if(tap)for(int c=0;c<2;c++)std::copy_n(sum.getReadPointer(c),jmin(512,n),tapInput[c]);
           if(!studioOn){
@@ -1345,7 +1448,7 @@ struct MixGraph {
             if(!fx->plugin||fx->bypass)continue;
             fx->clock.update(pos,sr,bpm,play,beats,unit,tempo.nominalAt(pos),tempo.base);
             masterSpace->midi.clear();
-            insertAutomation(*masterSpace,*fx,stereo,masterSpace->midi,pos-double(elapsed)/sr,sr,n);
+            {RtScope timing(RtStages::plugin,fx.get());insertAutomation(*masterSpace,*fx,stereo,masterSpace->midi,pos-double(elapsed)/sr,sr,n);}
             elapsed+=fx->latency();
             fx->applyTrim(stereo,n);
             if(fx->space)spaceTail|=fx->space->awake;

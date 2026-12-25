@@ -612,8 +612,15 @@ struct View : Component, Timer, FileDragAndDropTarget {
     updateTempo();
     if (focused && !hasKeyboardFocus(true) && isShowing())
       grabKeyboardFocus();
-    combo(StringArray{"Legacy bank","MuldjordKit 3","Naked Drums","CrocellKit"},
-          p.bankIndex(),{583,74,184,34},[this](int i){p.chooseBank(i);later();})
+    combo(StringArray{"Legacy bank","MuldjordKit 3","Naked Drums",p.lib->crocell.ready?"CrocellKit":"CrocellKit — Download…"},
+          p.bankIndex(),{583,74,184,34},[this](int i){
+            if(i==3&&!p.lib->crocell.ready){
+              auto helper=root().getParentDirectory().getChildFile("CrownUpdates.exe");
+              if(!helper.existsAsFile()||!helper.startAsProcess("--crocell"))
+                AlertWindow::showMessageBoxAsync(MessageBoxIconType::WarningIcon,"CrocellKit","Open Expand Your Studio in KingKStudio to install CrocellKit.");
+            }else p.chooseBank(i);
+            later();
+          })
         ->setTooltip("Factory sample source. CrocellKit uses its complete multichannel recording library.");
     if(tab==0){
       button("Library",{779,74,85,34},[this]{

@@ -22,19 +22,34 @@ internal sealed class PackageFile {
  public string sha256 {get;set;}
  public long size {get;set;}
 }
+internal sealed class PackageAsset {
+ public string path {get;set;}
+ public string sha256 {get;set;}
+ public long size {get;set;}
+}
+internal sealed class PackageComponent {
+ public string id {get;set;}
+ public string version {get;set;}
+ public string baseUrl {get;set;}
+ public long installBytes {get;set;}
+ public long tempBytes {get;set;}
+ public PackageFile[] files {get;set;}
+ public PackageAsset[] assets {get;set;}
+}
 internal sealed class PackageManifest {
  public string version {get;set;}
  public string baseUrl {get;set;}
  public long freshBytes {get;set;}
  public long upgradeBytes {get;set;}
  public PackageFile[] files {get;set;}
+ public PackageComponent[] components {get;set;}
 }
 
 internal static class OnlineEngine {
  internal static PackageManifest Manifest() {
   using(var s=Assembly.GetExecutingAssembly().GetManifestResourceStream("KingKStudio.Online.Manifest.json")) {
    if(s==null)throw new InvalidDataException("Missing package manifest.");
-   using(var r=new StreamReader(s))return new JavaScriptSerializer().Deserialize<PackageManifest>(r.ReadToEnd());
+   using(var r=new StreamReader(s))return new JavaScriptSerializer{MaxJsonLength=16000000}.Deserialize<PackageManifest>(r.ReadToEnd());
   }
  }
  internal static string DefaultInstall() {
@@ -60,6 +75,24 @@ internal static class OnlineEngine {
    sha.TransformFinalBlock(b,0,0);return BitConverter.ToString(sha.Hash).Replace("-","").ToLowerInvariant();
   }
  }
+#if LOCAL_TEST
+ internal static bool CheckComponents(string dest) { return (Manifest().components??new PackageComponent[0]).All(c=>ComponentReady(c,dest,CancellationToken.None)); }
+#endif
+ static bool ComponentReady(PackageComponent c,string dest,CancellationToken token) {
+  Require(c!=null&&c.files!=null&&c.files.Length>0&&c.assets!=null&&c.assets.Length>0,"Invalid factory component.");
+  string root=Path.Combine(dest,"PrivateRC1Bank");bool complete=true;
+  foreach(var a in c.assets){
+   token.ThrowIfCancellationRequested();
+   Require(!String.IsNullOrEmpty(a.path)&&!a.path.Contains("..")&&!a.path.Contains(":")&&!a.path.Contains(((char)92).ToString())&&!a.path.StartsWith("/")&&a.size>=0&&a.sha256.Length==64,"Invalid factory asset.");
+   string path=Path.GetFullPath(Path.Combine(root,a.path.Replace('/',Path.DirectorySeparatorChar)));
+   Require(path.StartsWith(Path.GetFullPath(root)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase),"Invalid factory path.");
+   Plain(path);
+   if(!File.Exists(path)){complete=false;continue;}
+   Require(new FileInfo(path).Length==a.size&&Hash(path,token)==a.sha256,
+    "An existing factory file differs and was left untouched: "+path);
+  }
+  return complete;
+ }
  static bool Valid(string path,PackageFile f,CancellationToken token) {
   Plain(path);return File.Exists(path)&&new FileInfo(path).Length==f.size&&Hash(path,token)==f.sha256;
  }
@@ -83,46 +116,32 @@ internal static class OnlineEngine {
   return false;
  }
  static void Download(string url,string part,PackageFile f,CancellationToken token,Action<long> progress) {
-  Plain(part);long offset=File.Exists(part)?new FileInfo(part).Length:0;
-  if(offset>f.size){File.Delete(part);offset=0;}
-  if(offset==f.size){if(Valid(part,f,token))return;File.Delete(part);offset=0;}
-  var req=(HttpWebRequest)WebRequest.Create(url);req.UserAgent="KingKStudio-Online-Setup/"+ManifestVersion;
-  req.Timeout=30000;req.ReadWriteTimeout=45000;req.AllowAutoRedirect=true;req.AutomaticDecompression=DecompressionMethods.None;
-  if(offset>0)req.AddRange(offset);
-  using(token.Register(delegate{req.Abort();}))
-  using(var response=(HttpWebResponse)req.GetResponse()) {
-   bool resumed=offset>0&&response.StatusCode==HttpStatusCode.PartialContent;
-   if(resumed) {
-    string range=response.Headers["Content-Range"]??"";
-    Require(range.StartsWith("bytes "+offset+"-")&&range.EndsWith("/"+f.size),"Invalid server range response.");
-   } else {Require(response.StatusCode==HttpStatusCode.OK,"Unexpected download response.");offset=0;}
-   using(var input=response.GetResponseStream())using(var output=new FileStream(part,resumed?FileMode.Append:FileMode.Create,FileAccess.Write,FileShare.None,131072)) {
-    byte[] b=new byte[131072];int n;long total=offset;progress(total);
-    while((n=input.Read(b,0,b.Length))>0) {token.ThrowIfCancellationRequested();total+=n;Require(total<=f.size,"Download exceeds expected size.");output.Write(b,0,n);progress(total);}
-   }
-  }
-  if(new FileInfo(part).Length!=f.size)throw new IOException("Download ended early; the partial file was retained.");
-  Require(Valid(part,f,token),"Downloaded file failed SHA-256 verification.");
+  VerifiedTransfer.Get(url,part,f.size,f.sha256,token,progress);
  }
  static string ManifestVersion {get {return Assembly.GetExecutingAssembly().GetName().Version.ToString(3);}}
- internal static int Run(PackageManifest m,string parent,string dest,string baseUrl,CancellationToken token,Action<string,long,long> report,bool test,bool local=false) {
+ internal static int Run(PackageManifest m,string parent,string dest,string baseUrl,CancellationToken token,Action<string,long,long> report,bool test,bool local=false,bool probe=true) {
   ServicePointManager.SecurityProtocol=SecurityProtocolType.Tls12;
-  Require(m!=null&&m.files!=null&&m.files.Length>=2&&m.files.Length<=100,"Invalid release manifest.");
+  Require(m!=null&&m.files!=null&&m.files.Length>=1&&m.files.Length<=100,"Invalid release manifest.");
   bool upgrade=ExistingInstall(dest,m.version);
-  string dir=local?Path.GetFullPath(parent):CacheDir(parent,m.version);Plain(dir);long total=m.files.Sum(x=>x.size),remaining=0;
-  foreach(var f in m.files) {
+  var components=(m.components??new PackageComponent[0]).Where(c=>!ComponentReady(c,dest,token)).ToArray();
+  var files=m.files.Concat(components.SelectMany(c=>c.files)).ToArray();
+  var urls=new Dictionary<string,string>(StringComparer.Ordinal);
+  foreach(var f in m.files)urls.Add(f.name,baseUrl);
+  foreach(var c in components)foreach(var f in c.files)urls.Add(f.name,test?baseUrl:c.baseUrl);
+  string dir=local?Path.GetFullPath(parent):CacheDir(parent,m.version);Plain(dir);long total=files.Sum(x=>x.size),remaining=0;
+  foreach(var f in files) {
    Require(Path.GetFileName(f.name)==f.name&&f.size>0&&f.sha256.Length==64,"Invalid package entry.");
    string p=Path.Combine(dir,f.name),part=p+".part";Plain(p);Plain(part);
    if(File.Exists(p)&&new FileInfo(p).Length==f.size)continue;
    long have=File.Exists(part)?Math.Min(f.size,new FileInfo(part).Length):0;remaining+=f.size-have;
   }
-  long install=upgrade&&m.upgradeBytes>0?m.upgradeBytes:m.freshBytes;
+  long install=(upgrade&&m.upgradeBytes>0?m.upgradeBytes:m.freshBytes)+components.Sum(c=>c.installBytes+c.tempBytes);
   string cacheDrive=Path.GetPathRoot(Path.GetFullPath(dir)),destDrive=Path.GetPathRoot(Path.GetFullPath(dest));
   if(local)Require(Free(dest)>=install,"Insufficient installation disk space.");
   else if(String.Equals(cacheDrive,destDrive,StringComparison.OrdinalIgnoreCase))Require(Free(dir)>=remaining+install+100000000L,"Insufficient disk space for downloads and installation.");
   else {Require(Free(dir)>=remaining+100000000L,"Insufficient download disk space.");Require(Free(dest)>=install,"Insufficient installation disk space.");}
   long done=0;
-  foreach(var f in m.files) {
+  foreach(var f in files) {
    token.ThrowIfCancellationRequested();string p=Path.Combine(dir,f.name),part=p+".part";
    report("Verifying "+f.name,done,total);
    if(Valid(p,f,token)){done+=f.size;continue;}
@@ -131,7 +150,7 @@ internal static class OnlineEngine {
    Exception last=null;
    for(int attempt=0;attempt<5;attempt++) {
     try {
-     Download(baseUrl.TrimEnd('/')+"/"+Uri.EscapeDataString(f.name),part,f,token,delegate(long n){report((n==f.size?"Verifying SHA-256  ":"Downloading ")+f.name,done+n,total);});
+     Download(urls[f.name].TrimEnd('/')+"/"+Uri.EscapeDataString(f.name),part,f,token,delegate(long n){report((n==f.size?"Verifying SHA-256  ":"Downloading ")+f.name,done+n,total);});
      File.Move(part,p);last=null;break;
     } catch(Exception e) {
      token.ThrowIfCancellationRequested();last=e;
@@ -145,24 +164,41 @@ internal static class OnlineEngine {
   var locks=new List<FileStream>();
   try {
    report("Verifying installer files before launch",total,total);
-   foreach(var f in m.files) {
+   foreach(var f in files) {
     string p=Path.Combine(dir,f.name);Plain(p);var stream=new FileStream(p,FileMode.Open,FileAccess.Read,FileShare.Read);locks.Add(stream);
     Require(stream.Length==f.size,"Package size changed.");
     using(var sha=SHA256.Create()) {byte[] b=new byte[131072];int n;while((n=stream.Read(b,0,b.Length))>0){token.ThrowIfCancellationRequested();sha.TransformBlock(b,0,n,b,0);}sha.TransformFinalBlock(b,0,0);Require(BitConverter.ToString(sha.Hash).Replace("-","").ToLowerInvariant()==f.sha256,"Package checksum changed.");}
    }
    token.ThrowIfCancellationRequested();ExistingInstall(dest,m.version);
    report("Starting Windows installer",total,total);
-   string args="/DIR=\""+dest+"\" /NORESTART";
+   string args="/DIR=\""+dest+"\" /NORESTART /KKSOnline=1";
 #if LOCAL_TEST
    if(test)args+=" /VERYSILENT /SUPPRESSMSGBOXES /NOICONS";
+   if(test&&probe)args+=" /KKSQA=1";
 #endif
-   using(var process=Process.Start(new ProcessStartInfo(Path.Combine(dir,m.files[0].name),args){UseShellExecute=false,WorkingDirectory=dir})) {
+   string coreArgs=args;
+#if LOCAL_TEST
+   if(test)coreArgs+=" /LOG=\""+Path.Combine(parent,"core-setup-test.log")+"\"";
+#endif
+   using(var process=Process.Start(new ProcessStartInfo(Path.Combine(dir,m.files[0].name),coreArgs){UseShellExecute=false,WorkingDirectory=dir})) {
     process.WaitForExit();if(process.ExitCode!=0)throw new IOException("Windows setup did not complete (exit "+process.ExitCode+"). Downloads were retained.");
+   }
+   foreach(var component in components){
+    token.ThrowIfCancellationRequested();report("Installing "+component.id,total,total);
+    string componentArgs=args+" /VERYSILENT /SUPPRESSMSGBOXES";
+#if LOCAL_TEST
+    if(test)componentArgs+=" /LOG=\""+Path.Combine(parent,"factory-setup-test.log")+"\"";
+#endif
+    using(var process=Process.Start(new ProcessStartInfo(Path.Combine(dir,component.files[0].name),componentArgs){UseShellExecute=false,WorkingDirectory=dir})){
+     process.WaitForExit();if(process.ExitCode!=0)throw new IOException("Factory component installation failed (exit "+process.ExitCode+"). Downloads were retained.");
+    }
+    Require(ComponentReady(component,dest,token),"Factory component verification failed.");
    }
    string updater=Path.Combine(dest,"CrownUpdates.exe");Plain(updater);
    string tmp=Path.Combine(dest,"CrownUpdates."+Guid.NewGuid().ToString("N")+".tmp");
    string backup=tmp+".bak";
-   try {
+   bool needsHelper=!File.Exists(updater) || FileVersionInfo.GetVersionInfo(updater).FileVersion!=m.version+".0";
+   if(needsHelper) try {
     using(var input=Assembly.GetExecutingAssembly().GetManifestResourceStream("KingKStudio.Online.Updater.exe")) {
      Require(input!=null,"Missing updated helper.");using(var output=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write,FileShare.None))input.CopyTo(output);
     }
@@ -175,7 +211,7 @@ internal static class OnlineEngine {
    } finally {if(File.Exists(tmp))File.Delete(tmp);}
   } finally {foreach(var f in locks)f.Dispose();}
   if(local){report("Installation complete",total,total);return 0;}
-  foreach(var f in m.files){string p=Path.Combine(dir,f.name);Plain(p);if(File.Exists(p))File.Delete(p);if(File.Exists(p+".part"))File.Delete(p+".part");}
+  foreach(var f in files){string p=Path.Combine(dir,f.name);Plain(p);if(File.Exists(p))File.Delete(p);if(File.Exists(p+".part"))File.Delete(p+".part");}
   string markerPath=Path.Combine(dir,"package.marker");File.Delete(markerPath);
   if(!Directory.EnumerateFileSystemEntries(dir).Any())Directory.Delete(dir);
   report("Installation complete",total,total);return 0;
@@ -208,7 +244,7 @@ internal sealed class SetupWindow : Form {
   local=manifest.files.All(f=>File.Exists(Path.Combine(beside,f.name)));
   if(local){cache.Text=beside;browseCache.Enabled=false;start.Text="Install local files";status.Text="Local installer volumes detected and will be verified.";}
   browseCache.Click+=delegate{Choose(cache,false);};browseDest.Click+=delegate{Choose(dest,true);};
-  cancel.Click+=delegate{if(job==null){Close();return;}if(!installing){job.Cancel();cancel.Enabled=false;status.Text="Cancelling download…";}};
+  cancel.Click+=delegate{if(job==null){Close();return;}if(!installing){job.Cancel();cancel.Enabled=false;status.Text="Cancelling downloadâ€¦";}};
   start.Click+=async delegate{await BeginInstall();};
   FormClosing+=delegate(object s,FormClosingEventArgs e){if(job!=null){e.Cancel=true;closing=true;if(!installing)job.Cancel();}};
  }
@@ -227,8 +263,8 @@ internal sealed class SetupWindow : Form {
    var now=DateTime.UtcNow;double elapsed=(now-sampleTime).TotalSeconds;
    if(elapsed>=0.5){long delta=n-sampleBytes;speed=delta>0?delta/elapsed:0;sampleBytes=n;sampleTime=now;}
    string eta=speed>0?TimeSpan.FromSeconds(Math.Min(359999,(total-n)/speed)).ToString(@"hh\:mm\:ss"):"--:--:--";
-   metrics.Text=String.Format("{0}%    •    {1:F1} MB/s    •    Remaining {2}",bar.Value,speed/1000000,eta);
-   if(text=="Starting Windows installer"){installing=true;cancel.Enabled=false;metrics.Text="Waiting for Windows Setup…";}
+   metrics.Text=String.Format("{0}%    â€¢    {1:F1} MB/s    â€¢    Remaining {2}",bar.Value,speed/1000000,eta);
+   if(text=="Starting Windows installer"){installing=true;cancel.Enabled=false;metrics.Text="Waiting for Windows Setupâ€¦";}
   }));
  }
  async Task BeginInstall() {
@@ -247,17 +283,18 @@ internal sealed class SetupWindow : Form {
 internal static class Program {
  [STAThread] static int Main(string[] args) {
 #if LOCAL_TEST
+  if(args.Length==2&&args[0]=="--component-check"){try{bool ready=OnlineEngine.CheckComponents(args[1]);Console.WriteLine(ready?"Factory component verified; download skipped":"Factory component missing");return ready?0:1;}catch(Exception e){Console.Error.WriteLine(e);return 2;}}
   if(args.Length==3&&args[0]=="--public-test") {
    try {
     var manifest=OnlineEngine.Manifest();int last=-1;
-    return OnlineEngine.Run(manifest,args[1],args[2],manifest.baseUrl,CancellationToken.None,delegate(string s,long n,long t){int pc=(int)(n*100.0/t);if(pc!=last){Console.WriteLine(s+" "+pc+"%");last=pc;}},true);
+    return OnlineEngine.Run(manifest,args[1],args[2],manifest.baseUrl,CancellationToken.None,delegate(string s,long n,long t){int pc=(int)(n*100.0/t);if(pc!=last){Console.WriteLine(s+" "+pc+"%");last=pc;}},true,false,args[0]=="--local-test");
    }catch(Exception e){Console.Error.WriteLine(e);return 1;}
   }
-  if(args.Length==4&&args[0]=="--local-test") {
+  if(args.Length==4&&(args[0]=="--local-test"||args[0]=="--local-upgrade")) {
    try {
     VerificationHost.Start(args[1]);
     int last=-1;
-    return OnlineEngine.Run(OnlineEngine.Manifest(),args[2],args[3],"http://127.0.0.1:18765",CancellationToken.None,delegate(string s,long n,long t){int pc=(int)(n*100.0/t);if(pc!=last){Console.WriteLine(s+" "+pc+"%");last=pc;}},true);
+    return OnlineEngine.Run(OnlineEngine.Manifest(),args[2],args[3],"http://127.0.0.1:18765",CancellationToken.None,delegate(string s,long n,long t){int pc=(int)(n*100.0/t);if(pc!=last){Console.WriteLine(s+" "+pc+"%");last=pc;}},true,false,args[0]=="--local-test");
    }catch(Exception e){Console.Error.WriteLine(e);return 1;}
   }
 #endif
@@ -281,7 +318,7 @@ internal static class VerificationHost {
    string request=reader.ReadLine();if(request==null)return;
    string[] tokens=request.Split(' ');if(tokens.Length<2||tokens[0]!="GET")return;
    string name=Uri.UnescapeDataString(tokens[1].TrimStart('/'));
-   if(Path.GetFileName(name)!=name||!name.StartsWith("KingKStudio-3.0.5-Windows-Setup",StringComparison.Ordinal))return;
+   if(Path.GetFileName(name)!=name||!(name.StartsWith("KingKStudio-3.0.11-Core-Setup",StringComparison.Ordinal)||name.StartsWith("KingKStudio-Factory-Muldjord-1.0.0-Setup",StringComparison.Ordinal)))return;
    string line;long offset=0;
    while(!String.IsNullOrEmpty(line=reader.ReadLine()))
     if(line.StartsWith("Range: bytes=",StringComparison.OrdinalIgnoreCase))Int64.TryParse(line.Substring(13).Trim().TrimEnd('-'),out offset);

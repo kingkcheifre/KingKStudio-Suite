@@ -139,7 +139,12 @@ bool kks::nativeEntry(const juce::String& file){
 }
 using namespace juce;
 #include "DeviceProbe.h"
+#include "RealtimeProfile.h"
+#include "RealtimeSession.h"
+  #include "ProjectRealtimeSession.h"
 struct StudioApp final : JUCEApplication {
+    std::unique_ptr<RealtimeSession> realtimeSession;
+    std::unique_ptr<ProjectRealtimeSession> projectRealtimeSession;
   KksHd::MenuStyle globalMenus;
   struct Splash : Component {
     Suite::Style skin;
@@ -609,6 +614,25 @@ struct StudioApp final : JUCEApplication {
     if(args=="--crown-functional-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&
        File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
       crownFunctionalCheck();return;
+    }
+      if(args=="--project-realtime-profile"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&
+         File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))&&
+         File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_RT_PROJECT",""))){
+        kks::suiteProbe=true;launch(true);
+        Timer::callAfterDelay(1000,[this]{
+          projectRealtimeSession=std::make_unique<ProjectRealtimeSession>(window->frame->desk,
+            kks::root().getChildFile("ProjectRealtimeProfile.txt"),[this](int result){setApplicationReturnValue(result);quit();});
+          projectRealtimeSession->start();
+        });return;
+      }
+      if(args=="--realtime-profile"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      kks::suiteProbe=true;launch(true);
+      Timer::callAfterDelay(1000,[this]{
+        realtimeSession=std::make_unique<RealtimeSession>(window->frame->desk,
+          kks::root().getChildFile("RealtimeProfile.txt"),[this](int result){setApplicationReturnValue(result);quit();});
+        realtimeSession->start();
+      });return;
     }
     if(args=="--asio-diagnostic"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&
        File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){

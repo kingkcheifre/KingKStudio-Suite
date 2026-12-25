@@ -26,6 +26,7 @@ internal sealed class PackageManifest {
  public string version {get;set;}
  public string baseUrl {get;set;}
  public long freshBytes {get;set;}
+ public long upgradeBytes {get;set;}
  public PackageFile[] files {get;set;}
 }
 
@@ -115,7 +116,7 @@ internal static class OnlineEngine {
    if(File.Exists(p)&&new FileInfo(p).Length==f.size)continue;
    long have=File.Exists(part)?Math.Min(f.size,new FileInfo(part).Length):0;remaining+=f.size-have;
   }
-  long install=upgrade?600000000L:m.freshBytes;
+  long install=upgrade&&m.upgradeBytes>0?m.upgradeBytes:m.freshBytes;
   string cacheDrive=Path.GetPathRoot(Path.GetFullPath(dir)),destDrive=Path.GetPathRoot(Path.GetFullPath(dest));
   if(local)Require(Free(dest)>=install,"Insufficient installation disk space.");
   else if(String.Equals(cacheDrive,destDrive,StringComparison.OrdinalIgnoreCase))Require(Free(dir)>=remaining+install+100000000L,"Insufficient disk space for downloads and installation.");

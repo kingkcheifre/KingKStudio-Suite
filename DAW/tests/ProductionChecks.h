@@ -117,8 +117,14 @@ int productionChecks(File folder){
     bool saved=copied&&lib.save(collected,file);
     auto moved=folder.getChildFile("Relocated");
     bool relocated=saved&&portable.moveFileTo(moved);
+    const auto moveError=relocated?0:GetLastError();
+    log.appendText("Relocation Windows error="+String((int)moveError)+"\n");
+    log.appendText("Relocation stages: copied="+String(int(copied))+" saved="+String(int(saved))+
+      " moved="+String(int(relocated))+"\n");
     Song restored;
     bool reopenedMedia=relocated&&lib.load(moved.getChildFile("Project.kks"),restored);
+    log.appendText("Relocation reopen="+String(int(reopenedMedia))+" lanes="+String(int(restored.lanes.size()))+
+      (restored.lanes.empty()?String():" file="+restored.lanes[0].file.getFullPathName()+" data="+String(int(bool(restored.lanes[0].data))))+"\n");
     check(reopenedMedia&&!restored.lanes.empty()&&restored.lanes[0].data&&
           restored.lanes[0].file.isAChildOf(moved),"collected media reopens after relocation");
   }

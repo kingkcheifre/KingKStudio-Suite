@@ -251,6 +251,8 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
         bool switching=!bassUnit.modern;
         bassUnit.modern=true;
         state.state.setProperty("bassRevision",1,nullptr);
+        bassUnit.metalProduction=index>=2&&index<=6;
+        state.state.setProperty("bassMetalProduction",bassUnit.metalProduction.load(),nullptr);
         state.state.setProperty("bassPreset",index,nullptr);
         factory(v.amp);
         selectBox(v.cab);
@@ -1516,6 +1518,7 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
 #ifdef KINGK_BASS
                 bool previous=bassUnit.modern;
                 bassUnit.modern=int(tree.getProperty("bassRevision",0))>=1;
+                bassUnit.metalProduction=bool(tree.getProperty("bassMetalProduction",false));
                 bassUnit.cabinet=juce::jlimit(0,3,int(tree.getProperty("bassBox",1)));
                 if(previous!=bassUnit.modern){
                     irLoaded=false;oldSlot=-2;

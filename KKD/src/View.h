@@ -531,8 +531,8 @@ struct View : Component, Timer, FileDragAndDropTarget {
     kit=nullptr;
     drums=::drums;
     if(p.nativeKit){
-      drums.set(12,"Ride L");drums.set(19,"Splash");drums.set(13,"Floor tom");
-      drums.set(16,"Ride R");drums.set(17,"Ride R bell");drums.set(4,"Snare rest");
+      drums.set(12,p.crocellKit?"China L":"Ride L");drums.set(19,"Splash");drums.set(13,"Floor tom");
+      drums.set(16,p.crocellKit?"Ride bow":"Ride R");drums.set(17,p.crocellKit?"Ride bell":"Ride R bell");drums.set(4,"Snare rest");
     }else if(page>2)page=0;
     mixChoice=nullptr;
     if(tab==0||tab==1||tab==3){
@@ -612,9 +612,9 @@ struct View : Component, Timer, FileDragAndDropTarget {
     updateTempo();
     if (focused && !hasKeyboardFocus(true) && isShowing())
       grabKeyboardFocus();
-    combo(p.lib->full.ready?StringArray{"Legacy bank","MuldjordKit 3"}:StringArray{"Legacy bank"},
-          p.nativeKit?1:0,{583,74,184,34},[this](int i){p.chooseBank(i==1);later();})
-        ->setTooltip("Factory recordings • changes the MIDI layout to the selected bank default");
+    combo(StringArray{"Legacy bank","MuldjordKit 3","Naked Drums","CrocellKit"},
+          p.bankIndex(),{583,74,184,34},[this](int i){p.chooseBank(i);later();})
+        ->setTooltip("Factory sample source. CrocellKit uses its complete multichannel recording library.");
     if(tab==0){
       button("Library",{779,74,85,34},[this]{
         showShelf=!showShelf;if(auto* owner=getParentComponent())owner->resized();later();
@@ -665,7 +665,7 @@ struct View : Component, Timer, FileDragAndDropTarget {
         if(page>=3){
           int channel=(page-3)*8+j,x=24+j*101;
           auto& m=p.inputs[channel];
-          button(micNames[channel],{x,148,95,30},[this,channel]{
+          button((p.crocellKit?crocellMicNames:micNames)[channel],{x,148,95,30},[this,channel]{
             const ScopedLock lock(p.getCallbackLock());p.inputs[channel].invert^=true;later();
           },m.invert)->setTooltip("Invert this microphone's polarity");
           auto pan=slider(m.pan,-1,1,{x,182,96,32});
@@ -1157,7 +1157,7 @@ struct View : Component, Timer, FileDragAndDropTarget {
             "into Master.",
             {54, 494, 585, 60}, 17);
     }
-    skin.footer(g, "KKD     1.0.4", 646);
+    skin.footer(g, "KKD     1.0.9", 646);
     label(g, p.lib->count == 360 ? "FACTORY ONLINE" : "CHECK FACTORY BANK", {224, 639, 154, 36}, 14,
           p.lib->count == 360 ? Colour(0xff79d1b4) : red);
     label(g, maps[p.mode] + " / " + String(p.sr / 1000, 1) + " kHz", {580, 639, 142, 36}, 14, grey);

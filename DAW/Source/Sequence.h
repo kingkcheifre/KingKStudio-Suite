@@ -162,6 +162,11 @@ void stopButton(){
   }
   halt();
 }
+void spaceTransport(){
+  if(recording())halt();
+  else if(engine.playing)pauseNow();
+  else playNow();
+}
 void run() {
   if(recording())halt();
   else if(engine.playing)halt();
@@ -1028,6 +1033,7 @@ void setAssignment(ValueTree c, int i,bool reroute=false) {
   if (ins) {
     song.lanes[ins - 1].bus = i == ins ? String() : id;
     c.setProperty("output", i == ins ? String("self") : id, nullptr);
+    c.removeProperty("routeTarget",nullptr);
   } else
     {c.setProperty("dest", id, nullptr);c.removeProperty("routeTarget",nullptr);c.removeProperty("sourceStrip",nullptr);}
   if (i) {
@@ -1434,7 +1440,22 @@ struct Secondary : TextButton {
     TextButton::mouseWheelMove(e,w);
   }
   Colour mixerFill;
+  int stripNumber=-1;
+  String stripName;
+  bool stripMaster=false;
   void paintButton(Graphics& g,bool over,bool down)override{
+    if(stripNumber>0||stripMaster){
+      auto fill=down?mixerFill.darker(.15f):over?mixerFill.brighter(.1f):mixerFill;
+      g.setColour(fill);g.fillRoundedRectangle(getLocalBounds().toFloat(),2.f);
+      g.setColour(KksTheme::inkOn(fill));
+      if(getToggleState())g.drawRect(getLocalBounds(),1);
+      auto bounds=getLocalBounds().reduced(2,1);
+      if(stripMaster){g.setFont(13.f);g.drawFittedText("Master",bounds,Justification::centred,1,.7f);}
+      else if(stripName.isNotEmpty()){
+        g.setFont(12.f);g.drawFittedText(stripName,bounds,Justification::centred,1,.7f);
+      }
+      return;
+    }
     if(!mixerFill.isTransparent()){
       auto fill=down?mixerFill.darker(.15f):over?mixerFill.brighter(.1f):mixerFill;
       g.setColour(fill);
@@ -1498,25 +1519,30 @@ void routeToFreeStrip(ValueTree c){
   }
   message="No free Mixer track available";
 }
+int drumParentDestination()const{
+  if(!isPositiveAndBelow(chosen,int(song.lanes.size())))return -1;
+  const auto& instrument=song.lanes[chosen];
+  if(!instrument.hiddenInstrument)return chosen;
+  int assigned=number(instrument.bus)-1;
+  if(assigned>=0)return assigned;
+  for(int i=0;i<512;++i)if(freeDrumStrip(i))return i;
+  return -1;
+}
 std::vector<int> drumBlock()const{
-  // Resolve displayed destinations to stable lane IDs without moving existing strips.
+  const int parent=drumParentDestination();
+  if(parent<0)return {};
   auto layout=mixerLayout(true);
-  int parentIndex=chosen;
-  if(chosen>=0&&chosen<int(song.lanes.size())){
-    const auto& instrument=song.lanes[chosen];
-    if(instrument.hiddenInstrument&&instrument.bus.isNotEmpty())parentIndex=number(instrument.bus)-1;
-    else if(instrument.hiddenInstrument)return {};
-  }
-  auto parent=std::find(layout.begin(),layout.end(),parentIndex);
-  if(parent==layout.end())return {};
-  int position=int(parent-layout.begin())+1;
+  int start=int(layout.size());
+  auto it=std::find(layout.begin(),layout.end(),parent);
+  if(it!=layout.end())start=int(it-layout.begin())+1;
   std::vector<int> targets;
-  for(int j=0;j<12;++j){
-    int index=mixerIndexAt(position+j,layout);
-    if(!freeDrumStrip(index))return {};
+  for(int j=0;j<512&&targets.size()<12;++j){
+    int pos=(start+j)%512;
+    int index=mixerIndexAt(pos,layout);
+    if(index==parent||!freeDrumStrip(index))continue;
     targets.push_back(index);
   }
-  return targets;
+  return targets.size()==12?targets:std::vector<int>{};
 }
 bool drumTarget(int i)const{
   if(!isPositiveAndBelow(i,512)||i==chosen)return false;
@@ -1537,7 +1563,7 @@ struct DrumRoutes : Component {
     const auto defaults=desk.drumBlock();
     std::vector<int> eligible;
     for(int i=0;i<jmin(512,int(desk.song.lanes.size())+12);++i)
-      if(desk.freeDrumStrip(i)){
+      if(i!=desk.drumParentDestination()&&desk.freeDrumStrip(i)){
         names.add("Insert "+String(i+1)+(i<int(desk.song.lanes.size())&&!desk.song.lanes[i].rack->slots.empty()?" + FX":""));
         eligible.push_back(i);
       }
@@ -1582,8 +1608,8 @@ void chooseDrumOutputs(){
   if(!f->plugin||f->desc.name!="KingKDrums"||f->plugin->getBusCount(false)!=13){
     message="Select a compatible KingKDrums instrument.";return;
   }
-  if(lane().hiddenInstrument&&number(lane().bus)==0){message="Assign KKD to a numbered mixer channel before splitting.";return;}
-  if(drumBlock().size()!=12){message="KKD needs 12 empty mixer channels immediately after its parent.";return;}
+
+  if(drumBlock().size()!=12){message="KKD needs twelve free mixer channels and a stereo destination.";return;}
   CallOutBox::launchAsynchronously(std::make_unique<DrumRoutes>(*this,f),getScreenBounds().withSizeKeepingCentre(1,1),nullptr);
 }
 void splitDrums(std::vector<int> targets={}) {
@@ -1594,11 +1620,15 @@ void splitDrums(std::vector<int> targets={}) {
   }
   if(targets.empty()){
     targets=drumBlock();
-    if(targets.size()!=12){message="KKD needs 12 empty mixer channels immediately after its parent.";return;}
+    if(targets.size()!=12){message="KKD needs twelve free mixer channels and a stereo destination.";return;}
   }
   if(targets.size()!=12||std::set<int>(targets.begin(),targets.end()).size()!=12||
      !std::all_of(targets.begin(),targets.end(),[this](int i){return freeDrumStrip(i);})){
     message="Routing changed. Choose twelve available inserts.";return;
+  }
+  const int parentDestination=drumParentDestination();
+  if(parentDestination<0||std::find(targets.begin(),targets.end(),parentDestination)!=targets.end()){
+    message="Choose a separate stereo destination for the kit.";return;
   }
   remember();
   forkRack();
@@ -1607,6 +1637,12 @@ void splitDrums(std::vector<int> targets={}) {
   engine.suspend();
   auto f = s.front();
   if (f->plugin && f->split()) {
+    ensureStrips(parentDestination+1);
+    if(lane().hiddenInstrument&&lane().bus.isEmpty()){
+      lane().bus=song.lanes[parentDestination].rack->id;
+      for(auto pat:song.patterns)for(auto c:pat.getChildWithName("Channels"))
+        if(c["instrument"].toString()==rack->id)c.setProperty("output",lane().bus,nullptr);
+    }
     rack->split = true;
     // Keep the instrument lane and its existing mixer assignment unchanged.
     ensureStrips(*std::max_element(targets.begin(),targets.end())+1);

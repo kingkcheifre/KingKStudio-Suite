@@ -1,4 +1,5 @@
 // Isolated audio tests, linked only into the KKBChecks runner.
+#include "MetalBassCheck.h"
 int runChecks(){
     using namespace juce;
     ScopedJuceInitialiser_GUI gui;
@@ -6,6 +7,8 @@ int runChecks(){
     auto check=[&](bool ok,const char* label){printf("%s %s\n",ok?"PASS":"FAIL",label);failed+=!ok;};
     auto processor=std::make_unique<Processor>();
     auto& p=*processor;
+    auto metalRoot=SystemStats::getEnvironmentVariable("KKB_METAL_ROOT","");
+    if(metalRoot.isNotEmpty())return checkMetalPerformance(p,File(metalRoot),File(SystemStats::getEnvironmentVariable("KKB_METAL_OUT","")));
     MidiBuffer midi;
     auto render=[&](bool impulse=false){
         p.prepareToPlay(48000,256);

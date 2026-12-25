@@ -24,12 +24,79 @@
 #pragma comment(lib,"comctl32.lib")
 #undef MessageBox
 namespace {
+// The native VST3 view may process Space through its own key dispatcher before
+// the host's queued-message filter sees it. Route the physical key at the
+// Windows input boundary, only while this DAW owns the foreground window.
+UINT transportMessage(){
+  static const UINT message=RegisterWindowMessageW(L"KingKStudio.Transport.1");
+  return message;
+}
+LRESULT CALLBACK transportKeyboardFilter(int code,WPARAM w,LPARAM l){
+  auto* input=InsertInput::current;
+  if(code>=0&&input){
+    auto* key=reinterpret_cast<KBDLLHOOKSTRUCT*>(l);
+    if(key->vkCode==VK_SPACE){
+      HWND foreground=GetForegroundWindow();
+      DWORD pid=0;DWORD thread=GetWindowThreadProcessId(foreground,&pid);
+      HWND root=foreground?GetAncestor(foreground,GA_ROOTOWNER):nullptr;
+      if(pid!=GetCurrentProcessId()||!root||GetAncestor(foreground,GA_ROOT)!=root||!GetPropW(root,L"KingKStudio.KitReturns.1")){
+        input->routedSpaceDown=false;
+      }else if(w==WM_KEYUP||w==WM_SYSKEYUP){
+        if(input->routedSpaceDown){input->routedSpaceDown=false;return 1;}
+      }else if(w==WM_KEYDOWN||w==WM_SYSKEYDOWN){
+        if(input->routedSpaceDown)return 1;
+        GUITHREADINFO info{sizeof(info)};
+        bool text=false;
+        if(GetGUIThreadInfo(thread,&info)){
+          for(HWND h=info.hwndFocus;h;h=GetParent(h)){
+            wchar_t cls[80]{};GetClassNameW(h,cls,80);
+            if(GetPropW(h,L"KingKStudio.TextEntry.1")||_wcsicmp(cls,L"Edit")==0||
+               _wcsnicmp(cls,L"RICHEDIT",8)==0){text=true;break;}
+            if(h==root)break;
+          }
+        }
+        const bool modified=(GetAsyncKeyState(VK_CONTROL)&0x8000)||(GetAsyncKeyState(VK_SHIFT)&0x8000)||
+                            (GetAsyncKeyState(VK_MENU)&0x8000)||(GetAsyncKeyState(VK_LWIN)&0x8000)||
+                            (GetAsyncKeyState(VK_RWIN)&0x8000);
+        if(!text&&!modified&&transportMessage()&&PostMessageW(root,transportMessage(),0,0)){
+          input->routedSpaceDown=true;return 1;
+        }
+      }
+    }
+  }
+  return CallNextHookEx(nullptr,code,w,l);
+}
 LRESULT CALLBACK insertMessageFilter(int code,WPARAM w,LPARAM l){
   auto* input=InsertInput::current;
   if(code>=0&&w==PM_REMOVE&&input){
     auto* m=reinterpret_cast<MSG*>(l);
     DWORD owner=0;GetWindowThreadProcessId(GetForegroundWindow(),&owner);
     if(owner==GetCurrentProcessId()){
+      // Route Space before a native VST3 child or its JUCE controls can consume it.
+      // Text entry and modal windows retain their normal keyboard behaviour.
+      if((m->message==WM_KEYDOWN||m->message==WM_KEYUP)&&m->wParam==VK_SPACE){
+        auto root=GetAncestor(m->hwnd,GA_ROOT);
+        if(root&&GetPropW(root,L"KingKStudio.KitReturns.1")){
+          bool text=false;
+          for(HWND h=GetFocus();h;h=GetParent(h)){
+            wchar_t cls[80]{};GetClassNameW(h,cls,80);
+            if(GetPropW(h,L"KingKStudio.TextEntry.1")||
+               _wcsicmp(cls,L"Edit")==0||wcsncmp(cls,L"RICHEDIT",8)==0){text=true;break;}
+            if(h==root)break;
+          }
+          if(m->message==WM_KEYUP&&input->transportSpaceDown){
+            input->transportSpaceDown=false;m->message=WM_NULL;
+          }else if(m->message==WM_KEYDOWN){
+            const bool repeat=(m->lParam&(1LL<<30))!=0;
+            if(!repeat)input->transportSpaceDown=false;
+            const bool modified=(GetKeyState(VK_CONTROL)&0x8000)||(GetKeyState(VK_SHIFT)&0x8000)||
+                                (GetKeyState(VK_MENU)&0x8000)||(GetKeyState(VK_LWIN)&0x8000)||(GetKeyState(VK_RWIN)&0x8000);
+            if(input->transportSpaceDown||( !text&&!modified&&input->transport&&input->transport())){
+              input->transportSpaceDown=true;m->message=WM_NULL;
+            }
+          }
+        }
+      }
       switch(m->message){
         case WM_LBUTTONDOWN:case WM_RBUTTONDOWN:case WM_MBUTTONDOWN:case WM_XBUTTONDOWN:
         case WM_LBUTTONDBLCLK:case WM_RBUTTONDBLCLK:case WM_MBUTTONDBLCLK:case WM_XBUTTONDBLCLK:
@@ -50,6 +117,7 @@ void InsertInput::start(){
   current=this;
   hook=SetWindowsHookExW(WH_GETMESSAGE,insertMessageFilter,nullptr,GetCurrentThreadId());
   if(!hook)current=nullptr;
+  else keyboardHook=SetWindowsHookExW(WH_KEYBOARD_LL,transportKeyboardFilter,GetModuleHandleW(nullptr),0);
 }
 bool InsertInput::containsWindow(void* parent,void* child){
   return parent&&child&&(parent==child||IsChild(static_cast<HWND>(parent),static_cast<HWND>(child)));
@@ -59,6 +127,7 @@ void InsertInput::raiseWindow(void* window){
                           SWP_NOMOVE|SWP_NOSIZE|SWP_NOACTIVATE|SWP_NOOWNERZORDER);
 }
 InsertInput::~InsertInput(){
+  if(keyboardHook)UnhookWindowsHookEx(static_cast<HHOOK>(keyboardHook));
   if(hook)UnhookWindowsHookEx(static_cast<HHOOK>(hook));
   if(current==this)current=nullptr;
 }
@@ -88,7 +157,7 @@ struct StudioApp final : JUCEApplication {
                  roundToInt(21*s),Justification::centred,true);
       g.setColour(Colour(0xffead8ad));
       g.setFont(skin.font(12*s,true));
-      g.drawText("VERSION 3.0.5",roundToInt(120*s),roundToInt(346*s),roundToInt(180*s),
+      g.drawText("VERSION " JUCE_APPLICATION_VERSION_STRING,roundToInt(120*s),roundToInt(346*s),roundToInt(180*s),
                  roundToInt(17*s),Justification::centred,true);
       if(isShowing()&&getPeer()&&firstPaint==0)firstPaint=Time::getMillisecondCounter();
     }
@@ -290,6 +359,11 @@ struct StudioApp final : JUCEApplication {
     // per-monitor resizing and taskbar behaviour, but draw the entire client.
     static LRESULT CALLBACK chrome(HWND h,UINT msg,WPARAM w,LPARAM l,UINT_PTR,DWORD_PTR data){
       auto& self=*reinterpret_cast<Window*>(data);
+      if(transportMessage()&&msg==transportMessage()&&self.frame){
+        auto& desk=self.frame->desk;
+        if(desk.insertInput.transport)desk.insertInput.transport();
+        return 0;
+      }
       static const UINT kitMessage=RegisterWindowMessageW(L"KingKStudio.KitReturns.1");
       if(kitMessage&&msg==kitMessage&&self.frame)
         return self.frame->desk.requestKitReturns([w](void* peer){return peer==(HWND)w||IsChild((HWND)peer,(HWND)w);},int(l))?1:0;
@@ -755,6 +829,7 @@ struct StudioApp final : JUCEApplication {
         });
       });return;
     }
+#include "../tests/HeavyAudioCheck.h"
     if(args=="--crown-instruments"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
       kks::suiteProbe=true;int failures=0;String report;
       std::set<int> ids;
@@ -1135,6 +1210,63 @@ struct StudioApp final : JUCEApplication {
         r.session.undo.undo();check(double(r.focus["length"])>64,"undo");
         r.session.undo.redo();check(double(r.focus["length"])==1,"redo");
         quit();
+      });return;
+    }
+    if(args=="--workflow-routing-check" && SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1" &&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      launch(false);
+      Timer::callAfterDelay(1200,[this]{
+        auto& u=window->frame->desk;
+        auto dir=File::getCurrentWorkingDirectory();
+        auto log=dir.getChildFile("workflow-routing.txt");log.replaceWithText("");
+        int failed=0;auto check=[&](bool ok,String text){failed+=!ok;log.appendText(String(ok?"PASS ":"FAIL ")+text+"\n");};
+        u.install(false,{});u.ensureStrips(64);
+        auto wav=dir.getChildFile("routing-probe.wav");
+        {
+          auto stream=wav.createOutputStream();
+          auto* writer=WavAudioFormat().createWriterFor(stream.get(),48000,2,24,{},0);
+          if(!writer){setApplicationReturnValue(1);quit();return;}
+          stream.release();std::unique_ptr<AudioFormatWriter> own(writer);
+          kks::Buffer b(2,4800);
+          for(int ch=0;ch<2;ch++)for(int n=0;n<4800;n++)b.setSample(ch,n,.2f*std::sin(n*.07f));
+          own->writeFromAudioSampleBuffer(b,0,4800);
+        }
+        u.beat.addChannel(File());auto c=u.beat.active();
+        c.setProperty("path",wav.getFullPathName(),nullptr);
+        u.bank.addNote(c,60,0,.25,110);u.song.clips.clear();u.stamp(u.beat.pattern,0,0);
+        for(int channel:{1,22,64}){
+          int raw=u.channelAt(channel)-1;
+          check(raw>=0&&u.displayChannel(raw+1)==channel,"round-trip FX "+String(channel));
+          u.setAssignment(c,raw+1,true);
+          check(u.beat.displayAssignment(c)==channel&&c["dest"].toString()==u.song.lanes[raw].rack->id,
+                "assignment FX "+String(channel));
+          kks::MixGraph graph;graph.build(u.song,u.lib);graph.prepare(48000);
+          kks::Buffer out(2,512);graph.render(out,0,48000,120,512,true,-1,nullptr,nullptr,false,raw);
+          check(out.getMagnitude(0,512)>.0001f,"audio reaches mixer "+String(channel));
+          int other=u.channelAt(channel==1?22:1)-1;
+          graph.render(out,0,48000,120,512,true,-1,nullptr,nullptr,false,other);
+          check(out.getMagnitude(0,512)<.00001f,"other mixer strip silent "+String(other+1));
+        }
+        check(u.channelAt(0)==0,"Master remains zero");
+        auto first=u.song.lanes[u.channelAt(1)-1].rack->id;
+        auto last=u.song.lanes[u.channelAt(64)-1].rack->id;
+        u.song.mixerOrder.add(last);u.song.mixerOrder.add(first);
+        check(u.channelAt(1)==u.number(last)&&u.displayChannel(u.number(first))==2,
+              "reordered strips retain rack identity");
+        auto& body=u.windows[0].body;
+        auto mouse=[&](bool right){
+          auto now=Time::getCurrentTime();int x=u.x0+100,y=u.top+16;
+          return MouseEvent(Desktop::getInstance().getMainMouseSource(),Point<float>(float(x),float(y)),
+            ModifierKeys(right?ModifierKeys::rightButtonModifier:0),0,0,0,0,0,&body,&body,now,
+            Point<float>(float(x),float(y)),now,1,false);
+        };
+        u.arrDown(mouse(true));u.checkRightToolHold(u.rightDownTime+299,true);
+        check(u.erasePending&&!u.rightToolHeld,"short right press remains contextual");
+        u.checkRightToolHold(u.rightDownTime+301,true);
+        check(!u.erasePending&&u.rightToolHeld,"300 ms hold opens tools");
+        u.arrUp(mouse(false));check(!u.rightToolHeld&&!u.erasePending,"release consumes hold");
+        PopupMenu::dismissAllActiveMenus();
+        setApplicationReturnValue(failed);quit();
       });return;
     }
     if(args=="--workflow-check" && SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1" &&

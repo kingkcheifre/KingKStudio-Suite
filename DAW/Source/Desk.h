@@ -405,8 +405,22 @@ void showStudioGuide(bool learning=false){
       });
     };
     insertInput.step=[this](int direction){stepSelectedInsert(direction);};
+    insertInput.transport=[this]{
+      auto* c=Component::getCurrentlyFocusedComponent();
+      if(settings||job||Component::getCurrentlyModalComponent()||
+         (c&&(dynamic_cast<TextEditor*>(c)||c->findParentComponentOfClass<TextEditor>()||
+               dynamic_cast<ComboBox*>(c)||c->findParentComponentOfClass<ComboBox>())))return false;
+      spaceTransport();return true;
+    };
     insertInput.clickedWindow=[this](void* hwnd){
-      for(auto& w:editors)if(w->isVisible()&&w->containsNativeWindow(hwnd)){w->raise();break;}
+      for(auto& w:editors)if(w->isVisible()&&w->containsNativeWindow(hwnd)){w->raise();return;}
+     #if JUCE_WINDOWS
+      if(!GetPropW(GetAncestor((HWND)hwnd,GA_ROOT),L"KingKStudio.KitReturns.1"))return;
+      auto focus=GetFocus();
+      for(auto& w:editors)if(w->isVisible()&&w->containsNativeWindow(focus)){
+        grabKeyboardFocus();return;
+      }
+     #endif
     };
     insertInput.start();
     // Startup is also a new project, before the New Project command is used.
@@ -1082,8 +1096,13 @@ void showStudioGuide(bool learning=false){
       resetLayout();
       guide = showRecording;
       if(kind==2)applyWorkspace(true);
-    } else
+    } else {
+      if(file!=File()&&!preferWorkspace){
+        beatFactoryWidth=true;auto& w=windows[2];
+        if(!w.maxim&&!w.mini){w.normal=w.normal.withWidth(jmin(workspace.getWidth(),PatternEditor::rackWindowWidth(16,beat.rackWidth)));w.fit();}
+      }
       openView(0);
+    }
     int loadedTracks=0;
     for (auto &t : song.lanes){
       if(file!=File()){
@@ -1330,7 +1349,7 @@ void showStudioGuide(bool learning=false){
     }
     if (key == KeyPress::spaceKey) {
       if(c&&(dynamic_cast<ComboBox*>(c)||c->findParentComponentOfClass<ComboBox>()))return false;
-      run();
+      spaceTransport();
       return true;
     }
     if (key.getModifiers().isCommandDown()) {
@@ -1692,7 +1711,8 @@ void showStudioGuide(bool learning=false){
     });
   }
   bool panMoved=false;std::unique_ptr<MouseEvent> middleEvent;
-  bool erasePending=false,eraseActive=false,erased=false;
+  bool erasePending=false,eraseActive=false,erased=false,rightToolHeld=false;
+  double rightDownTime=0;
   Point<int> lastErase;
   std::unique_ptr<MouseEvent> eraseDown;
   void removeAudioMedia(int index){
@@ -1751,8 +1771,10 @@ void showStudioGuide(bool learning=false){
         arrangeRange.begin(snappedRuler(e.x),song.inPoint,song.outPoint,6*span()/(x1-x0));return;
       }
     }
+    if(!click)rightToolHeld=false;
     if(!click&&!job&&!settings&&!recording()&&e.mods.isRightButtonDown()&&e.x>=x0&&e.x<x1&&e.y>=top&&e.y<arrFloor()){
-      eraseDown=std::make_unique<MouseEvent>(e);erasePending=true;eraseActive=erased=false;lastErase=e.getPosition();return;
+      eraseDown=std::make_unique<MouseEvent>(e);erasePending=true;eraseActive=erased=false;
+      rightDownTime=Time::getMillisecondCounterHiRes();lastErase=e.getPosition();return;
     }
     if(!click&&e.mods.isMiddleButtonDown()){middleEvent=std::make_unique<MouseEvent>(e);panMoved=false;panList=true;panTime=origin;panRow=first;return;}
     boxing=multiDrag=multiTrim=false;
@@ -1887,7 +1909,6 @@ void showStudioGuide(bool learning=false){
         chosen = media;
         sync();
       }
-      toolsAt(at);
       return;
     }
     if (e.mods.isRightButtonDown()) {
@@ -2031,6 +2052,7 @@ void showStudioGuide(bool learning=false){
   }
   void arrDrag(const MouseEvent &e) {
     if(arrangeRange.editing){arrangeRange.move(snappedRuler(e.x));repaint();return;}
+    if(rightToolHeld)return;
     if(erasePending){if(eraseActive||e.getDistanceFromDragStart()>=4){eraseActive=true;eraseLine(e.getPosition());}return;}
     if(panList){if(e.getDistanceFromDragStart()<4)return;panMoved=true;origin=jlimit(0.,pageLimit(),panTime-e.getDistanceFromDragStartX()*span()/(x1-x0));first=jlimit(0,lastFirst(),panRow-e.getDistanceFromDragStartY()/jmax(1,row));repaint();return;}
     if(boxing){boxEnd=e.getPosition();boxMoved|=e.getDistanceFromDragStart()>=4;refreshBox();return;}
@@ -2125,6 +2147,7 @@ void showStudioGuide(bool learning=false){
     moveClipAt(e);
   }
   void arrUp(const MouseEvent &e) {
+    if(rightToolHeld){rightToolHeld=false;return;}
     if(clipEdgeTime!=0){Component::beginDragAutoRepeat(0);clipEdgeTime=0;}
     if(arrangeRange.editing){
       arrangeRange.editing=false;
@@ -2569,7 +2592,14 @@ void showStudioGuide(bool learning=false){
     for(int b=jmin(first,last);b<=jmax(first,last);++b)value=jmax(value,clip.peaks[b]);
     return value;
   }
+  void checkRightToolHold(double now,bool rightDown){
+    if(erasePending&&!eraseActive&&eraseDown&&now-rightDownTime>=300&&rightDown&&!job&&!settings&&!recording()){
+      auto at=secondsAt(eraseDown->x);
+      erasePending=false;eraseDown.reset();rightToolHeld=true;toolsAt(at);
+    }
+  }
   void timerCallback() override {
+    checkRightToolHold(Time::getMillisecondCounterHiRes(),ModifierKeys::getCurrentModifiersRealtime().isRightButtonDown());
     pollHeadings();
     if(!tempo.hasKeyboardFocus(true)&&(engine.tempoAutomated||shownTempo.isNotEmpty())){
       double value=engine.tempoAutomated?engine.effectiveTempo.load():song.bpm;
@@ -2687,7 +2717,7 @@ void showStudioGuide(bool learning=false){
     g.drawImageWithin(crownLogo(),5,2,40,40,RectanglePlacement::centred);
     text("KINGK", {47, 2, 91, 39}, 22.5f, KksTheme::inkOn(frameColour), true);
     text("STUDIO", {139, 2, 112, 39}, 22.5f, a, true);
-    text("v3.0.5", {253, 2, 48, 39}, 13.5f, KksTheme::inkOn(frameColour), true);
+    text("v" JUCE_APPLICATION_VERSION_STRING, {253, 2, 48, 39}, 13.5f, KksTheme::inkOn(frameColour), true);
     g.setColour(a);
     g.fillRect(0, 41, getWidth(), 2);
     if (settings) {
@@ -2932,7 +2962,7 @@ void showStudioGuide(bool learning=false){
           g.drawRect(x + 1, 158, strip - 2, 512 + extra, 2);
         }
         box({x, 159, strip - 2, 27}, colours.header, 2);
-        text(i >= 0 ? String(i + 1).paddedLeft('0', 2) : "SUM", {x, 159, strip - 2, 27}, 17, KksTheme::inkOn(colours.header), true,
+        text(j > 0 ? String(pos + 1).paddedLeft('0', 2) : "SUM", {x, 159, strip - 2, 27}, 17, KksTheme::inkOn(colours.header), true,
              true);
         for (int mark : {0, -12, -24, -48})
           text(String(mark), {x + 2, consoleY(311 + int((226 + extra) * (-mark / 60.f))), 25, 16}, 13, label);
@@ -2955,7 +2985,7 @@ void showStudioGuide(bool learning=false){
              {x, expandedMixer()?consoleStart()+76:291, strip, 18}, 12, peak >= 1 ? red : label==Colours::black?Colour(0xff073621):mint, false, true);
         if (i >= 0)
           text(engine.armed == i ? (recording() ? "REC" : "ARMED")
-               : t ? (t->bus.isEmpty() ? String("MAIN") : String("> ") + String(number(t->bus))) +
+               : t ? (t->bus.isEmpty() ? String("MAIN") : String("> ") + String(displayChannel(number(t->bus)))) +
                          (t->send.isEmpty() ? "" : " +")
                    : "FREE",
                {x, 642 + extra, strip, 22}, 12, engine.armed == i ? red : label, true, true);

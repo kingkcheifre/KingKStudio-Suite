@@ -1,0 +1,43 @@
+{
+  "version": "3.0.10",
+  "freshBytes": 30000000000,
+  "upgradeBytes": 12000000000,
+  "baseUrl": "https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.10",
+  "files": [
+    {
+      "size": 2684262,
+      "name": "KingKStudio-3.0.10-Windows-Setup.exe",
+      "sha256": "6cafde61c701d2723c6a8aa1a9ee73b8b4bbd042a857114ad9e7c832e637a1ea"
+    },
+    {
+      "size": 1897315584,
+      "name": "KingKStudio-3.0.10-Windows-Setup-1.bin",
+      "sha256": "5f02e124b559c5c7158d1b0cfb5064a1c7ed5fc81df8cd83abda213e272c6de7"
+    },
+    {
+      "size": 1900000000,
+      "name": "KingKStudio-3.0.10-Windows-Setup-2.bin",
+      "sha256": "1e76cd20b76d6447dbb5a57a33f6855e44638177b60b6f84a4380229cd3525e5"
+    },
+    {
+      "size": 1900000000,
+      "name": "KingKStudio-3.0.10-Windows-Setup-3.bin",
+      "sha256": "afc4373993fc0df22285ea0ede04489c7fe35464c508ded870fe0e2e6ee32996"
+    },
+    {
+      "size": 1900000000,
+      "name": "KingKStudio-3.0.10-Windows-Setup-4.bin",
+      "sha256": "2d6012a5db547873ecd3fd7675314363faa4eb1e474e8d421d4b5cd36454abeb"
+    },
+    {
+      "size": 1900000000,
+      "name": "KingKStudio-3.0.10-Windows-Setup-5.bin",
+      "sha256": "dd406dda9552d808df9f5736ebf7c1d5dae9bbb44b58f8ee4bc0dd4be25c1ee4"
+    },
+    {
+      "size": 1025685977,
+      "name": "KingKStudio-3.0.10-Windows-Setup-6.bin",
+      "sha256": "1a4ba0cf4b80fd0af390286047e314f5958b168e3a08b65013c994c07eba4f6c"
+    }
+  ]
+}

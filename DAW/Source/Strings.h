@@ -77,7 +77,9 @@ struct Strings {
     unsigned pulse=0,noise=0;double initial=0;
     int note=0,art=0,side=0,row=-1;
     double pos=0,age=0,gain=0,lp=0;int wait=0;bool up=false;
-    bool released=false,held=false,finger=false,choked=false;
+    bool released=false,held=false,finger=false,choked=false,modeledSlap=false;
+    double slapVelocity=0,contact1=0,contact2=0,previous1=0,previous2=0;
+    int impacts=0;
     const StringBank::Region* tail=nullptr;
   };
   std::array<Voice,64> voices{},tails{};
@@ -178,7 +180,7 @@ struct Strings {
       const StringBank::Region* matches[64];unsigned count=0;int best=10000;
       for(auto& r:bank.regions){
         if(r.release!=int(tail)||(r.style&&r.style!=attackStyle)||(r.pickup&&r.pickup!=(tail?v.region->pickup:pickup)&&(tail||pickup))||
-           (attackStyle>=3&&r.style!=attackStyle)||(tail&&take&&r.take&&r.take!=take))continue;
+           (attackStyle>=3&&r.style!=attackStyle&&!(bass&&attackStyle==3&&!r.style))||(tail&&take&&r.take&&r.take!=take))continue;
         if(vel<r.minVel||vel>r.maxVel||(r.articulation&&r.articulation!=art)||
            (r.direction&&r.direction!=(up?2:1))||(r.stringNo&&r.stringNo!=row+1))continue;
         bool within=key>=r.lo&&key<=r.hi;
@@ -199,6 +201,8 @@ struct Strings {
       v={};v.region=selected;v.note=key;
       if(bank.hasRelease)v.tail=choose(true,selected->take);
       v.finger=attackStyle==2&&!selected->style;
+      v.modeledSlap=bass&&attackStyle==3&&!selected->style;
+      v.slapVelocity=vel/127.;
       v.art=v.region->articulation?4:art;v.side=side;v.row=row;
       if(!v.region->articulation&&(art==10||art==11))v.pos=jmin(rint(v.region->rate*.018),v.region->pcm.getNumSamples()*.05);
       v.up=up&&!v.region->direction;v.wait=side&&lag?lag+int((counter*7+key)%5)-2:0;
@@ -222,6 +226,12 @@ struct Strings {
       const bool repeat=v.art==8||v.art==16||v.art==17;
       double fade=std::exp(-1./(sr*decay)),rel=std::exp(-6./(sr*(v.choked?3.:params[5])*.001));
       double coeff=1.-std::exp(-6.283185*(v.art==1?1200:v.art==2?2100:v.art==3?3500:v.art==6?750:v.art==10||v.art==11?3800:v.art==13?1900:v.finger?1650:18000)/sr);
+      // Fret contact excites two damped body modes. The second impact models
+      // the string rebounding against the fret after the thumb strike.
+      const double r1=v.modeledSlap?std::exp(-1./(.0045*sr)):0;
+      const double r2=v.modeledSlap?std::exp(-1./(.0022*sr)):0;
+      const double c1=v.modeledSlap?2*r1*std::cos(6.283185*(1250.+v.note*8.)/sr):0;
+      const double c2=v.modeledSlap?2*r2*std::cos(6.283185*(2650.+v.note*12.)/sr):0;
       if(v.wait>0){v.age=-v.wait*.001;v.wait=0;}
       for(int j=0;j<len;j++){
         if(v.age<0){if(v.released){v.region=nullptr;break;}v.age+=1./sr;continue;}
@@ -230,6 +240,14 @@ struct Strings {
         if(repeat&&!v.released&&ix+1>=r.pcm.getNumSamples()){v.age+=1./sr;continue;}
         if(ix+1>=r.pcm.getNumSamples()||(v.gain<.00001&&(!repeat||v.released))){v.region=nullptr;break;}
         double raw=p[ix]+(p[ix+1]-p[ix])*(v.pos-ix);
+        if(v.modeledSlap){
+          const double force=std::max(0.,v.slapVelocity-.18);
+          if(v.impacts==0&&v.age>=.0007){v.contact1+=force*.038;v.contact2+=force*.021;v.impacts=1;}
+          if(v.impacts==1&&v.age>=.0024-.0007*v.slapVelocity){v.contact1-=force*.016;v.contact2+=force*.013;v.impacts=2;}
+          raw+=v.contact1+v.contact2;
+          double n1=c1*v.contact1-r1*r1*v.previous1,n2=c2*v.contact2-r2*r2*v.previous2;
+          v.previous1=v.contact1;v.previous2=v.contact2;v.contact1=n1;v.contact2=n2;
+        }
         if(v.art==18||v.art==19){
           v.noise=1664525u*v.noise+1013904223u;
           double t=v.age*(v.art==18?3.:12.);

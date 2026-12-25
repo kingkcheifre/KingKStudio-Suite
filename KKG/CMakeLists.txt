@@ -50,7 +50,7 @@ if(MSVC)
 endif()
 
 # Bass insert shares the editor, cabinet library, audio chain and NAM kernels.
-juce_add_plugin(KingKBass VERSION 1.0.1 COMPANY_NAME "KingK Audio"
+juce_add_plugin(KingKBass VERSION 1.0.2 COMPANY_NAME "KingK Audio"
  BUNDLE_ID "com.kingkstudio.kingkbass" PLUGIN_MANUFACTURER_CODE KKVX PLUGIN_CODE KKB1
  FORMATS VST3 PRODUCT_NAME "KingKBass" IS_SYNTH FALSE
  NEEDS_MIDI_INPUT FALSE NEEDS_MIDI_OUTPUT FALSE COPY_PLUGIN_AFTER_BUILD FALSE)

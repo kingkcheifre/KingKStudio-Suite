@@ -1106,6 +1106,9 @@ public:
           return;
         }
       }
+      if(x>=106&&x<139&&e.mods.isLeftButtonDown()&&!e.mods.isShiftDown()&&route){
+        route(ch);return;
+      }
       if (action && x < left() && x >= 106) {
         action(ch, e.mods.isMiddleButtonDown()  ? 1
                    : e.mods.isRightButtonDown() ? 1

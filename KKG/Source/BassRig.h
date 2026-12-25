@@ -21,6 +21,7 @@ struct BassRig {
         {"Warm Clean Bass",0,3, .19f,.41f,95,.55f,.52f,.38f,.35f,.28f,0,.93f}
     };
     std::atomic<bool> modern{true};
+    std::atomic<bool> metalProduction{false};
     std::atomic<int> cabinet{1};
     int lastBox=-1, delay=192, diPos=0,wetPos=0;
     int namPos[2]{};
@@ -30,7 +31,8 @@ struct BassRig {
     juce::dsp::ConvolutionMessageQueue queue;
     std::unique_ptr<Conv> engines[5];
     Buffer dry,diLine,wetLine;
-    struct Channel {float clean=0,body=0,high=0,edge=0,sag=0,polish=0;};
+    struct Channel {float clean=0,body=0,high=0,edge=0,sag=0,polish=0;
+                    float previousDrive=0,dc=0,attack=0;};
     Channel channels[2]{};
     float envelope=0, reduction=1;
     // Even, windowed impulse: enclosure rolloff, speaker resonances, cone breakup
@@ -140,6 +142,7 @@ struct BassRig {
         auto eq=[](float v){return std::exp2(3.f*(v-.5f));};
         float lo=eq(bass)*(tube?1.10f:1.f),body=eq(mid)*(metal?.87f:1.f),hi=eq(treble),edge=eq(presence);
         float drive=1+(tube?8:metal?28:2)*gain*gain;
+        const float attackPole=pole(180),dcPole=pole(18);
         for(int c=0;c<b.getNumChannels();++c){
             auto& s=channels[c];auto* p=b.getWritePointer(c);
             for(int i=0;i<b.getNumSamples();++i){
@@ -147,7 +150,22 @@ struct BassRig {
                 float high=x-s.clean;
                 s.sag+=response*(std::abs(x)-s.sag);
                 float a=high*drive;
-                if(tube){
+                if(metalProduction.load()){
+                    // Drive only the complementary upper band. A short
+                    // envelope emphasizes the pick transient before the
+                    // asymmetric preamp stages, with midpoint evaluation
+                    // to reduce high-frequency folding.
+                    s.attack+=attackPole*(std::abs(high)-s.attack);
+                    float pick=1.f+std::min(.45f,4.f*std::max(0.f,std::abs(high)-s.attack));
+                    float input=a*pick/(1.f+2.f*sag*s.sag*s.sag);
+                    auto stage=[](float z){
+                        float first=std::tanh(z+.22f)-.21651806f;
+                        return std::tanh(1.35f*first);
+                    };
+                    float y=.5f*(stage(.5f*(s.previousDrive+input))+stage(input));
+                    s.previousDrive=input;s.dc+=dcPole*(y-s.dc);
+                    high=(y-s.dc)/(1.f+.30f*(drive-1));
+                }else if(tube){
                     a*=1.f/(1+3*sag*s.sag);
                     high=(std::tanh(a+.13f)-.12927258f)/(1+.38f*(drive-1));
                 }else if(metal){

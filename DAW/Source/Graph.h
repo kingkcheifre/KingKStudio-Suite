@@ -678,6 +678,23 @@ struct MixGraph {
         visit(i);
     for (int i = int(channels.size()); --i >= 0;)
       visit(i);
+    // A soloed KKD return still passes through the hidden kit bus and its
+    // stereo destination. Keep those downstream stages audible without
+    // unmuting sibling returns or bypassing explicit mutes.
+    if(solo){
+      std::vector<bool> visited(channels.size(),false);
+      std::function<void(int)> feedSolo=[&](int i){
+        if(!isPositiveAndBelow(i,int(channels.size()))||visited[i])return;
+        visited[i]=true;
+        auto& c=*channels[i];
+        if(c.lane.mute)return;
+        c.audible=true;
+        feedSolo(c.bus);
+        if(c.lane.wet!=0)feedSolo(c.send);
+      };
+      for(int i=0;i<int(channels.size());++i)
+        if(channels[i]->lane.solo&&!channels[i]->lane.mute)feedSolo(i);
+    }
     // Exclude every cross-channel dependency, automation target and generator.
     // Rendering may finish out of order but summing must not.
     stems.clear();

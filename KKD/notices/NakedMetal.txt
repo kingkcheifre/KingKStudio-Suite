@@ -1,0 +1,14 @@
+KingKDrums production shells
+
+Naked Drums © Wilkinson Audio 2016. SFZ conversion and FLAC samples by kinwie.
+Source https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums
+License Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The bundled recordings are selected original kick, snare and tom takes,
+organized into three velocity layers and four round robins. Direct,
+overhead and close-room microphone files are kept together by take.
+Files have been renamed. The instrument applies its own production processing
+and mix controls during playback. Original source identifiers and SHA-256
+digests are recorded in NakedMetal/manifest.json. The full license is in
+naked-license.txt. Raw Studio continues to use MuldjordKit.

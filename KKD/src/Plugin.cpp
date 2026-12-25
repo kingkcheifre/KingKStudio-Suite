@@ -17,6 +17,7 @@
 #include <map>
 #include <set>
 #include <tuple>
+#include <cstring>
 using namespace juce;
 using Buf = AudioBuffer<float>;
 using Rect = Rectangle<int>;
@@ -37,9 +38,8 @@ const StringArray returns04 = {"Master",     "Kick",    "Snare",     "Toms", "Hi
                                "Crashes",    "Room",    "Overheads", "Ride", "China + Splash",
                                "Percussion", "Group A", "Group B"};
 int destination04(int i) {
-  constexpr int paths[] = {1, 1, 2, 2, 2, 4, 4, 4, 4, 3, 3,  3,  3,
-                           3, 5, 5, 8, 8, 9, 9, 7, 6, 0, 10, 11, 12};
-  return i < 26 ? paths[i] : 0;
+  constexpr int paths[] = {1,1,2,2,2,4,4,4,4,3,3,3,3,3,5,5,8,8,9,9,7,6,0,10,11,12};
+  return isPositiveAndBelow(i,int(std::size(paths))) ? paths[i] : 0;
 }
 const StringArray mixReadyNames{"Raw Studio","Modern Metalcore","Deathcore","Hardcore","Nu-Metal",
                                  "Progressive Metal","Arena Rock","Classic Metalcore"};
@@ -70,8 +70,14 @@ struct Strip {
 struct Sample {
   std::unique_ptr<MemoryMappedFile> mapping;
   const float* multi = nullptr;
+  const uint8_t* crocell=nullptr;
+  int crocellChannels[15]{};
   int frames = 0;
-  int length() const { return multi ? frames : pcm.getNumSamples(); }
+  bool metalMic=false;
+  const uint8_t* baked=nullptr;
+  std::shared_ptr<Sample> original;
+  int bakedPrimary=-1,bakedSecondary=-1;
+  int length() const { return (multi||baked||crocell) ? frames : pcm.getNumSamples(); }
   Buf pcm;
   double rate = 0;
   File file;
@@ -111,15 +117,29 @@ File root() {
   return installed;
 }
 #include "Muldjord.h"
+#include "BakedBank.h"
+#include "CrocellBank.h"
+#include "ProductionDSP.h"
 struct Library {
   MuldjordBank full;
+  CrocellBank crocell;
+  BakedBank baked[8];
   Sound splash[2][10][3];
   bool splashReady=false;
+  Sound metal[6][3][4][3];
+  bool metalReady=false;
+  static int metalIndex(int id) noexcept {
+    switch(id){case 0:case 1:return 0;case 2:return 1;case 9:return 2;
+      case 10:return 3;case 11:return 4;case 13:return 5;default:return -1;}
+  }
   Sound s[22][6][3];
   int count = 0;
   Library() {
     auto folder = root();
     full.ready = full.load(folder.getChildFile("MuldjordKit3"));
+    crocell.ready=crocell.load(folder.getChildFile("CrocellKit"));
+    for(int p=1;p<=7;++p)
+      baked[p].ready=baked[p].load(folder.getChildFile("MuldjordProduction").getChildFile("Profile-"+String(p)),full);
     auto splashFolder=folder.getChildFile("NakedSplash");
     splashReady=true;
     for(int v=0;v<2;++v)for(int rr=0;rr<10;++rr)for(int m=0;m<3;++m){
@@ -127,6 +147,14 @@ struct Library {
       auto file=splashFolder.getChildFile(String(v)+"-"+String(rr)+"-"+String(m)+".flac");
       if(sample->read(file))splash[v][rr][m]=sample;
       else splashReady=false;
+    }
+    auto metalFolder=folder.getChildFile("NakedMetal");
+    constexpr int ids[]={0,2,9,10,11,13};
+    metalReady=metalFolder.getChildFile("manifest.json").existsAsFile();
+    if(metalReady)for(int i=0;i<6;++i)for(int v=0;v<3;++v)for(int rr=0;rr<4;++rr)for(int m=0;m<3;++m){
+      auto sample=std::make_shared<Sample>();
+      auto file=metalFolder.getChildFile(String(ids[i])+"-"+String(v)+"-"+String(rr)+"-"+String(m)+".flac");
+      if(sample->read(file)){sample->metalMic=true;metal[i][v][rr][m]=sample;}else metalReady=false;
     }
     for (int i = 0; i < 22; i++)
       for (int j = 0; j < 6; j++)
@@ -154,6 +182,7 @@ struct Voice {
   int id = 0, mic = 0;
   float amp = 0, release = 1;
   bool stop = false;
+  int delay=0;
 };
 struct Hit {
   double beat;
@@ -232,6 +261,17 @@ struct Engine : AudioProcessor {
   SharedResourcePointer<Library> lib;
   bool nativeKit = false;
   MicInput inputs[16];
+  bool productionRevision=true;
+  bool approvedProduction=true;
+  bool metalShells=true;
+  bool crocellKit=false;
+  bool restoreNakedAfterRaw=false;
+  bool bakedMode() const noexcept {
+    int p=mixReady.load();
+    return nativeKit&&!crocellKit&&approvedProduction&&productionRevision&&p>0&&p<8&&lib->baked[p].ready;
+  }
+  DrumProduction::StripDSP production[32];
+  DrumProduction::MasterDSP productionMaster;
   Reverb ambience;
   void prepareRoom(double sampleRate){
     Reverb::Parameters settings;
@@ -262,20 +302,40 @@ struct Engine : AudioProcessor {
     inputs[9].invert = true;
     inputs[15].mute = true;
   }
-  void chooseBank(bool full) {
+  int bankIndex() const noexcept { return !nativeKit ? 0 : crocellKit ? 3 : metalShells ? 2 : 1; }
+  void chooseBank(int bank) {
     const ScopedLock lock(getCallbackLock());
-    if (full && !lib->full.ready) return;
-    // Only update unchanged default assignments. Preserve learned notes.
-    int prior[128]{};
+    if(bank<0||bank>3||(bank>0&&!lib->full.ready)||(bank==2&&!lib->metalReady)||(bank==3&&!lib->crocell.ready))return;
+    if(bank==bankIndex())return;
+    int prior[128]{}, defaults[128]{};
     std::copy_n(map,128,prior);
-    int defaults[128]{};
     if(mode==0){mapping(0);std::copy_n(map,128,defaults);}
     silence();
-    nativeKit = full;
-    if(mode==0){
-      mapping(0);
-      for(int n=0;n<128;++n)if(prior[n]!=defaults[n])map[n]=prior[n];
+    // Translate factory strip defaults for the new source while retaining edits.
+    // Routing, mute/solo, input gains and custom control values remain untouched.
+    const bool oldNative=nativeKit;
+    const int profile=mixReady.load();
+    Strip saved[32], oldFactory[32];
+    MicInput savedInputs[16];
+    const float savedParallel=parallel,savedVerb=roomVerb,savedGate=gate;
+    if(nativeKit&&profile>=0){
+      std::copy_n(mix,32,saved);std::copy_n(inputs,16,savedInputs);
+      applyMixer(profile);std::copy_n(mix,32,oldFactory);
     }
+    restoreNakedAfterRaw=false;
+    nativeKit=bank!=0;metalShells=bank==2;crocellKit=bank==3;
+    if(nativeKit&&profile>=0){
+      applyMixer(profile);
+      if(bank!=0 && oldNative){
+        for(int i=0;i<32;++i){
+          float next[NP];std::copy_n(mix[i].p,NP,next);
+          mix[i]=saved[i];
+          for(int k=0;k<NP;++k)if(saved[i].p[k]==oldFactory[i].p[k])mix[i].p[k]=next[k];
+        }
+        std::copy_n(savedInputs,16,inputs);parallel=savedParallel;roomVerb=savedVerb;gate=savedGate;
+      }
+    }
+    if(mode==0){mapping(0);for(int n=0;n<128;++n)if(prior[n]!=defaults[n])map[n]=prior[n];}
     reseed();
   }
   Strip mix[32];
@@ -317,7 +377,7 @@ struct Engine : AudioProcessor {
         if(!index){
           p[Gain]=p[Pan]=p[Tune]=p[Fade]=0;
           p[OH]=p[Room]=1;
-        }else{
+        }else if(!crocellKit){
           // Recorded hat and ride spots are quieter than the shells.
           if(i>=5&&i<=8)p[Gain]+=8;
           if(i==14||i==15||i==18)p[Gain]+=2.5f;
@@ -333,10 +393,61 @@ struct Engine : AudioProcessor {
       mix[22].p[Comp]=parallel;
       if(!index)mix[20].p[Gain]=mix[21].p[Gain]=0;
     }
+    if(nativeKit) {
+      for(int i=0;i<20;++i) {
+        mix[i].p[Low]*=.65f;
+        mix[i].p[Air]*=.55f;
+      }
+      if(index==0) {
+        // Transparent studio balance retains the recorded dynamics and ambience.
+        for(int i=0;i<20;++i) {
+          bool kick=i<2,snare=i>=2&&i<5,tom=i>=9&&i<=13&&i!=12;
+          mix[i].p[Comp]=kick?.16f:snare?.18f:tom?.12f:.04f;
+          mix[i].p[Punch]=kick||snare?.08f:tom?.04f:0.f;
+          mix[i].p[Drive]=kick||snare?.025f:0.f;
+        }
+      }
+      // The phase-coherent close strike supplies reinforcement. The optional
+      // trigger is available in the input mixer but is not added by default.
+      inputs[15].mute=!crocellKit;
+      mix[22].p[Gain]-=3.f;
+    }
+    if(nativeKit && !crocellKit && approvedProduction && productionRevision && index>0 && lib->baked[index].ready){
+      resetInputs();parallel=roomVerb=gate=0;
+      for(int i=0;i<=23;++i){
+        auto p=mix[i].p;
+        p[Gain]=p[Pan]=p[Low]=p[Air]=p[Comp]=p[Punch]=p[Drive]=p[Tune]=p[Fade]=0;
+        p[Decay]=6;p[OH]=p[Room]=1;
+      }
+      if(metalShells&&lib->metalReady){
+        for(int i: {0,1,2,9,10,11,13}){
+          auto p=mix[i].p;const auto& v=i<2?style.kick:i==2?style.snare:style.tom;
+          p[Gain]=v.db;p[Low]=v.low;p[Air]=v.air;p[Comp]=v.comp;
+          p[Punch]=v.attack;p[Drive]=v.drive;p[Decay]=v.decay;p[OH]=v.oh;p[Room]=v.room;
+          Strip base;stripDefaults(i,kit,base.p);p[Pan]=base.p[Pan]*style.width;
+        }
+      }
+      // Fixed linear headroom for simultaneous strikes. No additional dynamics.
+      mix[22].p[Gain]=-7.f;
+    }
+    // Apply the same trim to the complete strike, including its overhead and room
+    // contribution. The shared ambience buses remain independently adjustable.
+    if(index>0 && crocellKit){
+      // Crocell's close and ambient cymbal strikes are much quieter than its
+      // shells. Calibrate the full strike before the shared OH/room buses.
+      for(int i=5;i<=8;++i)mix[i].p[Gain]=style.cymbal.db+10.f;
+      for(int i:{12,14,15,18})mix[i].p[Gain]=style.cymbal.db+11.f;
+      for(int i:{16,17,19})mix[i].p[Gain]=style.cymbal.db+15.f;
+    }else if(index>0){
+      for(int i=5;i<=8;++i)mix[i].p[Gain]-=2.5f;
+      for(int i:{14,15,18,19})mix[i].p[Gain]-=4.5f;
+      for(int i:{16,17})mix[i].p[Gain]-=3.5f;
+      if(nativeKit)mix[12].p[Gain]-=3.5f;
+    }
     mixReady=index;
   }
   void selectMix(int index){
-    {const ScopedLock lock(getCallbackLock());applyMixer(index);}
+    {const ScopedLock lock(getCallbackLock());productionRevision=true;approvedProduction=true;if(index==0 && metalShells){restoreNakedAfterRaw=true;metalShells=false;}else if(index>0 && restoreNakedAfterRaw){metalShells=lib->metalReady;restoreNakedAfterRaw=false;}applyMixer(index);}
     updateHostDisplay(ChangeDetails().withNonParameterStateChanged(true));
   }
   std::atomic<float> meters[32]{}, flash[24]{};
@@ -359,7 +470,7 @@ struct Engine : AudioProcessor {
     if (multi) {
       separate = true;
       for (int i = 0; i < 32; i++)
-        mix[i].bus = nativeKit && (i==12||i==19) ? 8 : destination04(i);
+        mix[i].bus = crocellKit && i==12 ? 9 : nativeKit && i==12 ? 8 : destination04(i);
     }
   }
 
@@ -422,6 +533,7 @@ struct Engine : AudioProcessor {
   Engine() : AudioProcessor(layout()) {
     resetInputs();
     nativeKit=lib->full.ready;
+    metalShells=lib->metalReady;
     mapping(0);
     reseed();
     factory(0);
@@ -450,6 +562,11 @@ struct Engine : AudioProcessor {
         map[MuldjordBank::note[i]] = i;
       map[43] = 13;
       map[112] = 47; // Left ride bell, separate from GM splash.
+    }
+    if(crocellKit && m==0){
+      for(int n:{35,36,37,38,39,40,41,42,43,44,46,47,48,49,51,52,53,54,55,56,57,58,59,73,75,78,80})
+        map[n]=CrocellBank::strip(n);
+      map[112]=17;
     }
     map[83] = 99;
     if (m == 1) {
@@ -561,6 +678,8 @@ struct Engine : AudioProcessor {
     for (auto &v : voices)
       v.sample = nullptr;
     ambience.reset();
+    for(auto& d:production)d.reset();
+    productionMaster.reset();
     std::fill_n(busLow,26,0.f);std::fill_n(busSmooth,26,0.f);
     for(auto& peak:inputPeak)peak=0;
     alternate = 0;
@@ -586,7 +705,7 @@ struct Engine : AudioProcessor {
     }
     return map[note];
   }
-  void hit(int id, int vel, bool autoFoot = true) {
+  void hit(int id, int vel, bool autoFoot = true, int delaySamples=0, float hitGain=1.f, int sourceNote=-1) {
     bool leftBell=id==47;
     if(leftBell)id=12;
     int art=id>=41&&id<=46?id-40:0;
@@ -646,6 +765,7 @@ struct Engine : AudioProcessor {
             amp * weight,
             1,
             false};
+      v->delay=delaySamples;
     };
     bool custom = false, explicitMic[3]{};
     for(bool layer:{false,true}){
@@ -675,16 +795,50 @@ struct Engine : AudioProcessor {
         }
       }
     }
+    if(crocellKit && !custom && !art && id<20){
+      int key=sourceNote>=0?sourceNote:leftBell?53:CrocellBank::primary[id];
+      if(auto* sound=lib->crocell.select(key,vel,feel.v[Feel::RR]!=0,previousTake[key]))add(sound,0,1.f);
+      return;
+    }
     if(nativeKit && id==19 && !custom && !art && lib->splashReady){
       int layer=vel<64?0:1;
       int take=feel.v[Feel::RR]?rr[19][layer]++%10:0;
       for(int mic=0;mic<3;++mic)add(lib->splash[layer][take][mic].get(),mic,1.f);
       return;
     }
+    const int shell=Library::metalIndex(id);
+    if(nativeKit&&metalShells&&lib->metalReady&&shell>=0&&!custom&&!art){
+      int layer=vel<43?0:vel<85?1:2;
+      int take=feel.v[Feel::RR]?rr[id][layer]++%4:0;
+      for(int mic=0;mic<3;++mic)add(lib->metal[shell][layer][take][mic].get(),mic,1.f);
+      return;
+    }
     // The full kit has no rimshot, half-open hat or pedal recording.
     // Keep the corresponding licensed legacy articulations for those slots.
     if (nativeKit && id < 20 && id!=3 && id!=6 && id!=8 && id!=19 && !custom && !art) {
       const int key = leftBell ? 55 : MuldjordBank::note[id];
+      if(bakedMode()){
+        auto& pool=lib->baked[mixReady.load()].notes[key];
+        if(pool.empty())return;
+        // Match the velocity anchors and adjacent round robins used in the
+        // approved offline audition. All source takes remain available.
+        constexpr int vv[]={1,25,65,100,125,127};
+        constexpr float rrk[]={0,.10f,.40f,.72f,.96f,1};
+        constexpr float sn[]={.12f,.40f,.55f,.90f,1,1};
+        constexpr float ki[]={.55f,.75f,.84f,.94f,1,1};
+        constexpr float ot[]={.12f,.32f,.54f,.80f,1,1};
+        const float* gg=id<2?ki:(id<5?sn:ot);
+        int j=1;while(j<5&&vel>vv[j])++j;
+        float t=float(vel-vv[j-1])/float(vv[j]-vv[j-1]);
+        float rank=rrk[j-1]+t*(rrk[j]-rrk[j-1]);
+        int count=int(pool.size()),pick=jlimit(0,count-1,roundToInt(rank*(count-1)));
+        if(feel.v[Feel::RR]&&count>1&&previousTake[key]==pick)
+          pick+=pick==0?1:pick==count-1?-1:random.nextBool()?1:-1;
+        previousTake[key]=pick;
+        amp=(gg[j-1]+t*(gg[j]-gg[j-1]))*hitGain;
+        add(pool[pick].get(),0,1.f);
+        return;
+      }
       auto& pool = lib->full.notes[key];
       const int count = int(pool.size());
       // XML power ranks are sorted at import. No artificial velocity bands.
@@ -742,14 +896,26 @@ struct Engine : AudioProcessor {
     last = n;
     if (target >= 0)
       map[n] = target;
+    if((bakedMode()||crocellKit)&&map[n]<0&&(n==90||n==91)){
+      int vel=curve==100?int(m.getVelocity()):jlimit(1,127,roundToInt(127*std::pow(m.getVelocity()/127.,curve*.01)));
+      if(n==90){
+        hit(2,vel,false,0,.65f);
+        hit(2,vel,false,roundToInt(sr*.025));
+      }else{
+        for(int k=0;k<16;++k)hit(2,vel,false,roundToInt(sr*.075*k),.45f+.55f*k/15.f);
+      }
+      return;
+    }
     int id = mappedHit(n);
     if (foot >= 0 && id >= 5 && id <= 7)
       id = foot > pedalHigh ? 5 : foot > pedalLow ? 6 : 7;
-    hit(id,curve==100?int(m.getVelocity()):jlimit(1,127,roundToInt(127*std::pow(m.getVelocity()/127.,curve*.01))));
+    int velocity=curve==100?int(m.getVelocity()):jlimit(1,127,roundToInt(127*std::pow(m.getVelocity()/127.,curve*.01)));
+    int key=crocellKit&&CrocellBank::strip(n)==id?n:-1;
+    hit(id,velocity,true,0,1.f,key);
   }
   void render(int begin, int end) {
     pedalAge=jmax(0,pedalAge-(end-begin));
-    float weights[16][2]{}, peaks[16]{};
+    float weights[16][2]{}, bakedWeights[16][2]{}, peaks[16]{};
     if(nativeKit){
       bool anySolo=false;
       for(auto& m:inputs) anySolo |= m.solo;
@@ -759,8 +925,17 @@ struct Engine : AudioProcessor {
         float gain=Decibels::decibelsToGain(m.db,-59.9f)*(m.invert?-1.f:1.f);
         weights[i][0]=gain*jmin(1.f,1-m.pan);
         weights[i][1]=gain*jmin(1.f,1+m.pan);
+        float defaultPan=(i==0||i==5)?-1.f:(i==1||i==6)?1.f:0.f;
+        float pan=jlimit(-1.f,1.f,m.pan-defaultPan);
+        float bg=Decibels::decibelsToGain(m.db,-59.9f)*((m.invert!=(i==9))?-1.f:1.f);
+        bakedWeights[i][0]=bg*jmin(1.f,1-pan);
+        bakedWeights[i][1]=bg*jmin(1.f,1+pan);
       }
     }
+    float voiceWeights[20][16][2]{};
+    if(nativeKit && productionRevision && mixReady>=0)
+      for(int id=0;id<20;++id)for(int m=0;m<16;++m)for(int c=0;c<2;++c)
+        voiceWeights[id][m][c]=weights[m][c]*DrumProduction::micWeight(id,m);
     for (auto &v : voices)
       if (v.sample) {
         auto &s = *v.sample;
@@ -770,10 +945,11 @@ struct Engine : AudioProcessor {
         float gain = v.amp * (v.mic == 1 ? p[OH] : v.mic == 2 ? p[Room] : 1.f);
         float dec = float(std::exp(-v.step / (s.rate * p[Decay])));
         double first = mix[id].start * (s.length() - 2);
-        int last = jmax(1, int(mix[id].end * (s.length() - 1)));
+        int last = jmax(1, int(mix[id].end * (s.baked ? s.length() : s.length()-1)));
         float e = std::exp(float(-(v.pos - first) / (s.rate * p[Decay])));
-        if(s.multi && mixReady==0 && p[Decay]>=6.f) e=dec=1;
+        if((s.baked && p[Decay]>=6.f) || ((s.multi||s.crocell) && mixReady==0 && p[Decay]>=6.f)) e=dec=1;
         for (int k = begin; k < end; k++) {
+          if(v.delay>0){--v.delay;continue;}
           int a = int(v.pos);
           if (a >= last || v.release <= .0001f) {
             v.sample = nullptr;
@@ -785,14 +961,53 @@ struct Engine : AudioProcessor {
           float scale =
               e * gain * v.release *
               (p[Fade] > 0 ? jmin(1.f, float((v.pos - first) * 1000 / (s.rate * p[Fade]))) : 1);
-          if(s.multi){
+          if(s.crocell){
+        auto read=[&](int frame,int channel){float x;std::memcpy(&x,s.crocell+(size_t(frame)*15+s.crocellChannels[channel])*4,4);return x;};
+        float ch[15];
+        for(int j=0;j<15;++j){float x=read(a,j);ch[j]=scale*(x+frac*(read(a+1,j)-x));}
+        float mapped[16]={ch[0],ch[1],ch[2],ch[3],ch[4],ch[5],ch[6],
+          .70710678f*ch[7],.70710678f*ch[7],ch[8],ch[9],ch[10],ch[11],ch[12],ch[13],.70710678f*ch[14]};
+        float sums[3][2]{};
+        for(int m=0;m<16;++m){int pair=m<2?2:(m==5||m==6||m==15)?1:0;
+          for(int c=0;c<2;++c){float x=mapped[m]*weights[m][c];sums[pair][c]+=x;peaks[m]=jmax(peaks[m],std::abs(x));}}
+        for(int pair=0;pair<3;++pair)for(int c=0;c<2;++c)
+          scratch.addSample(pair*40+id*2+c,k,sums[pair][c]*(pair==1?p[OH]:pair==2?p[Room]:1.f));
+      }else if(s.baked){
+            auto f=s.baked+a*18;
+            float ch[6];
+            for(int j=0;j<6;++j){
+              float x=BakedBank::read(f+j*3);
+              float next=a+1<s.frames?BakedBank::read(f+18+j*3):x;
+              ch[j]=scale*(x+frac*(next-x));
+            }
+            int primary=s.bakedPrimary,secondary=s.bakedSecondary;
+            for(int c=0;c<2;++c){
+              float close=ch[0]*bakedWeights[primary][c];
+              if(secondary>=0)close+=ch[1]*bakedWeights[secondary][c];
+              if(id<2 && s.original && a<s.original->frames-1 && !inputs[15].mute){
+                auto raw=s.original->multi+a*16;
+                float trigger=raw[15]+frac*(raw[31]-raw[15]);
+                close+=scale*trigger*bakedWeights[15][c];
+              }
+              float oh=ch[2+c]*bakedWeights[5+c][c];
+              float room=ch[4+c]*bakedWeights[c][c];
+              peaks[primary]=jmax(peaks[primary],std::abs(close));
+              peaks[5+c]=jmax(peaks[5+c],std::abs(oh));
+              peaks[c]=jmax(peaks[c],std::abs(room));
+              scratch.addSample(id*2+c,k,close);
+              scratch.addSample(40+id*2+c,k,oh*p[OH]);
+              scratch.addSample(80+id*2+c,k,room*p[Room]);
+            }
+          }else if(s.multi){
             // One voice clock, one interpolator position and one release for every mic.
             auto frame=s.multi+a*16;
             float sums[3][2]{};
             for(int m=0;m<16;++m){
               int pair=m<2?2:(m==5||m==6)?1:0;
               float x=scale*(frame[m]+frac*(frame[m+16]-frame[m]));
-              float l=x*weights[m][0],r=x*weights[m][1];
+              bool produced=productionRevision && mixReady>=0 && id<20;
+              float l=x*(produced?voiceWeights[id][m][0]:weights[m][0]);
+              float r=x*(produced?voiceWeights[id][m][1]:weights[m][1]);
               peaks[m]=jmax(peaks[m],std::abs(l),std::abs(r));
               sums[pair][0]+=l;
               sums[pair][1]+=r;
@@ -803,6 +1018,11 @@ struct Engine : AudioProcessor {
           }else for (int c = 0; c < 2; c++) {
             auto x = b.getReadPointer(c) + a;
             float y = scale * (x[0] + frac * (x[1] - x[0]));
+            if(s.metalMic){
+              int close=id==0?3:id==1?4:id==2?10:id==9?11:id==10?12:id==11?13:14;
+              int input=v.mic==1?5+c:v.mic==2?c:close;
+              y*=weights[input][c];peaks[input]=jmax(peaks[input],std::abs(y));
+            }
             if(v.mic==0&&id<20)for(int j=0;j<2;j++)if(leak[id][j]&&id!=2*j)
               scratch.addSample(j*4+c,k,y*(.01f*leak[id][j]));
             scratch.addSample(id == 23 ? 126 + c : v.mic * 40 + id * 2 + c, k, y);
@@ -846,7 +1066,8 @@ struct Engine : AudioProcessor {
         ambience.processStereo(scratch.getWritePointer(base),scratch.getWritePointer(base+1),n);
       }
       auto emptyPair=[&](int c){return scratch.getMagnitude(c,0,n)==0.f&&scratch.getMagnitude(c+1,0,n)==0.f;};
-      if(!(nativeKit&&i==22)&&ch.env==0&&ch.fast==0&&ch.bass[0]==0&&ch.bass[1]==0&&ch.smooth[0]==0&&ch.smooth[1]==0&&
+      if(nativeKit&&productionRevision&&profile>=0&&!production[i].active())production[i].reset();
+      if(!(nativeKit&&i==22)&&!(nativeKit&&productionRevision&&profile>=0&&production[i].active())&&ch.env==0&&ch.fast==0&&ch.bass[0]==0&&ch.bass[1]==0&&ch.smooth[0]==0&&ch.smooth[1]==0&&
          emptyPair(base)&&(i>=20||(emptyPair(base+40)&&emptyPair(base+80)))){
         meters[i]=meters[i].load()*.94f;
         continue;
@@ -865,6 +1086,46 @@ struct Engine : AudioProcessor {
         ch.bass[c]+=lp*(x-ch.bass[c]);ch.smooth[c]+=hp*(x-ch.smooth[c]);
         return x+bass*ch.bass[c]+bright*(x-ch.smooth[c]);
       };
+      if(nativeKit && productionRevision && profile>=0 && (!bakedMode() || (metalShells&&lib->metalReady&&Library::metalIndex(i)>=0))) {
+        if(i==22) {
+          productionMaster.process(out,offset,n,sr,p,profile);
+          float peak=0;
+          for(int c=0;c<out.getNumChannels();++c)peak=jmax(peak,out.getMagnitude(c,offset,n));
+          meters[i]=jmax(peak,meters[i].load()*.94f);
+          continue;
+        }
+        auto& dsp=production[i];
+        dsp.configure(DrumProduction::role(i),sr,p[Low],p[Air],profile);
+        for(int k=0;k<n;++k) {
+          float x[6]{};
+          int count=i<20?6:2;
+          for(int c=0;c<count;++c)if(c<2)x[c]=scratch.getSample(base+c,k);
+          // Microphone sends occupy separate stereo pairs in the scratch buffer.
+          if(i<20)for(int mic=1;mic<=2;++mic)for(int c=0;c<2;++c)
+            x[mic*2+c]=scratch.getSample(base+mic*40+c,k);
+          dsp.process(x,count,g,p[Comp],p[Punch],p[Drive]);
+          for(int c=0;c<2;++c) {
+            float pan=jmin(1.f,1+(c?1:-1)*p[Pan]);
+            float y=x[c]*pan;
+            if(i<20) {
+              for(int mic=1;mic<=2;++mic) {
+                float send=x[mic*2+c]*pan;
+                peak=jmax(peak,std::abs(send));
+                scratch.addSample(118+mic*2+c,k,send);
+              }
+              if(ms)y=0;
+            }
+            peak=jmax(peak,std::abs(y));
+            if(grouped)scratch.addSample(120+(ch.group-20)*2+c,k,y);
+            else {
+              scratch.addSample(124+c,k,y);
+              out.addSample(dest+c,offset+k,y);
+            }
+          }
+        }
+        meters[i]=jmax(peak,meters[i].load()*.94f);
+        continue;
+      }
       for (int k = 0; k < n; k++) {
 
         float level =
@@ -895,7 +1156,7 @@ struct Engine : AudioProcessor {
             vol*=1-parallel+parallel*2.5f/(1+6*ch.env);
             vol*=(1+p[Drive])/(1+2*p[Drive]*std::abs(sum*vol));
             float combined=sum*vol;
-            if(profile!=0 && std::abs(combined)>1.e-7f)vol*=std::tanh(combined)/combined;
+            if(!bakedMode() && profile!=0 && std::abs(combined)>1.e-7f)vol*=std::tanh(combined)/combined;
             for(int j=c;j<out.getNumChannels();j+=2)
               out.setSample(j,offset+k,out.getSample(j,offset+k)*vol);
             peak=jmax(peak,std::abs(sum*vol));
@@ -1309,6 +1570,12 @@ struct Engine : AudioProcessor {
     x->setAttribute("kit", kit);
     x->setAttribute("muldjord3",nativeKit);
     x->setAttribute("splashMapping",1);
+    x->setAttribute("productionRevision",productionRevision);
+    x->setAttribute("approvedProduction",approvedProduction);
+    x->setAttribute("metalShells",metalShells);
+    x->setAttribute("crocellKit",crocellKit);
+    x->setAttribute("sampleBank",bankIndex());
+    x->setAttribute("restoreNakedAfterRaw",restoreNakedAfterRaw);
     x->setAttribute("parallel",parallel);x->setAttribute("roomVerb",roomVerb);x->setAttribute("gate",gate);
     for(auto& m:inputs){
       auto* e=x->createNewChildElement("MicInput");
@@ -1393,6 +1660,7 @@ struct Engine : AudioProcessor {
     return x;
   }
   bool recall(XmlElement &x, File folder = {}) {
+    if(x.getIntAttribute("sampleBank",-1)==3&&!lib->crocell.ready){missing.add("CrocellKit 1.1 factory library");return false;}
     if(x.getBoolAttribute("muldjord3") && !lib->full.ready)return false;
     if (!x.hasTagName("KingKDrums"))
       return false;
@@ -1424,6 +1692,15 @@ struct Engine : AudioProcessor {
       }
     const ScopedLock lock(getCallbackLock());
     nativeKit=x.getBoolAttribute("muldjord3");
+    productionRevision=x.getBoolAttribute("productionRevision",false);
+    approvedProduction=x.getBoolAttribute("approvedProduction",false);
+    metalShells=x.getBoolAttribute("metalShells",false);
+    crocellKit=false;
+    restoreNakedAfterRaw=x.getBoolAttribute("restoreNakedAfterRaw",false);
+    if(x.hasAttribute("sampleBank")){
+      int bank=jlimit(0,3,x.getIntAttribute("sampleBank"));
+      nativeKit=bank!=0;metalShells=bank==2;crocellKit=bank==3&&lib->crocell.ready;
+    }
     resetInputs();
     parallel=jlimit(0.f,1.f,float(x.getDoubleAttribute("parallel")));
     roomVerb=jlimit(0.f,.5f,float(x.getDoubleAttribute("roomVerb")));

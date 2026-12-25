@@ -1352,11 +1352,6 @@ void dock() {
                                                                          : i;
   };
   beat.displayAssignment = [this](ValueTree c) {
-    if(c.hasProperty("routeTarget")){
-      auto id=c["routeTarget"].toString();
-      if(id=="MASTER")return 0;
-      if(int target=number(id))return displayChannel(target);
-    }
     return displayChannel(beat.assignment(c));
   };
   beat.adjust = [this](ValueTree c, int delta) {
@@ -1365,22 +1360,8 @@ void dock() {
   beat.addFromRow = [this] { rackMenu(); };
   beat.action = [this](ValueTree c, int op) { channelAction(c, op); };
   beat.route = [this](ValueTree c) {
-    PopupMenu m;
-    m.addItem(1, "0   Master");
-    m.addItem(2, "Enter number...");
-    auto layout=mixerLayout(true);
-    const int assigned=beat.displayAssignment(c);
-    for(int channel=1;channel<=consoleCount();++channel){
-      const int index=mixerIndexAt(channel-1,layout);
-      const auto name=index<int(song.lanes.size())&&!genericStrip(index)
-                        ?song.lanes[index].name:emptyLabel(channel-1);
-      m.addItem(channel+2,String(channel)+"   "+name,true,channel==assigned);
-    }
-    menu(m, [this, c](int n) {
-      if (n == 2)
-        channelAction(c, 6);
-      else
-        setAssignment(c, channelAt(n == 1 ? 0 : n - 2));
+    showChannelPicker(beat.displayAssignment(c),[w=SafePointer<Desk>(this),c](int channel) mutable {
+      if(w&&c.getParent().isValid()){w->setAssignment(c,w->channelAt(channel));w->refreshPage();}
     });
   };
   beat.preview = [this](File f) { preview(f); };
@@ -1907,8 +1888,67 @@ void stepSelectedInsert(int direction){
   }
   clearInsertSelection();
 }
+struct ChannelPicker final : Component, private ListBoxModel {
+  StringArray names;
+  ListBox list;
+  TextEditor entry;
+  TextButton go{"Go"};
+  std::function<void(int)> choose;
+  ChannelPicker(StringArray n,int selected,std::function<void(int)> fn):names(std::move(n)),choose(std::move(fn)){
+    addAndMakeVisible(list);list.setModel(this);list.setRowHeight(26);
+    addAndMakeVisible(entry);entry.setTextToShowWhenEmpty("Channel number",Colours::grey);
+    entry.setInputRestrictions(3,"0123456789");entry.onReturnKey=[this]{pick(entry.getText().getIntValue());};
+    addAndMakeVisible(go);go.onClick=[this]{pick(entry.getText().getIntValue());};
+    setSize(260,360);list.selectRow(jlimit(0,names.size()-1,selected));list.scrollToEnsureRowIsOnscreen(selected);
+  }
+  ~ChannelPicker() override {list.setModel(nullptr);}
+  int getNumRows() override{return names.size();}
+  void paintListBoxItem(int row,Graphics& g,int width,int height,bool selected) override{
+    if(!isPositiveAndBelow(row,names.size()))return;
+    if(selected){g.setColour(Colour(0xff526477));g.fillRect(0,0,width,height);}
+    g.setColour(Colours::white);g.setFont(14.f);g.drawText(names[row],8,0,width-12,height,Justification::centredLeft,true);
+  }
+  void listBoxItemClicked(int row,const MouseEvent& e) override{if(!e.mods.isPopupMenu())pick(row);}
+  void returnKeyPressed(int row) override{pick(row);}
+  void pick(int row){
+    if(!isPositiveAndBelow(row,names.size()))return;
+    auto fn=choose;if(auto* box=findParentComponentOfClass<CallOutBox>())box->dismiss();
+    if(fn)fn(row);
+  }
+  void resized() override{
+    auto r=getLocalBounds().reduced(8);auto bottom=r.removeFromBottom(28);
+    go.setBounds(bottom.removeFromRight(48));entry.setBounds(bottom.reduced(2,0));
+    list.setBounds(r);
+  }
+};
+void showChannelPicker(int selected,std::function<void(int)> fn){
+  StringArray names;names.add("0   Master");
+  auto layout=mixerLayout(true);
+  for(int n=1;n<=consoleCount();++n){
+    int i=mixerIndexAt(n-1,layout);
+    String name=i<int(song.lanes.size())&&!genericStrip(i)?song.lanes[i].name:String();
+    names.add(String(n)+(name.isNotEmpty()?"   "+name:String()));
+  }
+  auto p=Desktop::getInstance().getMousePosition();
+  CallOutBox::launchAsynchronously(std::make_unique<ChannelPicker>(std::move(names),selected,std::move(fn)),R(p.x,p.y,1,1),nullptr);
+}
+void openInsertSlot(int channel,int row){
+  if(!projectLoaded()||job||recording())return;
+  if(channel>=0&&channel>=int(song.lanes.size()))touchStrip(channel);
+  selectMixerStrip(channel);
+  if(channel<0&&song.guardRow()==row){
+    CallOutBox::launchAsynchronously(std::make_unique<GuardEditor>(*this),R(1,1).withPosition(getMouseXYRelative()),this);return;
+  }
+  auto f=mixerInsert(channel,row);
+  if(!f){browseFX(channel<0?-100-row:-1);return;}
+  if(CrownInsert::matches(f->desc)){
+    if(channel<0)openStudio(true,int(std::find(song.masterSpace->slots.begin(),song.masterSpace->slots.end(),f)-song.masterSpace->slots.begin()),true);
+    else openStudio(f->desc.name=="Crown Master",song.lanes[channel].rack->mixerIndex(row));
+  }else openEditor(f);
+}
 void wireInsert(Secondary* button,int channel,int row){
   if(!button)return;
+  button->onClick=[w=SafePointer<Desk>(this),channel,row]{if(w)w->openInsertSlot(channel,row);};
   auto f=mixerInsert(channel,row);
   if(!f)return;
   insertButtons.emplace_back(button,f);
@@ -1928,6 +1968,7 @@ void wireInsert(Secondary* button,int channel,int row){
   };
 }
 bool beatManualSize=false;
+bool beatFactoryWidth=true;
 bool insertFocused(int channel,int slot) const {
   auto f=selectedInsert.lock();return f&&mixerInsert(channel,slot)==f;
 }
@@ -2450,7 +2491,7 @@ struct InstrumentView : Component {
           w->addComboBox("attack",{"Picked"},"Attack");
           auto* a=w->getComboBoxComponent("attack");
           if(styles[2]||bass)a->addItem(styles[2]?"Finger (model for untagged regions)":"Finger (modeled)",2);
-          if(styles[3])a->addItem("Slap",3);
+          if(styles[3]||bass)a->addItem(styles[3]?"Slap":"Slap (modeled)",3);
           if(styles[4])a->addItem("Pop",4);
           a->setSelectedId(a->indexOfItemId(cfg.attackStyle)>=0?cfg.attackStyle:1);
         }
@@ -2595,7 +2636,7 @@ struct InstrumentView : Component {
     };
     addChildComponent(rhythm);addChildComponent(direction);
     rhythm.onClick=[this]{int i=d.number(id)-1;if(i<0)return;d.remember();auto& cfg=d.song.lanes[i].sound;cfg.metal=!cfg.metal;d.changed();pull();};
-    direction.onClick=[this]{int i=d.number(id)-1;if(i<0)return;d.remember();auto& cfg=d.song.lanes[i].sound;cfg.pickMode=(cfg.pickMode+1)%4;d.changed();pull();};
+    direction.onClick=[this]{int i=d.number(id)-1;if(i<0)return;d.remember();auto& cfg=d.song.lanes[i].sound;cfg.pickMode=(cfg.pickMode+1)%(stringsMode==4?5:4);d.changed();pull();};
     for (int i = 0; i < 16; i++) {
       auto &k = knobs[i];
       auto s = Sound::spec[i];
@@ -2651,7 +2692,7 @@ struct InstrumentView : Component {
     tone.setSelectedId(l.sound.tone+1,dontSendNotification);technique.setSelectedId(l.sound.technique+1,dontSendNotification);
     rhythm.setVisible(stringsMode!=0);direction.setVisible(stringsMode!=0);
     rhythm.setToggleState(l.sound.metal,dontSendNotification);
-    direction.setButtonText(l.sound.pickMode==1?"Down":l.sound.pickMode==2?"Up":l.sound.pickMode==3?"Economy":"Alternate");
+    direction.setButtonText(l.sound.pickMode==1?"Down":l.sound.pickMode==2?"Up":l.sound.pickMode==3?"Economy":l.sound.pickMode==4?"Slap":"Alternate");
     direction.setTooltip("Economy follows string crossings, alternates fast repeats and resets after half a beat. Untagged directions are modeled.");
     rhythm.setTooltip("Edit velocity thresholds in Map. Per-note techniques take priority.");
     resized();repaint();
@@ -3359,7 +3400,7 @@ void buildPanel(int page,bool pianoPage=false) {
       slotButton->setComponentID("insert:"+String(j));
       wireInsert(dynamic_cast<Secondary*>(slotButton),chosen,j);
       slotButton->setSize(slotButton->getWidth(),23);
-      slotButton->secondary = [this, j](bool) { slotMenu(j); };
+      slotButton->secondary = [this, j](bool right) { if(right)slotMenu(j); };
     }
     key(
         engine.armed == chosen ? (recording() ? "REC" : "Armed") : "Arm", x1 - 138, 382, 60,
@@ -3410,7 +3451,7 @@ void buildPanel(int page,bool pianoPage=false) {
       wireInsert(dynamic_cast<Secondary*>(b),-1,j);
       b->mixerFill=!used?selectedColours.empty:muted?selectedColours.bypassed:selectedColours.enabled;
       b->setTooltip(used?title:"Choose a master effect");
-      b->secondary=[this,j](bool){masterSlotMenu(j);};
+      b->secondary=[this,j](bool right){if(right)masterSlotMenu(j);};
     }
   }
   auto eq = new EQView(*this);
@@ -3428,14 +3469,18 @@ void buildPanel(int page,bool pianoPage=false) {
     reserve.name = emptyLabel(pos);
     reserve.kind = "strip";
     Lane *t = i < 0 ? nullptr : i < int(song.lanes.size()) ? &song.lanes[i] : &reserve;
+    String stripName=i>=0&&i<int(song.lanes.size())&&!genericStrip(i)?song.lanes[i].name:String();
     auto* titleKey=key(
-        t ? String(pos+1)+"  "+t->name : String("Master"), x, 192, w,
+        t ? String(pos+1)+(stripName.isNotEmpty()?"   "+stripName:String()) : String("Master"), x, 192, w,
         [this, i] {selectMixerStrip(i);},
         masterSelected ? i < 0 : i == chosen);
     auto colours=stripPalette(i,pos);
     titleKey->mixerFill=titleKey->getToggleState()&&skin.visualTheme!=11?
         colours.header.interpolatedWith(skin.accent,.65f):colours.header;
-    titleKey->setTooltip(t?t->name:"Master");
+    if(auto* header=dynamic_cast<Secondary*>(titleKey)){
+      header->stripMaster=k==0;header->stripNumber=k==0?-1:pos+1;header->stripName=stripName;
+    }
+    titleKey->setTooltip(k==0?String("Master"):String(pos+1)+(stripName.isNotEmpty()?"   "+stripName:String()));
     if(i>=0)titleKey->renameMixer=[this,i]{nameMixer(i);};
     titleKey->secondary = [this, i](bool right) {
       if (i < 0){if(right)masterStripMenu();return;}
@@ -3537,14 +3582,6 @@ void buildPanel(int page,bool pianoPage=false) {
                    : engine.armed == i);
       switchKey->getProperties().set("stripInk",int(KksTheme::inkOn(colours.strip).getARGB()));
     }
-    auto* fxKey=key("FX   " + String(t->rack->slots.size()), x, consoleY(614+extra), w, [this, i] {
-      masterSelected = false;
-      touchStrip(i);
-      chosen = i;
-      sync();
-      inserts();
-    });
-    fxKey->getProperties().set("stripInk",int(KksTheme::inkOn(colours.strip).getARGB()));
   }
 }
 

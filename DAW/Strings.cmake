@@ -3,11 +3,13 @@ foreach(target CrownGuitar CrownBass)
   if(target STREQUAL "CrownGuitar")
     set(code KCsG)
     set(bass 0)
+    set(ver 2.0.0)
   else()
     set(code KCsB)
     set(bass 1)
+    set(ver 2.0.1)
   endif()
-  juce_add_plugin(${target} VERSION 2.0.0 COMPANY_NAME "KingK Audio" BUNDLE_ID "com.kingkstudio.${target}"
+  juce_add_plugin(${target} VERSION ${ver} COMPANY_NAME "KingK Audio" BUNDLE_ID "com.kingkstudio.${target}"
     PLUGIN_MANUFACTURER_CODE KKVX PLUGIN_CODE ${code} PRODUCT_NAME "${target}"
     FORMATS VST3 IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE VST3_CATEGORIES Instrument Guitar)
   target_sources(${target} PRIVATE Source/StringPlugin.cpp)

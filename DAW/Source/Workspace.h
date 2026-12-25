@@ -154,6 +154,7 @@ struct Internal : Component {
   std::function<void()> focus;
   TextButton minus{"-"}, expand{"+"}, close{"x"}, splitKit{"Split KKD to Mixer"};
   ComponentDragger drag;
+  Point<int> dragOffset;
   Internal() {
     setWantsKeyboardFocus(true);
     addAndMakeVisible(clip);
@@ -271,6 +272,8 @@ struct Internal : Component {
   bool fitting = false;
   R lastEditor, lastSpace;
   float defaultFraction=.78f;
+  bool resizingSuiteFrame=false;
+  bool scaledInstrument()const{return effect&&(effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKBass"||effect->desc.name=="KingKVox");}
   bool ownEditor()const{
     return effect&&(effect->desc.name=="KingKDrums"||effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKBass"||effect->desc.name=="KingKVox");
   }
@@ -290,7 +293,7 @@ struct Internal : Component {
     viewer.setViewedComponent(&editorHolder, false);
     ed->addKeyListener(&chrome);
     viewer.setViewPosition(0, 0);
-    if(ownEditor()){
+    if(ownEditor()&&!scaledInstrument()){
       const bool drums=effect->desc.name=="KingKDrums", guitar=effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKBass";
       preferredW=drums?1216:guitar?1200:1180;
       preferredH=drums?795:guitar?760:704;
@@ -343,7 +346,12 @@ struct Internal : Component {
     // The hosted KKD editor uses a native VST3 child window. Apply its
     // content scale so Windows resizes the native surface along with the frame.
     const bool kkdNativeScale = effect && effect->desc.name == "KingKDrums";
-    if (ed->isResizable() && !kkdNativeScale && dynamic_cast<RoyalReferenceView*>(ed)==nullptr) {
+    if (scaledInstrument()) {
+      // VST3 content scale resizes the native child and its complete control tree.
+      // Setting the host wrapper bounds alone crops the plug-in's native view.
+      const float user=jlimit(.20f,2.f,float(scale));
+      if(std::abs(lastScale-user)>.001f){lastScale=user;ed->setScaleFactor(user);}
+    } else if (ed->isResizable() && !kkdNativeScale && dynamic_cast<RoyalReferenceView*>(ed)==nullptr) {
       int ww = roundToInt(preferredW * scale), hh = roundToInt(preferredH * scale);
       if (ww != ed->getWidth() || hh != ed->getHeight())
         ed->setBoundsConstrained({0, 0, ww, hh});
@@ -376,12 +384,12 @@ struct Internal : Component {
       normal = r;
     {
       ScopedValueSetter<bool> flag(applying, true);
-      setBounds(r);
+      if(!resizingSuiteFrame)setBounds(r);
       viewer.setBounds(getLocalBounds().withTrimmedTop(chrome.visibleHeight()).reduced(2));
     }
     if (!x && !y)
       viewer.setViewPosition(0, 0);
-    rememberWindow();
+    if(!resizingSuiteFrame)rememberWindow();
   }
   void followEditor() {
     if (!mini && !closed && effect && getParentComponent())
@@ -456,6 +464,13 @@ struct Internal : Component {
       viewer.setBounds(clip.getBounds());
       if(chrome.settingsOpen)return;
       if (!applying && !fitting && !mini && !maxim && preferredW && preferredH) {
+        if(scaledInstrument()){
+          // During a frame drag, size the entire native editor to the available
+          // rectangle. Do not resize the frame back from inside its resize event.
+          requestedScale=jmin(float(w)/preferredW,float(h)/preferredH);
+          ScopedValueSetter<bool> dragResize(resizingSuiteFrame,true);
+          adapt();return;
+        }
         requestedScale = float(w) / preferredW;
         if (std::abs(h - lastEditor.getHeight()) > std::abs(w - lastEditor.getWidth()))
           requestedScale = float(h) / preferredH;
@@ -550,8 +565,10 @@ struct Internal : Component {
       fit();
       setTopLeftPosition(jlimit(0, jmax(0, getParentWidth() - getWidth()), getX()), 0);
     }
-    if (!maxim && !mini)
-      drag.startDraggingComponent(this, e);
+    if (!maxim && !mini && getParentComponent()) {
+      const auto pointer = getParentComponent()->getLocalPoint(nullptr, e.source.getScreenPosition()).roundToInt();
+      dragOffset = pointer - getPosition();
+    }
   }
   bool surfaceDragging=false;
   bool windowSurface(const MouseEvent& e) {
@@ -576,7 +593,10 @@ struct Internal : Component {
   }
   void mouseDrag(const MouseEvent &e) override {
     if (surfaceDragging && !mini && !maxim && getParentComponent()) {
-      drag.dragComponent(this, e.getEventRelativeTo(this), &limits);
+      // Screen coordinates stay valid while this component moves. Queued
+      // events may still contain positions relative to its previous bounds.
+      const auto pointer = getParentComponent()->getLocalPoint(nullptr, e.source.getScreenPosition()).roundToInt();
+      limits.setBoundsForComponent(this, getBounds().withPosition(pointer - dragOffset), false, false, false, false);
       setTopLeftPosition(jlimit(0, jmax(0, getParentWidth() - getWidth()), getX()),
                          jlimit(0, jmax(0, getParentHeight() - getHeight()), getY()));
     }
@@ -733,7 +753,7 @@ void wire(Internal &w) {
   w.amount=[this]{return glass;};
   w.movingAudio=[this]{return engine.playing.load()&&!recording()&&!job;};
   w.limits.adjust = [this, &w](R &r, const R &, bool t, bool l, bool b, bool a) {
-    if(w.id==2&&(t||l||b||a))beatManualSize=true;
+    if(w.id==2&&(t||l||b||a)){beatManualSize=true;if(l||a)beatFactoryWidth=false;}
     magnetize(w, r, t, l, b, a);
   };
   w.limits.finish = [this, &w] {
@@ -781,6 +801,7 @@ bool requestKitReturns(std::function<bool(void*)> matches,int command){
       if(rack->slots.empty()||rack->slots.front()!=fx)continue;
       chosen=bound=i;masterSelected=false;
       if(command==2&&!rack->split)chooseDrumOutputs();
+      else if(command==1){if(rack->split){openView(1);message="This kit is already split.";}else splitDrums();} 
       else{auto run=w->splitKit.onClick;run();}
       return true;
     }
@@ -949,7 +970,7 @@ void openEditor(Insert fx) {
   if(fx->desc.isInstrument)w.focus=[this,fx]{
     for(auto& l:song.lanes)if(!l.rack->slots.empty()&&l.rack->slots.front()==fx){targetInstrument(l.rack->id);break;}
   };
-  w.defaultFraction=fx->desc.name=="KingKDrums"?1.f:editorFraction;
+  w.defaultFraction=fx->desc.name=="KingKDrums"?1.f:w.scaledInstrument()?.96f:editorFraction;
   w.chrome.bind(fx->desc.name,fx->plugin.get());
   w.chrome.description=fx->desc;
   w.chrome.scaleEditor=[safe=Component::SafePointer<Internal>(&w)](float scale){
@@ -1056,7 +1077,7 @@ int basisX = 1023, basisY = 548;
 Rectangle<float> relative[4];
 R prior[4];
 void resetLayout() {
-  beatManualSize=true;beatFitCount=-1;
+  beatManualSize=true;beatFactoryWidth=true;beatFitCount=-1;
   browser = true;
   guide = false;
   bw=jlimit(150,360,roundToInt(getWidth()*.14f));
@@ -1131,7 +1152,7 @@ bool readLayout(File sourceFile={}) {
   basisY = jmax(1, doc->getIntAttribute("workspaceHeight", 548));
   for (auto &b : prior)
     b = R();
-  beatManualSize=true;beatFitCount=-1;
+  beatManualSize=true;beatFactoryWidth=sourceFile==File();beatFitCount=-1;
   density = jlimit(0, 2, doc->getIntAttribute("density", 1));
   snapping = doc->getBoolAttribute("snap", true);
   roll.velocitySize=jlimit(4,8192,doc->getIntAttribute("velocitySize",68));
@@ -1152,6 +1173,12 @@ bool readLayout(File sourceFile={}) {
     w.mini = e->getBoolAttribute("mini");
     w.maxim = e->getBoolAttribute("max");
     w.closed = e->getBoolAttribute("closed");
+    if(i==2&&beatFactoryWidth&&!w.maxim&&!w.mini)
+      w.normal=w.normal.withWidth(jmin(workspace.getWidth(),PatternEditor::rackWindowWidth(16,beat.rackWidth)));
+    if(i==2&&beatFactoryWidth&&!w.maxim&&!w.mini)
+      w.normal=w.normal.withWidth(jmin(workspace.getWidth(),PatternEditor::rackWindowWidth(16,beat.rackWidth)));
+    if(i==2&&beatFactoryWidth&&!w.maxim&&!w.mini)
+      w.normal=w.normal.withWidth(jmin(workspace.getWidth(),PatternEditor::rackWindowWidth(16,beat.rackWidth)));
     w.fit();
     if (!w.closed)
       w.raise();
@@ -1378,6 +1405,10 @@ void drawPage() {
     if (nw != basisX || nh != basisY)
       w.normal =
           relative[i].transformedBy(AffineTransform::scale(float(nw), float(nh))).toNearestIntEdges();
+    if(i==2&&beatFactoryWidth&&!w.maxim&&!w.mini){
+      int compact=jmin(nw,PatternEditor::rackWindowWidth(16,beat.rackWidth));
+      w.normal=w.normal.withWidth(compact).constrainedWithin({0,0,nw,nh});
+    }
     prior[i] = w.normal;
   }
   basisX = nw;

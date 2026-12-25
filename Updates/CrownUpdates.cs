@@ -7,10 +7,10 @@ using System.Windows.Forms;
 using System.Security.Cryptography;
 using System.Collections.Generic;
 
-[assembly: System.Reflection.AssemblyVersion("3.0.5.0")]
-[assembly: System.Reflection.AssemblyFileVersion("3.0.5.0")]
+[assembly: System.Reflection.AssemblyVersion("3.0.10.0")]
+[assembly: System.Reflection.AssemblyFileVersion("3.0.10.0")]
 class Patcher {
- const string Version="3.0.5";
+ const string Version="3.0.10";
  // Only public RSA material may be provisioned here. An empty pin intentionally fails closed.
  static string Publisher="";
  static System.Version Parse(string value){
@@ -33,7 +33,7 @@ class Patcher {
  static string vault=Path.Combine(root,"Patch history");
  static string journal=Path.Combine(vault,"pending");
  static string[] targets={@"VST3\CrownGuitar.vst3\Contents\x86_64-win\CrownGuitar.vst3",@"VST3\CrownBass.vst3\Contents\x86_64-win\CrownBass.vst3","KingKStudio DAW\\KingKStudio DAW.exe","KingKDrums\\KingKDrums.exe","KingKGuitar\\KingKGuitar.exe","KingKVox\\KingKVox.exe",
-  "VST3\\KingKDrums.vst3\\Contents\\x86_64-win\\KingKDrums.vst3","VST3\\KingKGuitar.vst3\\Contents\\x86_64-win\\KingKGuitar.vst3","VST3\\KingKVox.vst3\\Contents\\x86_64-win\\KingKVox.vst3"};
+  "VST3\\KingKDrums.vst3\\Contents\\x86_64-win\\KingKDrums.vst3","VST3\\KingKGuitar.vst3\\Contents\\x86_64-win\\KingKGuitar.vst3","VST3\\KingKVox.vst3\\Contents\\x86_64-win\\KingKVox.vst3","VST3\\KingKBass.vst3\\Contents\\x86_64-win\\KingKBass.vst3"};
  static string Hash(string path){using(var sha=SHA256.Create())using(var f=File.OpenRead(path))return BitConverter.ToString(sha.ComputeHash(f)).Replace("-","").ToLowerInvariant();}
  static void Require(bool ok,string why){if(!ok)throw new InvalidDataException(why);}
  static void Safe(string path){

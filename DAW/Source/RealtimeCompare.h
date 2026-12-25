@@ -75,7 +75,8 @@ void compare(bool b){
 void overlay(Song& mix){
   auto& source=sideB?draft:original;
   if(insertSlot>=0){
-    auto appliedMix=applied(source);mix.lanes[index].rack=appliedMix.lanes[index].rack;return;
+    auto appliedMix=applied(source);
+    if(masterRackInsert)mix.masterSpace=appliedMix.masterSpace;else mix.lanes[index].rack=appliedMix.lanes[index].rack;return;
   }
   if(master()){
     mix.eq=source.eq;mix.crown=source.crown;mix.comp=source.comp;

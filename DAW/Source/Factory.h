@@ -106,7 +106,7 @@ struct Sound {
       panL=jlimit(-100,100,node->getIntAttribute("panL",-100));panR=jlimit(-100,100,node->getIntAttribute("panR",100));
       levelL=jlimit(-60,12,node->getIntAttribute("levelL"));levelR=jlimit(-60,12,node->getIntAttribute("levelR"));
       lag=jlimit(0,30,node->getIntAttribute("lag",6));rightTone=jlimit(-1,4,node->getIntAttribute("rightTone",-1));rightPick=jlimit(-1,2,node->getIntAttribute("rightPick",-1));
-      tone=jlimit(0,4,node->getIntAttribute("tone"));technique=jlimit(0,19,node->getIntAttribute("technique"));id = node->getIntAttribute("id", -1);metal=node->getBoolAttribute("metal",true);pickMode=jlimit(0,3,node->getIntAttribute("pickMode",0));
+      tone=jlimit(0,4,node->getIntAttribute("tone"));technique=jlimit(0,19,node->getIntAttribute("technique"));id = node->getIntAttribute("id", -1);metal=node->getBoolAttribute("metal",true);pickMode=jlimit(0,4,node->getIntAttribute("pickMode",0));
       for (int i = 0; i < 16; i++) {
         double x = node->getDoubleAttribute("p" + String(i), v[i]);
         if (std::isfinite(x))
@@ -329,8 +329,10 @@ struct Player {
         strings->position=sound.position;strings->drop=sound.drop;strings->strum=sound.strum;
         strings->fretSpan=sound.fretSpan;strings->velocityCurve=sound.velocityCurve;
         strings->preferred=sound.preferred;strings->pickup=sound.pickup;
-        strings->attackStyle=sound.attackStyle>=3&&!sound.custom?1:sound.attackStyle;
-        std::copy_n(sound.edges,4,strings->edges);strings->automatic=sound.metal;strings->pickMode=sound.pickMode;strings->artDefault=sound.technique;strings->lag=sound.lag;strings->rightPick=sound.rightPick;strings->event(meta.getMessage(),int(v[12]),v[11]*.01);}else event(meta.getMessage());
+        strings->attackStyle=sound.attackStyle>=3&&!sound.custom&&
+          !(strings->bass&&sound.attackStyle==3)?1:sound.attackStyle;
+        if(strings->bass&&sound.pickMode==4)strings->attackStyle=3;
+        std::copy_n(sound.edges,4,strings->edges);strings->automatic=sound.metal;strings->pickMode=sound.pickMode==4?0:sound.pickMode;strings->artDefault=sound.technique;strings->lag=sound.lag;strings->rightPick=sound.rightPick;strings->event(meta.getMessage(),int(v[12]),v[11]*.01);}else event(meta.getMessage());
     }
     render(n);
   }

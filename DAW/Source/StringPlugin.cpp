@@ -30,6 +30,7 @@ class CrownInstrument final : public AudioProcessor {
    choice("response","Velocity",{"Soft","Linear","Hard"});
    choice("motion","Pick movement",{"Follow picking","Economy"});
    choice("stringCount","Strings",bass?StringArray{"4","5","6"}:StringArray{"6","7","8"});
+   if(bass)l.add(std::make_unique<AudioParameterBool>(ParameterID{"slapPicking",1},"Slap picking",false));
    return l;
  }
  CrownInstrument():AudioProcessor(BusesProperties().withOutput("Main",AudioChannelSet::stereo(),true)),params(*this,nullptr,"CrownPerformance",controls()){setPerformance({});}
@@ -53,7 +54,7 @@ class CrownInstrument final : public AudioProcessor {
    keyboard.processNextMidiBuffer(midi,0,out.getNumSamples(),true);
    bool dual=!bass&&value("pair")>.5f;
    if(voices.doubled!=dual){voices.panic();voices.doubled=dual;}
-   if(bass)voices.attackStyle=1+int(value("attackStyle"));
+   if(bass)voices.attackStyle=value("slapPicking")>.5f?3:1+int(value("attackStyle"));
    voices.perf=performance();voices.artDefault=int(value("voice"));voices.pickMode=value("motion")>.5f?3:int(value("pick"));
    int reach=int(value("reach"));voices.fretSpan=reach?reach+2:0;
    voices.velocityCurve=int(value("response"));voices.rows=(bass?4:6)+int(value("stringCount"));
@@ -96,6 +97,10 @@ class CrownInstrument final : public AudioProcessor {
    TooltipWindow tips{this,400};
    void timerCallback()override{
      if(++appearanceTick>=6){appearanceTick=0;updateAppearance();}
+     if(bass&&choice[2].getNumItems()){
+       int selected=p.value("slapPicking")>.5f?4:1+int(p.value("pick"));
+       choice[2].setSelectedId(selected,dontSendNotification);
+     }
      stage.sync(bass,(bass?4:6)+int(p.value("stringCount")),0,p.performance());stage.repaint();
    }
    ~Panel()override{stopTimer();stage.stop();setLookAndFeel(nullptr);}
@@ -116,13 +121,23 @@ class CrownInstrument final : public AudioProcessor {
      timerCallback();startTimerHz(24);
      addAndMakeVisible(edit);
      edit.onClick=[this]{p.performance().edit((bass?4:6)+int(p.value("stringCount")),[s=Component::SafePointer<Panel>(this)](Performance x){if(s){s->p.setPerformance(x);s->p.updateHostDisplay(AudioProcessorListener::ChangeDetails{}.withNonParameterStateChanged(true));}});};
+     int menus=0;
      for(auto* param:p.getParameters()){
-       int i=dynamic_cast<AudioParameterChoice*>(param)?int(ca.size()):8+int(sa.size());
-       auto& label=labels[i];label.setFont(finish.font(14.f).withExtraKerningFactor(.035f));label.setColour(Label::textColourId,finish.shade(Colour(0xffe6d9c5)));label.setText(param->getName(32),dontSendNotification);label.setJustificationType(Justification::centred);addAndMakeVisible(label);
        auto id=dynamic_cast<AudioProcessorParameterWithID*>(param)->paramID;
+       if(id=="slapPicking")continue;
+       int i=dynamic_cast<AudioParameterChoice*>(param)?menus++:8+int(sa.size());
+       auto& label=labels[i];label.setFont(finish.font(14.f).withExtraKerningFactor(.035f));label.setColour(Label::textColourId,finish.shade(Colour(0xffe6d9c5)));label.setText(param->getName(32),dontSendNotification);label.setJustificationType(Justification::centred);addAndMakeVisible(label);
        if(auto* menu=dynamic_cast<AudioParameterChoice*>(param)){
          auto& box=choice[i];box.addItemList(menu->choices,1);addAndMakeVisible(box);
-         ca.push_back(std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment>(p.params,id,box));
+         if(bass&&id=="pick"){
+           box.addItem("Slap",4);
+           box.onChange=[this]{
+             int selected=choice[2].getSelectedId();if(selected<1)return;
+             auto set=[this](const char* key,float v){auto* q=p.params.getParameter(key);q->beginChangeGesture();q->setValueNotifyingHost(q->convertTo0to1(v));q->endChangeGesture();};
+             if(selected!=4)set("pick",float(selected-1));
+             set("slapPicking",selected==4?1.f:0.f);
+           };
+         }else ca.push_back(std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment>(p.params,id,box));
        }else{
          auto& dial=controls[sa.size()];dial.getProperties().set("crownStage",true);dial.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);dial.setTextBoxStyle(Slider::TextBoxBelow,false,92,22);
          dial.setColour(Slider::rotarySliderFillColourId,appearanceIndex>=6?finish.accent:Colour(0xffefba62));addAndMakeVisible(dial);

@@ -7,9 +7,10 @@ struct Studio final:Component,Timer,FileDragAndDropTarget {
   Song original,draft;
   uint64 draftRevision=0;
   int insertSlot=-1;
+  bool masterRackInsert=false;
   Song applied(const Song& edit)const{
     if(insertSlot<0)return edit;
-    return CrownInsert::renderPlan(d.song,edit,index,insertSlot,master(),d.engine.sr);
+    return CrownInsert::renderPlan(d.song,edit,masterRackInsert?-1:index,insertSlot,master(),d.engine.sr);
   }
   void lockInsert(){
     if(insertSlot<0)return;
@@ -51,7 +52,7 @@ struct Studio final:Component,Timer,FileDragAndDropTarget {
   #include "StudioPages.h"
   #include "NativeProposals.h"
   ~Studio()override{stopTimer();if(work)work->signalThreadShouldExit();work.reset();shell.reset();if(bridge)d.engine.feed.active=false;}
-  Studio(Desk& desk,bool master,int slot=-1):d(desk),original(d.song),draft(original),accent(master?0xff64dbda:0xfff3a86a){
+  Studio(Desk& desk,bool master,int slot=-1,bool masterRack=false):d(desk),original(d.song),draft(original),accent(master?0xff64dbda:0xfff3a86a),masterRackInsert(masterRack){
     draftRevision=d.projectRevision;p.mastering=master;setName(master?"Crown Master":"Crown Engineer");
     chosen.resize(master?6:original.lanes.size(),true);
     start=d.engine.cursor>=original.end()?0:d.engine.cursor.load();playing=d.engine.playing;
@@ -68,7 +69,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget {
     index=jlimit(0,jmax(0,int(draft.lanes.size())-1),d.chosen);
     insertSlot=slot;
     if(slot>=0){
-      auto* fx=dynamic_cast<CrownInsert*>(original.lanes[index].rack->slots[slot]->plugin.get());
+      auto rack=masterRackInsert?original.masterSpace:original.lanes[index].rack;
+      auto* fx=dynamic_cast<CrownInsert*>(rack->slots[slot]->plugin.get());
       fx->settings.project(original,index,master);draft=original;
     }
     channel.setSelectedId(index+1,dontSendNotification);channel.onChange=[this]{index=channel.getSelectedId()-1;refresh();};
@@ -265,8 +267,8 @@ struct Studio final:Component,Timer,FileDragAndDropTarget {
       }
     }
     if(insertSlot>=0){
-      pass->insertStem=index;pass->insertSolo=master();
-      pass->insertPlan=[base=*isolated,i=index,slot=insertSlot,isMaster=master(),sr=double(d.engine.sr)](const Song& edit){
+      pass->insertStem=masterRackInsert?-1:index;pass->insertSolo=master();
+      pass->insertPlan=[base=*isolated,i=masterRackInsert?-1:index,slot=insertSlot,isMaster=master(),sr=double(d.engine.sr)](const Song& edit){
         return CrownInsert::renderPlan(base,edit,i,slot,isMaster,sr);
       };
     }

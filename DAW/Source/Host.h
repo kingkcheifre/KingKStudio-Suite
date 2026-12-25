@@ -280,7 +280,11 @@ struct Slot {
     for (auto *t : xml->getChildWithTagNameIterator("strip")) {
       int id = t->getIntAttribute("id", -1);
       if (kit04 && isPositiveAndBelow(id, 26))
-        t->setAttribute("bus", paths[id]);
+      {
+        // Native Muldjord labels differ from the legacy GM strip layout.
+        constexpr int nativePaths[] = {1,1,2,2,2,4,4,4,4,3,3,3,8,3,5,5,8,8,9,9,7,6,0,10,11,12};
+        t->setAttribute("bus",xml->getBoolAttribute("muldjord3")?nativePaths[id]:paths[id]);
+      }
       else if (isPositiveAndBelow(id, 23))
         t->setAttribute("bus", legacy[id]);
     }

@@ -2,7 +2,8 @@ param(
  [Parameter(Mandatory=$true)][Version]$Version,
  [Parameter(Mandatory=$true)][string]$InstallerDirectory,
  [Parameter(Mandatory=$true)][string]$Output,
- [long]$FreshBytes=5500000000
+ [long]$FreshBytes=30000000000,
+ [long]$UpgradeBytes=12000000000
 )
 $ErrorActionPreference='Stop'
 if($Version.Build -lt 0 -or $Version.Revision -ne -1){throw 'Use a three-part stable version'}
@@ -15,5 +16,5 @@ $files=foreach($name in $names){
  if($f.Length -le 0 -or $f.Length -ge 2147483648){throw "Invalid GitHub asset size: $name"}
  @{name=$name;size=$f.Length;sha256=(Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash.ToLowerInvariant()}
 }
-$manifest=@{version=$Version.ToString();baseUrl="https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v$Version";freshBytes=$FreshBytes;files=@($files)}
+$manifest=@{version=$Version.ToString();baseUrl="https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v$Version";freshBytes=$FreshBytes;upgradeBytes=$UpgradeBytes;files=@($files)}
 [IO.File]::WriteAllText([IO.Path]::GetFullPath($Output),($manifest | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))

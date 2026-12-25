@@ -2,10 +2,30 @@
 #include <cstdio>
 #include "../../ReviewViews.h"
 #include "../../EditorFitChecks.h"
+#include "ProductionRender.h"
+#include "ProductionLiveCheck.h"
+#include "ApprovedCheck.h"
+#include "MetalCheck.h"
+#include "CrocellCheck.h"
 int checks() {
   ScopedJuceInitialiser_GUI gui;
   auto e = std::make_unique<Engine>();
   auto &p = *e;
+  if(SystemStats::getEnvironmentVariable("KKD_CROCELL_CHECK","")=="1")return checkCrocell(p);
+  if(SystemStats::getEnvironmentVariable("KKD_BANK_CHECK","")=="1")return checkBankSelection(p);
+  if(SystemStats::getEnvironmentVariable("KKD_METAL_CHECK","")=="1")return checkMetalShells(p);
+  auto metalRender=SystemStats::getEnvironmentVariable("KKD_METAL_RENDER","");
+  if(metalRender.isNotEmpty())
+    return renderProduction(p,File(SystemStats::getEnvironmentVariable("KKD_MIDI_DIR","")),File(metalRender));
+  // Existing checks compare the original Muldjord production renders.
+  p.lib->metalReady=false;
+  auto approved=SystemStats::getEnvironmentVariable("KKD_APPROVED_CHECK","");
+  if(approved.isNotEmpty())return checkApprovedProduction(p,File(approved));
+  auto live=SystemStats::getEnvironmentVariable("KKD_LIVE_CHECK","");
+  if(live.isNotEmpty())return checkProductionLive(p,File(live));
+  auto renderDir=SystemStats::getEnvironmentVariable("KKD_RENDER_DIR","");
+  if(renderDir.isNotEmpty())
+    return renderProduction(p,File(SystemStats::getEnvironmentVariable("KKD_MIDI_DIR","")),File(renderDir));
   if(SystemStats::getEnvironmentVariable("CROWN_FIT","")=="1")return EditorFit::run(p,1216,795);
   auto dir = File::getCurrentWorkingDirectory();
   int errors = 0;
@@ -25,7 +45,7 @@ int checks() {
     p.autoDoubleKick=false;
     for(int id:{0,1,2,4,5,7,9,10,11,12,13,14,15,16,17,18}){
       int key=MuldjordBank::note[id];
-      auto& pool=p.lib->full.notes[key];
+      auto& pool=p.bakedMode()?p.lib->baked[7].notes[key]:p.lib->full.notes[key];
       std::set<Sample*> reached;
       for(int vel=1;vel<=127;++vel){
         p.silence();
@@ -46,14 +66,14 @@ int checks() {
       auto* sample=p.voices[0].sample;
       if(id==19)source=sample==p.lib->splash[1][0][0].get();
       else if(id==3||id==6||id==8)source=sample==p.lib->s[id][4][0].get();
-      else for(auto& s:p.lib->full.notes[MuldjordBank::note[id]])source|=sample==s.get();
+      else for(auto& s:(p.bakedMode()?p.lib->baked[7].notes[MuldjordBank::note[id]]:p.lib->full.notes[MuldjordBank::note[id]]))source|=sample==s.get();
       check(p.map[keys[id]]==id && source && p.flash[id]>0,
             "MIDI source and feedback "+String(keys[id]));
       check(mappingView.locate(mappingView.centre(id))==id,"Artwork target "+String(id));
     }
     p.silence();p.message(MidiMessage::noteOn(10,112,(uint8)115));
     bool bell=false;
-    for(auto& s:p.lib->full.notes[55])bell|=p.voices[0].sample==s.get();
+    for(auto& s:(p.bakedMode()?p.lib->baked[7].notes[55]:p.lib->full.notes[55]))bell|=p.voices[0].sample==s.get();
     check(p.map[112]==47&&bell&&p.flash[12]>0&&p.flash[20]>0,"Left ride bell source");
     p.silence();p.message(MidiMessage::noteOn(10,55,(uint8)115));
     check(p.voices[0].sample==p.lib->splash[1][0][0].get()&&
@@ -78,7 +98,7 @@ int checks() {
         for(auto& take:p.lib->s[sounding])source|=sample==take[0].get();
       }else{
         int key=bell?55:MuldjordBank::note[sounding];
-        for(auto& take:p.lib->full.notes[key])source|=sample==take.get();
+        for(auto& take:(p.bakedMode()?p.lib->baked[7].notes[key]:p.lib->full.notes[key]))source|=sample==take.get();
       }
       return selection&&source&&p.flash[sounding]>0&&(!bell||p.flash[20]>0)
              &&audio.getMagnitude(0,512)>0;

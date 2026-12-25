@@ -1,5 +1,6 @@
 #pragma once
 #include <BinaryData.h>
+#include "../../Shared/HostedTextFocus.h"
 #include "../../Shared/ThemePalette.h"
 namespace Suite {
 using namespace juce;
@@ -27,7 +28,7 @@ inline void initialSize(AudioProcessorEditor& e,int w,int h,String product) {
     double remembered=pref(product).getSiblingFile("editor-scale-rc1.txt").loadFileAsString().getDoubleValue();
     if(remembered>=.24&&remembered<=2.)scale=display?jmin(remembered,display->userArea.getWidth()*.98/w,(display->userArea.getHeight()-55)*.98/h):remembered;
   }
-  e.setResizable(true,true);e.setResizeLimits(w/5,h/5,w*2,h*2);
+  e.setResizable(true,false);e.setResizeLimits(w/5,h/5,w*2,h*2);
   e.getConstrainer()->setFixedAspectRatio(double(w)/h);
   e.setSize(roundToInt(w*scale),roundToInt(h*scale));
 }
@@ -39,6 +40,7 @@ inline void storeSize(const Component& c,int w,String product){
 }
 template<class Surface,int W,int H> struct InstrumentFrame final:AudioProcessorEditor {
   Surface surface;
+  KksHostedText::Tracker textFocus{*this};
   String name;
   template<class P> InstrumentFrame(P& p,String n):AudioProcessorEditor(p),surface(p),name(n){
     setOpaque(true);addAndMakeVisible(surface);surface.setSize(W,H);

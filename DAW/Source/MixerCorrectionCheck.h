@@ -9,19 +9,19 @@ inline int factoryMasterCheck(const File& dir){
     bool empty=true;
     for(int row=0;row<8;++row)empty&=d.song.rowIndex(row)<0;
     for(auto& lane:d.song.lanes)if(lane.rack&&!lane.rack->slots.empty())empty=false;
-    check(empty&&d.song.masterSpace->slots.empty()&&d.song.guard.enabled&&d.song.guardRow()==8,label+" slots");
+    check(empty&&d.song.masterSpace->slots.empty()&&!d.song.guard.enabled&&d.song.guardRow()==-1,label+" slots");
     ImperialMaster final;final.setup(d.song.finalGuard(),48000);
-    check(d.song.guardBefore()==-1&&d.song.finalGuard().enabled&&final.delay>0,label+" final processing");
+    check(d.song.guardBefore()==-1&&!d.song.finalGuard().enabled&&final.delay==0,label+" no retired automatic limiter");
   };
   verify("Startup");
   d.install(false,File(),1);verify("New project");
   // Round-trip a deliberately non-default saved chain without applying factory defaults.
-  Song custom;custom.guard.enabled=true;custom.limiterRow=0;
+  Song custom;
   auto slot=std::make_shared<Slot>();slot->desc.name="Test insert";slot->desc.pluginFormatName="Test";
   slot->bypass=true;custom.masterSpace->slots.push_back(slot);custom.masterRows[slot->token]=2;
   auto file=dir.getChildFile("custom-chain.kks");Song loaded;
   bool restored=d.lib.save(custom,file)&&d.lib.load(file,loaded);
-  check(restored&&loaded.guardRow()==0&&loaded.guardBefore()==0&&loaded.masterSpace->slots.size()==1&&
+  check(restored&&loaded.guardRow()==-1&&loaded.guardBefore()==-1&&loaded.masterSpace->slots.size()==1&&
         loaded.masterRow(0)==2&&loaded.masterSpace->slots[0]->bypass,"Saved custom chain retains positions and bypass");
   dir.getChildFile("factory-master-check.txt").replaceWithText(report);
   return failed;
@@ -39,10 +39,10 @@ inline int mixerCorrectionCheck(const File& home){
   auto& w=d.windows[1];
   w.maxim=true;w.mini=false;w.fit();d.drawPage();
   check(d.expandedMixer(),"Maximized console layout");
-  check(d.song.guard.enabled&&d.song.guardRow()==8&&d.song.masterSpace->slots.empty()&&
+  check(!d.song.guard.enabled&&d.song.guardRow()==-1&&d.song.masterSpace->slots.empty()&&
         d.song.suite.engineerRow<0&&d.song.suite.studioRow<0&&!d.song.suite.engineerOn&&!d.song.suite.studioOn,
-        "Startup has only Imperial Limiter on Master");
-  check(d.song.guardBefore()==-1&&d.song.finalGuard().enabled,"Factory limiter runs after the master insert chain");
+        "Startup has no automatic Master limiter or inserts");
+  check(d.song.guardBefore()==-1&&!d.song.finalGuard().enabled,"Retired automatic limiter does not process the master chain");
   bool empty=true;for(auto& l:d.song.lanes)if(l.rack&&!l.rack->slots.empty())empty=false;
   check(empty,"Numbered startup insert chains are empty");
   XmlElement legacy("Song");MixRecall old;old.read(legacy);
@@ -98,10 +98,14 @@ inline int mixerCorrectionCheck(const File& home){
         "Beat cells retain width and pattern length during resizing");
   d.resetLayout();d.drawPage();
   auto ws=d.workspace.getLocalBounds();
-  check(std::abs(d.windows[2].normal.getWidth()-ws.getWidth()*.32)<3&&
+  check(d.windows[2].normal.getWidth()==jmin(ws.getWidth(),PatternEditor::rackWindowWidth(16,d.beat.rackWidth))&&
         std::abs(d.windows[2].normal.getHeight()-ws.getHeight()*.30)<3&&
         std::abs(d.windows[0].normal.getWidth()-ws.getWidth()*.63)<3&&
-        std::abs(d.windows[1].normal.getHeight()-ws.getHeight()*.50)<3,"Factory workspace proportions");
+        std::abs(d.windows[1].normal.getHeight()-ws.getHeight()*.50)<3,"Factory workspace proportions and compact Beat Rack");
+  auto width=d.windows[2].normal.getWidth();int length=d.beat.steps();
+  d.setSize(1600,900);d.drawPage();
+  check(d.windows[2].normal.getWidth()==jmin(d.workspace.getWidth(),PatternEditor::rackWindowWidth(16,d.beat.rackWidth))&&d.beat.steps()==length,
+        "Factory width remains compact after application resize");
   home.getChildFile("Mixer-correction-check.txt").replaceWithText(report);
   return failures;
 }

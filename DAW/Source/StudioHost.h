@@ -46,17 +46,17 @@ void restoreComparison(bool refresh=true){
 void closeAssistants(){
   studio.reset();otherStudio.reset();mixerPreview.reset();engine.compareLevel=1;
 }
-void openStudio(bool master,int slot=-1){
+void openStudio(bool master,int slot=-1,bool masterRack=false){
   if(master&&slot<0&&!song.suite.engineerApproved){
     message="Analyze and approve Crown Engineer changes before mastering.";return;
   }
   if(job||recording()||(!master&&song.lanes.empty())){message="Add music and stop recording before analysis";return;}
   if(patternMode)setMode(false);
   if(studio&&studio->master()!=master)std::swap(studio,otherStudio);
-  if(studio&&studio->insertSlot==slot&&!studio->stale&&
+  if(studio&&studio->insertSlot==slot&&studio->masterRackInsert==masterRack&&!studio->stale&&
       (slot<0||studio->index==chosen)&&studio->draftRevision==projectRevision){
     studio->openWindow();return;
   }
   if(studio){if(studio->work){studio->dismiss.onClick();return;}studio->detachPreview();}
-  studio=std::make_unique<Studio>(*this,master,slot);studio->openWindow();
+  studio=std::make_unique<Studio>(*this,master,slot,masterRack);studio->openWindow();
 }

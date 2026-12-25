@@ -93,9 +93,10 @@ struct CrownInsert final : AudioPluginInstance {
   }
   // Copy the rack and replace just this node so undo keeps the previous instance.
   static Song renderPlan(const Song& base,const Song& edit,int i,int slot,bool master,double sr){
-    Song s=base;auto& r=s.lanes[i].rack;
+    Song s=base;auto& r=i<0?s.masterSpace:s.lanes[i].rack;
     auto copy=std::make_shared<Rack>();copy->id=r->id;copy->split=r->split;copy->slots=r->slots;
-    auto fx=make(master,sr,Settings::extract(edit,i,master));
+    bool processorMaster=i<0?copy->slots[slot]->desc.name=="Crown Master":master;
+    auto fx=make(processorMaster,sr,Settings::extract(edit,i,master));
     fx->token=copy->slots[slot]->token;fx->bypass=copy->slots[slot]->bypass;
     copy->slots[slot]=fx;r=copy;
     return s;

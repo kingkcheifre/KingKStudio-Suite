@@ -6,9 +6,13 @@ struct InsertInput {
   inline static thread_local InsertInput* current=nullptr;
   std::function<void()> clicked;
   std::function<void(void*)> clickedWindow;
+  std::function<bool()> transport;
+  bool transportSpaceDown=false;
   std::function<bool()> selected;
   std::function<void(int)> step;
   void* hook=nullptr;
+  void* keyboardHook=nullptr;
+  bool routedSpaceDown=false;
   int remainder=0;
   void start();
   static bool containsWindow(void* parent,void* child);

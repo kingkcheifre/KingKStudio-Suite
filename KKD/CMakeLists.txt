@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(KingKDrums VERSION 1.0.4 LANGUAGES C CXX)
+project(KingKDrums VERSION 1.0.9 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 if(MSVC)
  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -13,6 +13,10 @@ juce_add_plugin(KingKDrums COMPANY_NAME "KingK Audio" BUNDLE_ID "com.kingkstudio
  FORMATS Standalone VST3 ICON_BIG "${CMAKE_CURRENT_SOURCE_DIR}/assets/KKD.png"
  IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE VST3_CATEGORIES Instrument Drum)
 juce_add_binary_data(Art SOURCES ../branding/Crown.png assets/kit.png assets/RussoOne.ttf assets/ChakraPetch.ttf)
+if(WIN32)
+  get_target_property(code_dir KingKDrums JUCE_GENERATED_SOURCES_DIRECTORY)
+  add_custom_command(OUTPUT "${code_dir}/KingKDrums_resources.rc" APPEND DEPENDS "${CMAKE_CURRENT_LIST_FILE}")
+endif()
 target_sources(KingKDrums PRIVATE src/Plugin.cpp)
 target_compile_definitions(KingKDrums PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_USE_FLAC=1 JUCE_USE_OGGVORBIS=1)
 target_link_libraries(KingKDrums PRIVATE Art juce::juce_audio_utils juce::juce_dsp PUBLIC juce::juce_recommended_config_flags)

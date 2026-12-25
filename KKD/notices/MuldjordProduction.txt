@@ -1,0 +1,10 @@
+MuldjordKit 3.0 by Lars Muldjord
+Drum samples provided by DrumGizmo.org
+https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit
+https://creativecommons.org/licenses/by/4.0/
+
+KingKDrums production stems adapt the original recordings with polarity
+adjustment, filtering, dynamics, saturation, phase-aligned reinforcement,
+source-fed ambience, stereo adjustment and gain. The original recordings
+remain available unchanged in MuldjordKit3. See its metal-license.txt and
+MuldjordKit3.txt for the original license and notices. No endorsement is implied.

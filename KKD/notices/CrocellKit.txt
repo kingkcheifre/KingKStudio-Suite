@@ -1,0 +1,15 @@
+CrocellKit 1.1 — attribution and license
+
+Sampled and engineered for DrumGizmo by Lars Muldjord. Drumkit setup and
+microphone placement by JBOSound (https://jbosound.com/) and Crocell
+(https://crocell.dk/). Original distribution and license information
+https://drumgizmo.org/wiki/doku.php?id=kits:crocellkit
+https://drumgizmo.org/kits/CrocellKit/CrocellKit1_1.zip
+
+Licensed under Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+https://creativecommons.org/licenses/by/4.0/legalcode
+
+KingKDrums reads the original multichannel recordings. Playback maps the
+original microphone channels to the mixer and applies the selected factory
+profile and user controls. The original recordings are unchanged.

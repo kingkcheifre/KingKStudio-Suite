@@ -35,6 +35,8 @@ struct MuldjordBank {
     return true;
   }
 };
+const StringArray crocellMicNames {"Ambience L","Ambience R","Hi-hat","Kick inside","Kick outside","OH L","OH R",
+                                  "Ride L","Ride R","Snare bottom","Snare top","Tom 1","Tom 2","Floor tom 1","Floor tom 2","OH center"};
 struct MicInput {
   float db=0, pan=0;
   bool mute=false, solo=false, invert=false;

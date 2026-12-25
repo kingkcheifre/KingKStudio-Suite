@@ -67,15 +67,13 @@ void bindProjectAudio(){
     if(op==8){showAudio(ref.lane);return;}
     if(op==3||op==4){remember();if(op==3)l.mute=!l.mute;else l.solo=!l.solo;changed();return;}
     if(op==5){
-      PopupMenu m;m.addItem(1,"0   Master",true,l.bus.isEmpty());
-      for(int n=1;n<=consoleCount();++n)m.addItem(n+1,"FX "+String(n),true,beat.projectRow(row).fx==n);
-      menu(m,[this,ref](int n){
-        if(!n||!isPositiveAndBelow(ref.lane,int(song.lanes.size())))return;
-        auto& l=song.lanes[ref.lane];int dest=channelAt(n-1)-1;
+      showChannelPicker(displayChannel(number(l.bus)),[w=SafePointer<Desk>(this),ref](int n){
+        if(!w||!isPositiveAndBelow(ref.lane,int(w->song.lanes.size())))return;
+        auto& l=w->song.lanes[ref.lane];int dest=w->channelAt(n)-1;
         if(dest==ref.lane)return;
-        if(dest>=0&&dest<int(song.lanes.size())){std::set<int> seen;if(reaches(dest,ref.lane,seen))return;}
-        remember();ensureStrips(dest+1);
-        l.bus=dest<0?String():song.lanes[dest].rack->id;changed();
+        if(dest>=0&&dest<int(w->song.lanes.size())){std::set<int> seen;if(w->reaches(dest,ref.lane,seen))return;}
+        w->remember();w->ensureStrips(dest+1);
+        l.bus=dest<0?String():w->song.lanes[dest].rack->id;w->changed();w->refreshPage();
       });
     }
   };

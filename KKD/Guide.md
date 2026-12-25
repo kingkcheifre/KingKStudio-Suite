@@ -1,4 +1,4 @@
-# KingKDrums 1.0.4 | KingKStudio Suite
+# KingKDrums 1.0.9 | KingKStudio Suite
 
 Close all hosts before upgrading. This uses the existing KingKDrums identity and standard Windows installation paths. Back up projects before saving in this revision. User kits and library preferences live outside the installation. Standalone Options selects audio and MIDI devices. VST3 uses host devices.
 

@@ -31,7 +31,7 @@ bool latencyChanged()const{
   if(masterDelay!=rackDelay())return true;
   for(auto& c:channels)if(!c->lane.printed){
     int latency=c->routedPitch?c->routedPitch->delay:0;
-    for(auto& slot:c->lane.rack->slots)if(!slot->bypass&&slot->plugin)latency+=slot->latency();
+    for(auto& slot:c->lane.rack->slots)if(activeSlot(slot,c->lane))latency+=slot->latency();
     if(latency!=c->time.own)return true;
   }
   return false;
@@ -42,7 +42,7 @@ void timing(){
     auto& c=*channels[i];auto& t=c.time;
     t.arrival=0;t.own=c.routedPitch?c.routedPitch->delay:0;t.total=0;
     if(!c.lane.printed)for(auto& slot:c.lane.rack->slots)
-      if(!slot->bypass&&slot->plugin)t.own+=slot->latency();
+      if(activeSlot(slot,c.lane))t.own+=slot->latency();
     for(auto& src:channels)if(src->bus==i||src->send==i)
       t.arrival=jmax(t.arrival,src->time.total);
     if(c.key>=0)t.arrival=jmax(t.arrival,channels[c.key]->time.total);
@@ -59,7 +59,7 @@ void timing(){
     if(c.key>=0){
       t.side.setup(t.arrival-channels[c.key]->time.total);
       t.sideStages.resize(c.lane.rack->slots.size());
-      int k=0;for(auto& slot:c.lane.rack->slots)if(!slot->bypass&&slot->plugin)
+      int k=0;for(auto& slot:c.lane.rack->slots)if(activeSlot(slot,c.lane))
         t.sideStages[k++].setup(jlimit(0,384000,slot->plugin->getLatencySamples()));
     }
   }

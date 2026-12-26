@@ -141,6 +141,10 @@ using namespace juce;
 #include "DeviceProbe.h"
 #include "RealtimeProfile.h"
 #include "RealtimeSession.h"
+#include "KKDInsertionCheck.h"
+#include "FXBypassCheck.h"
+#include "GuitarNullCheck.h"
+#include "ProjectSignalCheck.h"
   #include "ProjectRealtimeSession.h"
 struct StudioApp final : JUCEApplication {
     std::unique_ptr<RealtimeSession> realtimeSession;
@@ -1236,12 +1240,44 @@ struct StudioApp final : JUCEApplication {
         quit();
       });return;
     }
+    if(args=="--project-signal-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))&&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_RT_PROJECT",""))) {
+      kks::suiteProbe=true;launch(false);
+      Timer::callAfterDelay(1200,[this]{
+        File project(SystemStats::getEnvironmentVariable("KKS_RT_PROJECT",""));
+        setApplicationReturnValue(projectSignalCheck(window->frame->desk,project,kks::root()));quit();
+      });return;
+    }
+    if(args=="--guitar-null-check"&&SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"&&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))&&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_RT_PROJECT",""))){
+      kks::suiteProbe=true;launch(false);
+      Timer::callAfterDelay(1200,[this]{
+        File project(SystemStats::getEnvironmentVariable("KKS_RT_PROJECT",""));
+        setApplicationReturnValue(guitarNullCheck(project,kks::root()));quit();
+      });return;
+    }
+    if(args=="--fx-bypass-check" && SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1" &&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      kks::suiteProbe=true;launch(false);
+      Timer::callAfterDelay(1200,[this]{
+        setApplicationReturnValue(fxBypassCheck(window->frame->desk,kks::root()));quit();
+      });return;
+    }
+    if(args=="--kkd-insertion-check" && SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1" &&
+       File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
+      kks::suiteProbe=true;launch(false);
+      Timer::callAfterDelay(1200,[this]{
+        setApplicationReturnValue(kkdInsertionCheck(window->frame->desk,kks::root()));quit();
+      });return;
+    }
     if(args=="--workflow-routing-check" && SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1" &&
        File::isAbsolutePath(SystemStats::getEnvironmentVariable("KKS_DAW_TEST_HOME",""))){
-      launch(false);
+      kks::suiteProbe=true;launch(false);
       Timer::callAfterDelay(1200,[this]{
         auto& u=window->frame->desk;
-        auto dir=File::getCurrentWorkingDirectory();
+        auto dir=kks::root();
         auto log=dir.getChildFile("workflow-routing.txt");log.replaceWithText("");
         int failed=0;auto check=[&](bool ok,String text){failed+=!ok;log.appendText(String(ok?"PASS ":"FAIL ")+text+"\n");};
         u.install(false,{});u.ensureStrips(64);
@@ -1546,6 +1582,20 @@ struct StudioApp final : JUCEApplication {
       d.guide = false;
       d.browser = false;
       onlyCompressor=args=="--compressor-snapshot";editors(0);
+      return;
+    }
+    if(args.startsWith("--fx-live-check ")){
+      File dir(args.fromFirstOccurrenceOf("--fx-live-check ",false,false).trim().unquoted());
+      if(!dir.isDirectory()||!dir.getFullPathName().startsWithIgnoreCase("C:\\")){
+        setApplicationReturnValue(2);quit();return;
+      }
+      launch(true);
+      Timer::callAfterDelay(1800,[this,dir]{
+        if(!window||!window->frame)return;
+        auto& e=window->frame->desk.engine;
+        const ScopedLock lock(e.devices.getAudioCallbackLock());
+        e.liveBypassCapture.start(dir,e.sr);
+      });
       return;
     }
     if (args == "--host") {

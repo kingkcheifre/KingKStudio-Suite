@@ -274,6 +274,7 @@ struct Internal : Component {
   float defaultFraction=.78f;
   bool resizingSuiteFrame=false;
   bool scaledInstrument()const{return effect&&(effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKBass"||effect->desc.name=="KingKVox");}
+  bool fullSizeInstrument()const{return effect&&(effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKBass");}
   bool ownEditor()const{
     return effect&&(effect->desc.name=="KingKDrums"||effect->desc.name=="KingKGuitar"||effect->desc.name=="KingKBass"||effect->desc.name=="KingKVox");
   }
@@ -336,8 +337,9 @@ struct Internal : Component {
       preferredH = actual.getHeight();
       requestedScale = 0;
     }
-    double maxFactor = jmin((area.getWidth() * .94 - 4.) / preferredW,
-                            (area.getHeight() * .94 - frameTop()) / preferredH);
+    const double fitFraction = fullSizeInstrument() ? 1.0 : .94;
+    double maxFactor = jmin((area.getWidth() * fitFraction - 4.) / preferredW,
+                            (area.getHeight() * fitFraction - frameTop()) / preferredH);
     double scale =
         jmin(maxFactor, maxim ? maxFactor : (requestedScale > 0 ? double(requestedScale) : 1.));
     if (!ed->isResizable())
@@ -970,7 +972,7 @@ void openEditor(Insert fx) {
   if(fx->desc.isInstrument)w.focus=[this,fx]{
     for(auto& l:song.lanes)if(!l.rack->slots.empty()&&l.rack->slots.front()==fx){targetInstrument(l.rack->id);break;}
   };
-  w.defaultFraction=fx->desc.name=="KingKDrums"?1.f:w.scaledInstrument()?.96f:editorFraction;
+  w.defaultFraction=fx->desc.name=="KingKDrums"?1.f:w.fullSizeInstrument()?1.f:w.scaledInstrument()?.96f:editorFraction;
   w.chrome.bind(fx->desc.name,fx->plugin.get());
   w.chrome.description=fx->desc;
   w.chrome.scaleEditor=[safe=Component::SafePointer<Internal>(&w)](float scale){

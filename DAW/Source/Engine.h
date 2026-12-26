@@ -15,6 +15,7 @@
 #endif
 namespace kks {
 #include "MonitorRing.h"
+#include "LiveBypassCapture.h"
 struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   AudioDeviceManager devices;
   std::atomic<bool> outputReceived{false};
@@ -28,6 +29,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   }
   std::unique_ptr<StemWorkers> stemWorkers;
   MixGraph graph;
+  LiveBypassCapture liveBypassCapture;
   uint64 publishedGraph=0; // Message-thread publications, including temporary auditions.
   struct MeterFeed {
     struct Sample {float a,b,l,r,gr;};
@@ -162,6 +164,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
   ~Engine() override {
     devices.removeMidiInputDeviceCallback({}, this);
     devices.removeAudioCallback(this);
+    liveBypassCapture.finish();
     rec.reset();
     disk.stopThread(5000);
   }
@@ -689,6 +692,7 @@ struct Engine final : MidiInputCallback, AudioIODeviceCallback, RecordingState {
       if (no > 1 && out[1])
         out[1][i] = jlimit(-1.f, 1.f, r);
     }
+    liveBypassCapture.push(out,no,n,running);
     if (rec) {
       rec->remaining -= skip;
       countLeft = rec->remaining / sr;

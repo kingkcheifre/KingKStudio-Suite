@@ -7,6 +7,11 @@
 #include <NAM/slimmable.h>
 #include <array>
 #include <cmath>
+#include <cstring>
+#if defined(__AVX2__) || defined(_M_AVX2)
+#include <immintrin.h>
+#define KKG_VECTOR_RATE_BRIDGE 1
+#endif
 #ifdef KINGK_BASS
 static constexpr bool bassRig=true;
 #else
@@ -27,7 +32,12 @@ struct RateBridge
         {
             step = from / to;
             end = read = 0;
-            ring.assign(block + taps + 16, 0);
+            const int length = block + taps + 16;
+#ifdef KKG_VECTOR_RATE_BRIDGE
+            ring.assign(2 * length, 0);
+#else
+            ring.assign(length, 0);
+#endif
             table.resize(taps * phases);
             double cutoff = .94 * std::min(1., to / from);
             for (int j = 0; j < phases; j++)
@@ -44,12 +54,25 @@ struct RateBridge
                 }
                 for (int i = 0; i < taps; i++)
                     table[j * taps + i] /= float(total);
+#ifdef KKG_VECTOR_RATE_BRIDGE
+                std::reverse(table.begin() + j * taps, table.begin() + (j + 1) * taps);
+#endif
             }
         }
         void push(const float *p, int n)
         {
+#ifdef KKG_VECTOR_RATE_BRIDGE
+            const size_t length = ring.size() / 2;
+            size_t at = size_t(end % length);
+            end += n;
+            for (int i = 0; i < n; ++i) {
+                ring[at] = ring[at + length] = p[i];
+                if (++at == length) at = 0;
+            }
+#else
             for (int i = 0; i < n; i++)
                 ring[size_t(end++) % ring.size()] = p[i];
+#endif
         }
         float pop()
         {
@@ -57,6 +80,21 @@ struct RateBridge
             auto idx = (long long)t;
             int phase = juce::jlimit(0, phases - 1, int((t - idx) * phases));
             auto *h = table.data() + phase * taps;
+#ifdef KKG_VECTOR_RATE_BRIDGE
+            const size_t length = ring.size() / 2;
+            const float* x = ring.data() + size_t(idx % length) + length - (taps - 1);
+            auto a = _mm256_mul_ps(_mm256_loadu_ps(x), _mm256_loadu_ps(h));
+            auto b = _mm256_mul_ps(_mm256_loadu_ps(x+8), _mm256_loadu_ps(h+8));
+            auto c = _mm256_mul_ps(_mm256_loadu_ps(x+16), _mm256_loadu_ps(h+16));
+            a = _mm256_fmadd_ps(_mm256_loadu_ps(x+24), _mm256_loadu_ps(h+24), a);
+            b = _mm256_fmadd_ps(_mm256_loadu_ps(x+32), _mm256_loadu_ps(h+32), b);
+            c = _mm256_fmadd_ps(_mm256_loadu_ps(x+40), _mm256_loadu_ps(h+40), c);
+            auto sum = _mm256_add_ps(_mm256_add_ps(a,b),c);
+            auto lo = _mm_add_ps(_mm256_castps256_ps128(sum),_mm256_extractf128_ps(sum,1));
+            lo = _mm_add_ps(lo,_mm_movehl_ps(lo,lo));
+            lo = _mm_add_ss(lo,_mm_shuffle_ps(lo,lo,1));
+            return _mm_cvtss_f32(lo);
+#else
             int at = int(idx % ring.size());
             float y = 0;
             for (int i = 0; i < taps; i++)
@@ -66,6 +104,7 @@ struct RateBridge
                     at = int(ring.size()) - 1;
             }
             return y;
+#endif
         }
     };
     Filter input, output;
@@ -570,6 +609,7 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
     using StereoModel = std::array<std::unique_ptr<nam::DSP>, 2>;
     std::array<StereoModel, 3> bank;
     std::array<RateBridge, 2> bridge;
+    bool historyShared[3]{};
     int stages = 0, active = -1, previous = -1, fade = 0;
     std::atomic<int> stageView{-1};
     double nativeRate = 48000;
@@ -585,6 +625,9 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
             for (auto &m : pair)
                 if (m)
                     m->Reset(nativeRate, capacity);
+        for (int i=0;i<3;++i)
+            historyShared[i]=bank[i][0]&&bank[i][1]&&bank[i][0]->SupportsHistoryCopy()
+                &&bank[i][1]->SupportsHistoryCopy();
         conversionDelay = nativeRate == rate ? 0 : juce::roundToInt(24 * (1 + rate / nativeRate));
 #ifdef KINGK_BASS
         for(auto& line:bassUnit.namLine)line.assign(juce::jmax(1,conversionDelay),0.f);
@@ -1369,31 +1412,52 @@ class Processor final : public juce::AudioProcessor, private juce::AsyncUpdater
             stageView = active;
             float driveDB = (gain - .5f) * (stages > 1 ? 23.f : 42.f);
             b.applyGain(juce::Decibels::decibelsToGain(driveDB));
-            int frames = 0;
-            for (int c = 0; c < b.getNumChannels(); ++c)
-            {
-                auto *x = b.getWritePointer(c);
-                auto &path = bridge[c];
-                frames = path.convert(x, b.getNumSamples());
+            int frames = bridge[0].convert(b.getReadPointer(0), b.getNumSamples());
+            bool stereo=b.getNumChannels()>1;
+            if (stereo) {
+                int rightFrames=bridge[1].convert(b.getReadPointer(1),b.getNumSamples());
+                jassert(frames==rightFrames);
+                // A shared history is valid only while every input to this
+                // stage has matched. Transfer it before the first divergence.
+                bool equal=frames==rightFrames && std::memcmp(bridge[0].in.data(),
+                    bridge[1].in.data(),size_t(frames)*sizeof(float))==0;
+                auto separate=[&](int index) {
+                    if(historyShared[index]&&!equal) {
+                        bool copied=bank[index][1]->CopyHistoryFrom(*bank[index][0]);
+                        jassert(copied);
+                        historyShared[index]=false;
+                    }
+                };
+                separate(active);
+                if(fade>0)separate(previous);
+            }
                 static constexpr float gainMatch[12][3] = {
                     {1.000f, 1.000f, 1.000f}, {12.000f, 2.400f, 1.000f}, {4.000f, 0.990f, 1.000f},
                     {0.970f, 1.000f, 0.720f}, {1.000f, 1.000f, 1.000f},  {1.000f, 1.000f, 1.000f},
                     {1.450f, 1.000f, 1.000f}, {6.000f, 1.850f, 1.000f},  {1.000f, 0.800f, 1.000f},
                     {1.000f, 0.570f, 0.320f}, {1.000f, 1.000f, 0.810f},  {1.650f, 1.000f, 0.700f}};
-                auto process = [&](int index, float *y) {
-                    auto *input = path.in.data();
-                    if (frames > 0)
-                    {
-                        auto *ptr = y;
-                        bank[index][c]->process(&input, &ptr, frames);
-                        if (stages > 1)
-                            juce::FloatVectorOperations::multiply(y, gainMatch[a][index], frames);
+                auto process = [&](int index, bool prior) {
+                    for(int c=0;c<(stereo?2:1);++c) {
+                        auto& path=bridge[c];
+                        float* y=prior?path.prior.data():path.out.data();
+                        if(frames<=0)continue;
+                        if(c==1&&historyShared[index]) {
+                            auto* source=prior?bridge[0].prior.data():bridge[0].out.data();
+                            std::copy_n(source,frames,y);
+                        } else {
+                            auto* input=path.in.data();
+                            auto* ptr=y;
+                            bank[index][c]->process(&input,&ptr,frames);
+                            if(stages>1)juce::FloatVectorOperations::multiply(y,gainMatch[a][index],frames);
+                        }
                     }
                 };
-                process(active, path.out.data());
-                if (fade > 0)
-                {
-                    process(previous, path.prior.data());
+                process(active,false);
+                if(fade>0)process(previous,true);
+            for (int c = 0; c < b.getNumChannels(); ++c) {
+                auto* x=b.getWritePointer(c);
+                auto& path=bridge[c];
+                if (fade > 0) {
                     for (int i = 0; i < std::min(fade, frames); i++)
                         path.out[i] += (path.prior[i] - path.out[i]) * float(fade - i) / 480;
                 }

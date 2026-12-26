@@ -318,7 +318,7 @@ internal static class VerificationHost {
    string request=reader.ReadLine();if(request==null)return;
    string[] tokens=request.Split(' ');if(tokens.Length<2||tokens[0]!="GET")return;
    string name=Uri.UnescapeDataString(tokens[1].TrimStart('/'));
-   if(Path.GetFileName(name)!=name||!(name.StartsWith("KingKStudio-3.0.11-Core-Setup",StringComparison.Ordinal)||name.StartsWith("KingKStudio-Factory-Muldjord-1.0.0-Setup",StringComparison.Ordinal)))return;
+   if(Path.GetFileName(name)!=name||!(name.StartsWith("KingKStudio-3.0.12-Core-Setup",StringComparison.Ordinal)||name.StartsWith("KingKStudio-Factory-Muldjord-1.0.0-Setup",StringComparison.Ordinal)))return;
    string line;long offset=0;
    while(!String.IsNullOrEmpty(line=reader.ReadLine()))
     if(line.StartsWith("Range: bytes=",StringComparison.OrdinalIgnoreCase))Int64.TryParse(line.Substring(13).Trim().TrimEnd('-'),out offset);

@@ -12,6 +12,8 @@ struct ProjectRealtimeSession final : Timer {
   int phase=0,driverStart=-1,aggregateStart=0,step=-1;
   double duration=0,phaseStart=0,originalEnd=0,originalLoopIn=0;
   bool originalLoop=false;
+  bool gateFailed=false;
+  double sampleSeconds=0;
   ProjectRealtimeSession(kks::Desk& d,File f,std::function<void(int)> done)
     :desk(d),engine(d.engine),log(f),finished(std::move(done)){}
   void write(const String& s){log.appendText(s);}
@@ -29,6 +31,7 @@ struct ProjectRealtimeSession final : Timer {
   }
   void start(){
     log.replaceWithText("KingKStudio real project profile\n");
+    sampleSeconds=jlimit(0.,120.,SystemStats::getEnvironmentVariable("KKS_RT_SAMPLE_SECONDS","0").getDoubleValue());
     File f(SystemStats::getEnvironmentVariable("KKS_RT_PROJECT",""));
     if(!f.existsAsFile()){write("Missing fixture\n");finished(1);return;}
     auto& dm=engine.devices;
@@ -48,8 +51,17 @@ struct ProjectRealtimeSession final : Timer {
       break;
     }
     if(!matched){write("Required ASIO device unavailable\n");finished(2);return;}
+    auto opened=Time::getMillisecondCounterHiRes();
     desk.install(false,f);
+    auto firstMs=Time::getMillisecondCounterHiRes()-opened;
+    write("first "+desk.loadTrace+"\n");
     if(desk.session!=f){write("Project load failed: "+desk.message+"\n");finished(1);return;}
+    opened=Time::getMillisecondCounterHiRes();desk.install(false,f);
+    auto warmMs=Time::getMillisecondCounterHiRes()-opened;
+    write("warm "+desk.loadTrace+"\n");
+    write("first_open_ms="+String(firstMs,2)+" warm_open_ms="+String(warmMs,2)+
+      " (first open does not flush OS file cache)\n");
+    gateFailed=firstMs>=10000||warmMs>=5000||desk.session!=f;
     int missing=0,plugins=0;
     for(auto& l:desk.song.lanes){
       if(l.file!=File()&&!l.data)++missing;
@@ -72,16 +84,18 @@ struct ProjectRealtimeSession final : Timer {
     driverStart=dev?dev->getXRunCount():-1;aggregateStart=dm.getXRunCount();
     dm.removeAudioCallback(&engine);
     kks::rtStages.store(stages.get());kks::stemStats.store(workers.get());
-    dm.addAudioCallback(probe.get());engine.seek(0);engine.play(true);
+    dm.addAudioCallback(probe.get());engine.seek(sampleSeconds>0?duration*.35:0);engine.play(true);
     phaseStart=Time::getMillisecondCounterHiRes();step=-1;startTimer(100);
     write(phase==0?"BEGIN full playback\n":"BEGIN interaction playback\n");
   }
   void timerCallback() override{
     auto ms=Time::getMillisecondCounterHiRes()-phaseStart;
     if(phase==0){
+      if(sampleSeconds>0&&ms>=sampleSeconds*1000){gateFailed=true;write("Diagnostic sample ended; full gate not run\n");endPhase();return;}
       if(!engine.playing.load()&&ms>1000){endPhase();return;}
       if(ms>(duration+45)*1000){write("Full playback timed out\n");endPhase(true);return;}
     }else{
+      if(sampleSeconds>0&&ms>=10000){write("Diagnostic interaction sample ended\n");endPhase();return;}
       int action=int(ms/5000);
       if(action!=step){
         step=action;
@@ -117,6 +131,7 @@ struct ProjectRealtimeSession final : Timer {
     auto* dev=dm.getCurrentAudioDevice();int xr=dev?dev->getXRunCount():-1;
     int aggregate=dm.getXRunCount()-aggregateStart;
     String report=(phase==0?"FULL ":"INTERACTION ")+probe->report();
+    gateFailed|=!probe->utilization().pass||aggregate!=0||(driverStart>=0&&xr>=0&&xr-driverStart!=0);
     report+="driver_xrun_delta="+String(driverStart>=0&&xr>=0?xr-driverStart:-1)+
       " aggregate_delta="+String(aggregate)+"\n";
     const char* labels[]={"stem","plugin","mixer","master"};
@@ -137,6 +152,6 @@ struct ProjectRealtimeSession final : Timer {
     engine.play(false);dm.addAudioCallback(&engine);
     if(failed){finished(1);return;}
     if(phase++==0){Timer::callAfterDelay(300,[this]{beginPhase();});return;}
-    finished(0);
+    finished(gateFailed?1:0);
   }
 };

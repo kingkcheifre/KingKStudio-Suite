@@ -1506,7 +1506,10 @@ bool freeDrumStrip(int i)const{
   if(!isPositiveAndBelow(i,512)||i==chosen)return false;
   if(i>=int(song.lanes.size()))return true;
   const auto& l=song.lanes[i];
-  if(!vacant(i)||l.file!=File()||l.printPath!=File()||l.compression||l.ramp||
+  for(auto pat:song.patterns)for(auto c:pat.getChildWithName("Channels"))
+    for(auto key:{"instrument","dest","sourceStrip","output","routeTarget"})
+      if(c[key].toString()==l.rack->id)return false;
+  if(!vacant(i)||l.fxBypass||l.file!=File()||l.printPath!=File()||l.compression||l.ramp||
      l.comp.v!=Comp{}.v||song.suite.moves.count(l.rack->id))return false;
   // Also protect configured native processing, even when bypassed.
   XmlElement current("Strip"),defaults("Strip");
@@ -1528,151 +1531,95 @@ int drumParentDestination()const{
   for(int i=0;i<512;++i)if(freeDrumStrip(i))return i;
   return -1;
 }
-std::vector<int> drumBlock()const{
+// Insert into the visible mixer order while retaining every existing rack ID.
+// Only unreferenced, unconfigured placeholders may be reused for the new returns.
+std::vector<int> drumBlock() const {
   const int parent=drumParentDestination();
   if(parent<0)return {};
   auto layout=mixerLayout(true);
-  int start=int(layout.size());
+  const int originalSize=int(layout.size());
+  for(int pos=originalSize;pos<64;++pos){
+    int raw=mixerIndexAt(pos,mixerLayout(true));
+    if(!isPositiveAndBelow(raw,512))return {};
+    layout.push_back(raw);
+  }
   auto it=std::find(layout.begin(),layout.end(),parent);
-  if(it!=layout.end())start=int(it-layout.begin())+1;
-  std::vector<int> targets;
-  for(int j=0;j<512&&targets.size()<12;++j){
-    int pos=(start+j)%512;
-    int index=mixerIndexAt(pos,layout);
-    if(index==parent||!freeDrumStrip(index))continue;
-    targets.push_back(index);
+  if(it==layout.end())return {};
+  int position=int(it-layout.begin());
+  if(position+12>=64)return {};
+  int lastOccupied=position;
+  for(int pos=position+1;pos<64;++pos)
+    if(!freeDrumStrip(layout[pos]))lastOccupied=pos;
+  std::vector<int> result;
+  if(lastOccupied+12<64){
+    for(int pos=lastOccupied+1;pos<=lastOccupied+12;++pos)result.push_back(layout[pos]);
+  }else{
+    for(int pos=63;pos>position&&result.size()<12;--pos)
+      if(freeDrumStrip(layout[pos]))result.push_back(layout[pos]);
+    std::reverse(result.begin(),result.end());
   }
-  return targets.size()==12?targets:std::vector<int>{};
+  return result.size()==12?result:std::vector<int>{};
 }
-bool drumTarget(int i)const{
-  if(!isPositiveAndBelow(i,512)||i==chosen)return false;
-  if(i>=int(song.lanes.size()))return i<512;
-  auto& l=song.lanes[i];
-  return vacant(i)||(genericStrip(i)&&!owners(i)&&!l.data&&!l.sound.valid()&&!l.rack->split&&
-    l.bus.isEmpty()&&l.send.isEmpty()&&l.parent.isEmpty()&&l.pattern.isEmpty()&&engine.armed!=i&&
-    std::none_of(l.rack->slots.begin(),l.rack->slots.end(),[](auto& s){return s->desc.isInstrument;}));
-}
-struct DrumRoutes : Component {
-  ComboBox boxes[12];
-  Label labels[12];
-  Label hint;
-  TextButton confirm{"Confirm"},cancel{"Cancel"};
-  DrumRoutes(Desk& desk,Insert fx){
-    setSize(526,302);
-    StringArray names;
-    const auto defaults=desk.drumBlock();
-    std::vector<int> eligible;
-    for(int i=0;i<jmin(512,int(desk.song.lanes.size())+12);++i)
-      if(i!=desk.drumParentDestination()&&desk.freeDrumStrip(i)){
-        names.add("Insert "+String(i+1)+(i<int(desk.song.lanes.size())&&!desk.song.lanes[i].rack->slots.empty()?" + FX":""));
-        eligible.push_back(i);
-      }
-    for(int j=0;j<12;++j){
-      int x=6+260*(j/6),y=8+36*(j%6);
-      auto& box=boxes[j];auto& label=labels[j];
-      addAndMakeVisible(label);addAndMakeVisible(box);
-      label.setBounds(x,y,116,28);box.setBounds(x+116,y,136,28);
-      label.setText(fx->plugin->getBus(false,j+1)->getName(),dontSendNotification);
-      for(int k=0;k<names.size();++k)box.addItem(names[k],eligible[k]+1);
-      if(defaults.size()==12)box.setSelectedId(defaults[j]+1,dontSendNotification);
-      box.onChange=[this]{validate();};
-    }
-    addAndMakeVisible(hint);hint.setBounds(6,225,512,30);
-    addAndMakeVisible(confirm);addAndMakeVisible(cancel);
-    confirm.setBounds(282,264,110,30);cancel.setBounds(400,264,116,30);
-    validate();
-
-    cancel.onClick=[this]{if(auto* box=findParentComponentOfClass<CallOutBox>())box->dismiss();};
-    confirm.onClick=[this,owner=SafePointer<Desk>(&desk),fx]{
-      if(!owner||!owner->projectLoaded()||owner->job||owner->recording()||owner->lane().rack->slots.empty()||
-         owner->lane().rack->slots.front()!=fx)return;
-      std::vector<int> targets;
-      for(auto& box:boxes){
-        int id=box.getSelectedId()-1;
-        if(id<0||!owner->freeDrumStrip(id)){hint.setText("Routing changed. Reopen to refresh.",dontSendNotification);return;}
-        targets.push_back(id);
-      }
-      if(auto* box=findParentComponentOfClass<CallOutBox>())box->dismiss();
-      owner->splitDrums(targets);
-    };
-  }
-  void validate(){
-    std::set<int> ids;for(auto& box:boxes)if(box.getSelectedId())ids.insert(box.getSelectedId());
-    confirm.setEnabled(ids.size()==12);
-    hint.setText(ids.size()==12?"KKD / 12 returns through the original drum bus. Existing FX stay in place.":"Choose a different insert for every output.",dontSendNotification);
-  }
-};
-void chooseDrumOutputs(){
-  if(!projectLoaded()||lane().rack->slots.empty()||lane().rack->split||recording()||job)return;
-  auto f=lane().rack->slots.front();
-  if(!f->plugin||f->desc.name!="KingKDrums"||f->plugin->getBusCount(false)!=13){
+void chooseDrumOutputs(){splitDrums();}
+void splitDrums(){
+  if(!projectLoaded()||recording()||job||lane().rack->slots.empty())return;
+  if(lane().rack->split){message="This kit already has mixer returns.";return;}
+  auto original=lane().rack->slots.front();
+  if(!original->plugin||original->desc.name!="KingKDrums"||original->plugin->getBusCount(false)!=13){
     message="Select a compatible KingKDrums instrument.";return;
   }
-
-  if(drumBlock().size()!=12){message="KKD needs twelve free mixer channels and a stereo destination.";return;}
-  CallOutBox::launchAsynchronously(std::make_unique<DrumRoutes>(*this,f),getScreenBounds().withSizeKeepingCentre(1,1),nullptr);
-}
-void splitDrums(std::vector<int> targets={}) {
-  if (!projectLoaded() || lane().rack->split || lane().rack->slots.empty())
-    return;
   for(auto& t:song.lanes)if(t.kind=="return"&&t.parent==lane().rack->id){
     message="This kit already has mixer returns.";return;
   }
-  if(targets.empty()){
-    targets=drumBlock();
-    if(targets.size()!=12){message="KKD needs twelve free mixer channels and a stereo destination.";return;}
+  auto targets=drumBlock();
+  if(targets.size()!=12){message="Cannot insert 12 drum channels after the main bus within the 64-channel mixer.";return;}
+  const int parent=drumParentDestination();
+  auto oldLayout=mixerLayout(true);
+  if(std::find(oldLayout.begin(),oldLayout.end(),parent)==oldLayout.end()){
+    message="The kit has no valid main mixer destination.";return;
   }
-  if(targets.size()!=12||std::set<int>(targets.begin(),targets.end()).size()!=12||
-     !std::all_of(targets.begin(),targets.end(),[this](int i){return freeDrumStrip(i);})){
-    message="Routing changed. Choose twelve available inserts.";return;
-  }
-  const int parentDestination=drumParentDestination();
-  if(parentDestination<0||std::find(targets.begin(),targets.end(),parentDestination)!=targets.end()){
-    message="Choose a separate stereo destination for the kit.";return;
-  }
-  remember();
-  forkRack();
-  auto rack = lane().rack;
-  auto &s = rack->slots;
   engine.suspend();
-  auto f = s.front();
-  if (f->plugin && f->split()) {
-    ensureStrips(parentDestination+1);
-    if(lane().hiddenInstrument&&lane().bus.isEmpty()){
-      lane().bus=song.lanes[parentDestination].rack->id;
-      for(auto pat:song.patterns)for(auto c:pat.getChildWithName("Channels"))
-        if(c["instrument"].toString()==rack->id)c.setProperty("output",lane().bus,nullptr);
-    }
-    rack->split = true;
-    // Keep the instrument lane and its existing mixer assignment unchanged.
-    ensureStrips(*std::max_element(targets.begin(),targets.end())+1);
-    for (int j = 1; j < f->plugin->getBusCount(false); j++) {
-      Lane t;
-      t.name = f->kit04
-                   ? StringArray{"Master",     "Kick",    "Snare",     "Toms", "Hi-Hat",
-                                 "Crashes",    "Room",    "Overheads", "Ride", "China + Splash",
-                                 "Percussion", "Group A", "Group B"}[j]
-                   : StringArray{"Main",   "Kick R",  "Kick L",  "Snare", "Hats", "Rack 1", "Rack 2",
-                                 "Rack 3", "Floor 1", "Floor 2", "Crash", "Ride", "China"}[j];
-      t.kind = "return";
-      t.parent = rack->id;
-      if(f->desc.name=="KingKDrums")t.bus=t.parent;
-      t.pair = j;
-      auto& dst=song.lanes[targets[j-1]];
-      dst.kind=t.kind;dst.name=t.name;dst.parent=t.parent;dst.pair=j;dst.bus=t.bus;
-    }
-  } else
-    message = "Select a compatible KingKDrums instrument.";
-  if (f->plugin)
-    f->plugin->prepareToPlay(engine.sr, 512);
-  changed();
-  engine.resume();
-  if(rack->split){
-    bankStart=mixerPosition(targets.front());
-    message="KKD / 12 separate mixer returns";
+  // Split a separate instance so undo retains the original plug-in state.
+  original->save();
+  auto split=std::make_shared<Slot>();
+  split->desc=original->desc;split->state=original->state;split->token=original->token;
+  split->controller=original->controller;split->midiBindings=original->midiBindings;
+  split->rigTriggers=original->rigTriggers;split->windowState=original->windowState;
+  split->bypass=original->bypass;split->trimDb=original->trimDb.load();
+  split->previousTrim=original->previousTrim;
+  if(!split->load(engine.sr)||!split->split()){
+    engine.resume();message="Could not prepare KKD split outputs. Project unchanged.";return;
   }
+  remember();closeEditors();forkRack();
+  auto rack=lane().rack;
+  rack->slots.front()=split;rack->split=true;
+  ensureStrips(jmax(parent,*std::max_element(targets.begin(),targets.end()))+1);
+  // Reuse vacant IDs and preserve all existing routing references.
+  auto layout=mixerLayout(true);
+  for(int target:targets)std::erase(layout,target);
+  auto mainIt=std::find(layout.begin(),layout.end(),parent);
+  layout.insert(mainIt+1,targets.begin(),targets.end());
+  if(lane().hiddenInstrument&&lane().bus.isEmpty()){
+    lane().bus=song.lanes[parent].rack->id;
+    for(auto pat:song.patterns)for(auto c:pat.getChildWithName("Channels"))
+      if(c["instrument"].toString()==rack->id)c.setProperty("output",lane().bus,nullptr);
+  }
+  for(int j=1;j<=12;++j){
+    auto& dst=song.lanes[targets[j-1]];
+    dst.kind="return";
+    dst.name=split->kit04
+      ?StringArray{"Master","Kick","Snare","Toms","Hi-Hat","Crashes","Room","Overheads","Ride","China + Splash","Percussion","Group A","Group B"}[j]
+      :StringArray{"Main","Kick R","Kick L","Snare","Hats","Rack 1","Rack 2","Rack 3","Floor 1","Floor 2","Crash","Ride","China"}[j];
+    dst.autoLabel.clear();dst.parent=rack->id;dst.bus=rack->id;dst.pair=j;
+  }
+  song.mixerOrder.clear();
+  for(int raw:layout)song.mixerOrder.add(song.lanes[raw].rack->id);
+  changed();engine.resume();
+  bankStart=mixerPosition(targets.front());
+  message="KKD / 12 channels inserted after the main bus";
   openView(1);
 }
+
 
 int selectedRow = 0;
 int mediaAt(int rowNumber, double at) const {

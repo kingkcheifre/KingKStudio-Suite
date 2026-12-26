@@ -7,7 +7,9 @@ struct CrownTone {
     int hold[2]{};
     void prepare(double sr){
         for(auto& v:smoothed)v=1.f;
-        analyser={};for(auto& v:measured)v=0;for(auto& row:filter)row[0]=row[1]=0;
+        analyser={};analyser.prepare(sr);matchRate=sr;
+        matchSlew=float(-std::expm1(-1./(.008*sr)));
+        for(auto& v:measured)v=0;for(auto& row:filter)row[0]=row[1]=0;
         line.setSize(2,int(sr*.08)+64);line.clear();head=0;phase=0;mix=0;ratio=1;
         for(int c=0;c<2;++c){std::fill_n(aa[c],4,0.f);body[c]=reso[c]=env[c]=low[c]=0;gate[c]=1;hold[c]=0;}
     }
@@ -74,18 +76,24 @@ struct CrownTone {
     } analyser;
     std::atomic<float> measured[5]{};
     float smoothed[5]{1,1,1,1,1};
+    double matchRate=0;
+    float matchSlew=0;
     void match(juce::AudioBuffer<float>& b,double sr,float amount,const float* curve,float lower,float upper,float limit,float soften){
         float gains[5];
         float bands[]={80,320,1280,5120,14000};
         bool active=false;
-        const float slew=float(-std::expm1(-1./(.008*sr)));
+        if(matchRate!=sr){
+            analyser.prepare(sr);matchRate=sr;
+            matchSlew=float(-std::expm1(-1./(.008*sr)));
+        }
+        const float slew=matchSlew;
         for(int i=0;i<5;++i){
           float mean=(curve[juce::jmax(0,i-1)]+2*curve[i]+curve[juce::jmin(4,i+1)])*.25f;
           float delta=curve[i]+soften*(mean-curve[i]);
           gains[i]=(bands[i]<lower||bands[i]>upper)?1.f:juce::Decibels::decibelsToGain(juce::jlimit(-limit,limit,delta)*amount);
           active|=gains[i]!=1.f||smoothed[i]!=1.f;
         }
-        analyser.prepare(sr);analyser.reset();
+        analyser.reset();
         for(int i=0;i<b.getNumSamples();i++){
             if(active)for(int j=0;j<5;++j){
               float diff=gains[j]-smoothed[j];

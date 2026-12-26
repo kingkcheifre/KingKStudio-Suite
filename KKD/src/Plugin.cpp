@@ -104,17 +104,24 @@ File home() {
       .getChildFile("KingKStudio/KingKDrums");
 }
 File root() {
-  auto installed = File::getSpecialLocation(File::commonApplicationDataDirectory)
-                       .getChildFile("KingKStudio/KingKDrums/Factory");
-  auto f = File::getCurrentWorkingDirectory().getChildFile("bank");
-  if (f.getChildFile("manifest.json").existsAsFile())
-    return f;
-  auto local = File::getSpecialLocation(File::currentApplicationFile).getParentDirectory();
-  for (int i = 0; i < 5; ++i, local = local.getParentDirectory()) {
-    auto bank = local.getChildFile("PrivateRC1Bank");
+  // Resolve the factory library relative to the host as well as the plug-in.
+  // Hosts may change the process working directory during VST3 discovery.
+  auto cwd = File::getCurrentWorkingDirectory().getChildFile("bank");
+  if (cwd.getChildFile("manifest.json").existsAsFile()) return cwd;
+  for (auto location : {File::hostApplicationPath, File::currentApplicationFile}) {
+    auto dir = File::getSpecialLocation(location).getParentDirectory();
+    for (int i = 0; i < 8 && dir != File(); ++i, dir = dir.getParentDirectory()) {
+      auto bank = dir.getChildFile("PrivateRC1Bank");
+      if (bank.getChildFile("manifest.json").existsAsFile()) return bank;
+    }
+  }
+  auto local = SystemStats::getEnvironmentVariable("LOCALAPPDATA", "");
+  if (File::isAbsolutePath(local)) {
+    auto bank = File(local).getChildFile("KingKStudio/Suite2/PrivateRC1Bank");
     if (bank.getChildFile("manifest.json").existsAsFile()) return bank;
   }
-  return installed;
+  return File::getSpecialLocation(File::commonApplicationDataDirectory)
+           .getChildFile("KingKStudio/KingKDrums/Factory");
 }
 #include "Muldjord.h"
 #include "BakedBank.h"

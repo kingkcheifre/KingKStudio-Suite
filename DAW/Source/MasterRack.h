@@ -71,7 +71,50 @@ struct GuardEditor final:Component,Timer {
     x.setAttribute("legacyRelease",g.release);g.imperialState=x.toString();
     owner->changed();
   }
-};void powerInsert(Insert f){
+};void toggleMixerFx(int channel){
+  if(job||recording()||channel < -1||channel>=consoleCount())return;
+  remember();
+  if(channel>=int(song.lanes.size()))touchStrip(channel);
+  if(channel>=int(song.lanes.size()))return;
+  bool bypass;
+  if(channel<0)bypass=song.masterFxBypass=!song.masterFxBypass;
+  else bypass=song.lanes[channel].fxBypass=!song.lanes[channel].fxBypass;
+
+  // Change only the chain gate in the live graph. Rebuilding the graph here
+  // replaces playback state while the transport is running. Insert power
+  // flags remain untouched, so disengaging B restores the exact insert states.
+  bool applied=false;
+  {
+    const ScopedLock lock(engine.devices.getAudioCallbackLock());
+    auto& graph=engine.graph;
+    engine.liveBypassCapture.mark(channel,bypass);
+    if(channel<0){
+      graph.masterFxBypass=bypass;
+      int guard=(graph.globalFxBypass||bypass)?-1:song.guardBefore();
+      if(guard!=graph.guardIndex)graph.setupGuard(song,engine.sr);
+      applied=true;
+    }else{
+      const auto& id=song.lanes[channel].rack->id;
+      for(auto& c:graph.channels)if(c->lane.rack->id==id){
+        c->lane.fxBypass=bypass;applied=true;break;
+      }
+    }
+    if(applied&&graph.latencyChanged())graph.timing();
+  }
+  if(!applied)changed(); // A newly created strip is not in the graph yet.
+  else{
+    song.suite.engineerApproved=false;
+    ++projectRevision;dirty=true;
+    publishedSource=transportSource();
+    repaint();
+  }
+  refreshPage();
+}
+void toggleGlobalFx(){
+  if(job||recording())return;
+  remember();song.globalFxBypass=!song.globalFxBypass;changed();refreshPage();
+}
+void powerInsert(Insert f){
   if(job)return;
   if(f){const ScopedLock lock(engine.devices.getAudioCallbackLock());f->bypass=!f->bypass;}
   else {remember();song.guard.enabled=!song.guard.enabled;}

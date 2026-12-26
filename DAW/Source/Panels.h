@@ -274,6 +274,9 @@ void place(ValueTree p) {
 void activate(Lane &t) {
   for (auto f : t.rack->slots) {
     if(f->plugin)continue;
+    if(suiteProbe&&SystemStats::getEnvironmentVariable("KKS_QA_VST3","").isNotEmpty())
+      for(auto n:{"KingKDrums","KingKGuitar","KingKBass","KingKVox"})
+        if(f->desc.name==n&&standard(n).exists())f->desc.fileOrIdentifier=standard(n).getFullPathName();
     for(auto n:{"KingKDrums","KingKGuitar","KingKVox"})if(f->desc.name==n&&f->desc.fileOrIdentifier.containsIgnoreCase("\\KingKStudio\\PrivateRC")&&standard(n).exists())f->desc.fileOrIdentifier=standard(n).getFullPathName();
     if(SpaceFX::matches(f->desc)){f->load(engine.sr);continue;}
     if(CrownInsert::matches(f->desc)){
@@ -3557,6 +3560,15 @@ void buildPanel(int page,bool pianoPage=false) {
     };
     consoleInserts(i,x,w,colours);
     slider(true);
+    // Every layout uses the same bottom-of-strip control, including Master.
+    bool bypass=i<0?song.masterFxBypass:t&&t->fxBypass;
+    auto* fxButton=key("B",x+w/3,consoleY(615+extra),w/3-1,
+      [this,i]{toggleMixerFx(i);},bypass);
+    fxButton->setClickingTogglesState(true);
+    fxButton->setComponentID("mixer-fx:"+String(i));
+    fxButton->setTooltip((i<0?String("Master"):String("Channel ")+String(pos+1))+
+      (bypass?" / effects bypassed":song.globalFxBypass?" / global FX bypassed":" / effects enabled"));
+    fxButton->getProperties().set("stripInk",int(KksTheme::inkOn(colours.strip).getARGB()));
     if (!t)
       continue;
     slider(false);

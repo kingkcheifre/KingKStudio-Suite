@@ -1,4 +1,7 @@
 #pragma once
+#if JUCE_WINDOWS && defined(_MSC_VER)
+#include <intrin.h>
+#endif
 // Only live independent effect chains use these lanes. The callback also
 // consumes work and retracts any dispatch a helper has not started.
 struct StemDispatchStats {
@@ -52,10 +55,15 @@ struct StemWorkers {
       state.store(exiting);state.notify_one();waitForThreadToExit(-1);
     }
   };
-  Worker helpers[4];
+  Worker helpers[7];
   int count=0;
+  const juce::int64 spinTicks=juce::jmax<juce::int64>(1,juce::Time::getHighResolutionTicksPerSecond()/4000);
   StemWorkers(){
-    const int limit=juce::jlimit(0,4,juce::SystemStats::getNumCpus()/2-1);
+    int limit=juce::jlimit(0,7,juce::SystemStats::getNumCpus()-3);
+    if(juce::SystemStats::getEnvironmentVariable("KKS_PREVIEW","")=="1"){
+      auto override=juce::SystemStats::getEnvironmentVariable("KKS_STEM_WORKERS","");
+      if(override.isNotEmpty())limit=juce::jlimit(0,7,override.getIntValue());
+    }
     while(count<limit&&helpers[count].startThread(juce::Thread::Priority::highest))++count;
   }
   template<typename F,typename G> void dispatch(F& job,G& routed){
@@ -74,6 +82,17 @@ struct StemWorkers {
       auto& w=helpers[i];int expected=Worker::offered;
       if(!w.state.compare_exchange_strong(expected,Worker::idle)&&expected==Worker::busy){
         auto t=stats?juce::Time::getHighResolutionTicks():0;
+        // Avoid a scheduler round trip when a helper is about to finish.
+        // Bound the spin so a preempted helper cannot monopolize the callback.
+        auto until=juce::Time::getHighResolutionTicks()+spinTicks;
+        for(int k=0;w.state.load(std::memory_order_acquire)==Worker::busy;++k){
+          if((k&31)==0&&juce::Time::getHighResolutionTicks()>=until)break;
+#if JUCE_WINDOWS && defined(_MSC_VER)
+          _mm_pause();
+#else
+          std::atomic_signal_fence(std::memory_order_seq_cst);
+#endif
+        }
         w.state.wait(Worker::busy);
         if(stats){stats->waits.fetch_add(1,std::memory_order_relaxed);stats->waitTicks.fetch_add(juce::Time::getHighResolutionTicks()-t,std::memory_order_relaxed);}
       }

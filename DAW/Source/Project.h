@@ -171,7 +171,7 @@ struct Lane {
   Audio data;
   double rate = 48000, start = 0;
   float gain = 0, pan = 0;
-  bool mute = false, solo = false;
+  bool mute = false, solo = false, fxBypass = false;
   int height = 0, colour = 0, mixerColour = -1;
   uint32_t mixerTint = 0;
   std::vector<float> peaks;
@@ -453,6 +453,7 @@ struct Song {
   }
   double length(const Instance &c) const { return c.duration > 0 ? c.duration : period(c.pattern); }
   StringArray mixerOrder;
+  bool globalFxBypass=false,masterFxBypass=false;
   std::vector<Lane> lanes;
   ValueTree patterns{"Patterns"};
   double bpm = 110;
@@ -495,6 +496,8 @@ struct Library {
   AudioFormatManager formats;
   std::map<String, std::weak_ptr<Buffer>> cache;
   std::map<String, double> rates;
+  struct Waveform {std::vector<float> peaks;float peak=0;};
+  std::map<String,Waveform> waveforms;
   Library() { formats.registerBasicFormats(); }
   static File resolveMedia(File project,String media,String absolute) {
     File relative=File::isAbsolutePath(media)?File(media):project.getParentDirectory().getChildFile(media);
@@ -511,7 +514,11 @@ struct Library {
     if (auto hit = cache[key].lock()) {
       l.data = hit;
       l.rate = rates[key];
-      l.analyse();
+      if(auto it=waveforms.find(key);it!=waveforms.end()){
+        l.peaks=it->second.peaks;l.sourcePeak=it->second.peak;
+      }else{
+        l.analyse();waveforms[key]={l.peaks,l.sourcePeak};
+      }
       return true;
     }
     std::unique_ptr<AudioFormatReader> r(formats.createReaderFor(l.file));
@@ -526,6 +533,7 @@ struct Library {
     cache[key] = b;
     rates[key] = l.rate;
     l.analyse();
+    waveforms[key]={l.peaks,l.sourcePeak};
     return true;
   }
   // Write beside the destination, keep a separate copy of every displaced version.
@@ -590,6 +598,8 @@ struct Library {
     for (auto t : song.markers)
       doc.createNewChildElement("Marker")->setAttribute("time", t);
     doc.setAttribute("mixerOrder",song.mixerOrder.joinIntoString(","));
+    doc.setAttribute("globalFxBypass",song.globalFxBypass);
+    doc.setAttribute("masterFxBypass",song.masterFxBypass);
     doc.setAttribute("master", song.master);
     if(song.masterMixerTint)doc.setAttribute("masterMixerTint",String(int64(song.masterMixerTint)));
     doc.setAttribute("limiter",song.guard.enabled);
@@ -661,6 +671,7 @@ struct Library {
       t->setAttribute("playlistRow", l.playlistRow);
       if(l.sampleOwner.isNotEmpty())t->setAttribute("sampleOwner",l.sampleOwner);
       t->setAttribute("mute", int(l.mute));
+      t->setAttribute("fxBypass",l.fxBypass);
       if(l.rack->split)t->setAttribute("kitMainMuted",l.kitMainMuted);
       t->setAttribute("solo", int(l.solo));
       t->setAttribute("height", l.height);
@@ -791,6 +802,8 @@ struct Library {
       song.markers.push_back(num(*m, "time", 0, 864000, 0));
     song.bpm = num(*doc, "bpm", 30, 300, 110);
     song.mixerOrder=StringArray::fromTokens(doc->getStringAttribute("mixerOrder"),",","");
+    song.globalFxBypass=doc->getBoolAttribute("globalFxBypass");
+    song.masterFxBypass=doc->getBoolAttribute("masterFxBypass");
     song.master = float(num(*doc, "master", -60, 6, -3));
     auto readTint=[](const String& s)->uint32_t {
       auto n=s.getLargeIntValue();
@@ -822,6 +835,7 @@ struct Library {
                  t->getIntAttribute("playlistRow",
                                     doc->getIntAttribute("schema") < 4 ? int(song.lanes.size()) : -1));
       l.mute = t->getBoolAttribute("mute");
+      l.fxBypass=t->getBoolAttribute("fxBypass");
       l.solo = t->getBoolAttribute("solo");
       l.height = t->getIntAttribute("height") ? jlimit(36, 220, t->getIntAttribute("height")) : 0;
       l.mixerColour=jlimit(-1,5,t->getIntAttribute("mixColour",-1));

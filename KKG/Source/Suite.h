@@ -23,7 +23,11 @@ const Colour white(0xfff3f2fa),muted(0xffb8b7c6),base(0xff101015),well(0xff0b0c1
 inline void initialSize(AudioProcessorEditor& e,int w,int h,String product) {
   auto* display=Desktop::getInstance().getDisplays().getPrimaryDisplay();
   double fit=display?jmin(.87,display->userArea.getWidth()*.76/w,(display->userArea.getHeight()-50)*.76/h):.82;
-  auto scale=jlimit(.24,1.,fit);
+  // Keep the 1200 x 760 design coordinates and scale the complete surface.
+  // Both guitar and bass open 25% larger on displays with room for it.
+  double scale=jlimit(.24,1.,fit)*1.25;
+  if(display)scale=jmin(scale,display->userArea.getWidth()*.98/w,
+                        (display->userArea.getHeight()-55)*.98/h);
   if(juce::JUCEApplicationBase::isStandaloneApp()){
     double remembered=pref(product).getSiblingFile("editor-scale-rc1.txt").loadFileAsString().getDoubleValue();
     if(remembered>=.24&&remembered<=2.)scale=display?jmin(remembered,display->userArea.getWidth()*.98/w,(display->userArea.getHeight()-55)*.98/h):remembered;

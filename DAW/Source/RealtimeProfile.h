@@ -7,6 +7,7 @@ struct RealtimeProfile final : AudioIODeviceCallback {
   std::array<std::atomic<int64>,32> histogram{};
   std::atomic<float> signalPeak{0};
   std::vector<int64> durations;
+  std::vector<int64> budgets;
   std::vector<double> positions;
   struct SpikeTiming {double position=0;int64 total=0,routed=0,job=0,wait=0;};
   std::array<SpikeTiming,128> spikes{};
@@ -14,7 +15,7 @@ struct RealtimeProfile final : AudioIODeviceCallback {
   int64 previous=0;
   double rate=44100;
   explicit RealtimeProfile(kks::Engine& e,bool capture=false):engine(e){
-    if(capture){durations.resize(500000);positions.resize(500000);}
+    if(capture){durations.resize(500000);budgets.resize(500000);positions.resize(500000);}
   }
   static void high(std::atomic<int64>& v,int64 x){auto old=v.load(std::memory_order_relaxed);while(x>old&&!v.compare_exchange_weak(old,x,std::memory_order_relaxed)){};}
   void audioDeviceAboutToStart(AudioIODevice* d) override {rate=d->getCurrentSampleRate();engine.audioDeviceAboutToStart(d);}
@@ -36,7 +37,7 @@ struct RealtimeProfile final : AudioIODeviceCallback {
     if(peak>signalPeak.load(std::memory_order_relaxed))signalPeak.store(peak,std::memory_order_relaxed);
     auto elapsed=Time::getHighResolutionTicks()-start;
     auto index=count.fetch_add(1,std::memory_order_relaxed);
-    if(index<int64(durations.size())){durations[size_t(index)]=elapsed;positions[size_t(index)]=position;}
+    if(index<int64(durations.size())){durations[size_t(index)]=elapsed;budgets[size_t(index)]=available;positions[size_t(index)]=position;}
     work.fetch_add(elapsed,std::memory_order_relaxed);
     budget.fetch_add(available,std::memory_order_relaxed);high(maximum,elapsed);
     if(elapsed>available){
@@ -53,6 +54,29 @@ struct RealtimeProfile final : AudioIODeviceCallback {
     int bin=jlimit(0,31,int(double(elapsed)/jmax<int64>(1,available)*16));
     histogram[bin].fetch_add(1,std::memory_order_relaxed);
   }
+  struct Utilization {
+    double average=0,sustained=0,p99=0,peak=0;
+    bool pass=false;
+  };
+  Utilization utilization()const{
+    Utilization u;auto size=jmin<int64>(count.load(),int64(durations.size()));
+    if(size<=0||budget.load()<=0)return u;
+    u.average=100.*work.load()/budget.load();
+    std::vector<double> values;values.reserve(size_t(size));
+    int64 sum=0,available=0;int64 first=0;
+    for(int64 i=0;i<size;++i){
+      auto d=durations[size_t(i)],b=budgets[size_t(i)];
+      double v=100.*d/jmax<int64>(1,b);values.push_back(v);u.peak=jmax(u.peak,v);
+      sum+=d;available+=b;
+      while(first<i&&available-budgets[size_t(first)]>=ticks){
+        sum-=durations[size_t(first)];available-=budgets[size_t(first++)];
+      }
+      if(available>=ticks)u.sustained=jmax(u.sustained,100.*sum/available);
+    }
+    std::sort(values.begin(),values.end());u.p99=values[size_t(std::ceil(.99*size))-1];
+    u.pass=signalPeak.load()>1.e-5f&&count.load()==size&&u.average<25&&u.sustained<30&&u.p99<60&&u.peak<80&&late.load()==0&&gaps.load()==0;
+    return u;
+  }
   String report() const {
     auto c=count.load(),b=budget.load();
     String s="callbacks="+String(c)+" avg_util_pct="+String(b?100.*work.load()/b:0,3)+
@@ -61,6 +85,9 @@ struct RealtimeProfile final : AudioIODeviceCallback {
     for(auto& v:histogram)s+=String(v.load())+",";
     s+="\n";
     if(!durations.empty()){
+      auto u=utilization();
+      s+="util_pct avg="+String(u.average,3)+" sustained_1s="+String(u.sustained,3)+
+        " p99="+String(u.p99,3)+" peak="+String(u.peak,3)+" gate="+String(u.pass?"PASS":"FAIL")+"\n";
       auto size=jmin<int64>(c,int64(durations.size()));
       std::vector<int64> sorted(durations.begin(),durations.begin()+size);
       std::sort(sorted.begin(),sorted.end());

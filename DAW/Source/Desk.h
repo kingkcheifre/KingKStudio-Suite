@@ -1035,7 +1035,16 @@ void showStudioGuide(bool learning=false){
     }
   };
   int loadPaints=0;
+  String loadTrace;
   void install(bool demoMode, File file,int kind=0) {
+    const bool trace=suiteProbe&&SystemStats::getEnvironmentVariable("KKS_LOAD_TRACE","")=="1";
+    double started=trace?Time::getMillisecondCounterHiRes():0,mark=started;
+    auto checkpoint=[&](const char* name){
+      if(!trace)return;
+      double now=Time::getMillisecondCounterHiRes();
+      loadTrace+=String(name)+"="+String(now-mark,2)+"ms ";mark=now;
+    };
+    if(trace)loadTrace.clear();
     Loading loading(*this);
     loadPaints=0;
     if(file!=File()){
@@ -1063,6 +1072,7 @@ void showStudioGuide(bool learning=false){
       message = "Could not read this session. Current project kept.";
       return;
     }
+    checkpoint("deserialize_media_waveforms");
     if (demoMode)
       next = demo(lib);
 
@@ -1115,6 +1125,7 @@ void showStudioGuide(bool learning=false){
     if(!song.masterSpace->slots.empty()){
       Lane bus;bus.rack=song.masterSpace;activate(bus);bus.rack->rate=engine.sr;
     }
+    checkpoint("activate_plugins");
     bind();
     if (auto p = song.patterns.getChildWithProperty("id", song.active); p.isValid())
       beat.choose(p);
@@ -1145,6 +1156,8 @@ void showStudioGuide(bool learning=false){
     }else{
       resetBrowserFolders();tree();
     }
+    checkpoint("routing_graph_ui");
+    if(trace)loadTrace+="total="+String(mark-started,2)+"ms";
   }
   void captureBrowserState(){
     auto& b=song.browser;b.saved=true;b.visible=browser;b.plugins=pluginsPage;

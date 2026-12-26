@@ -27,9 +27,9 @@ struct Native : DocumentWindow, private Timer {
     skin.theme(Suite::read("KingKStudio DAW",0));setLookAndFeel(&skin);
     setUsingNativeTitleBar(false);setTitleBarHeight(30);
     setResizable(e->isResizable(), false);
-    e->setScaleFactor(2.f/3.f);
-    setContentOwned(e, true);
-    centreWithSize(roundToInt(e->getWidth()*2.f/3.f),roundToInt(e->getHeight()*2.f/3.f)+30);
+    e->setScaleFactor(2.f/3.f); 
+    setContentOwned(e, true); 
+    centreWithSize(roundToInt(e->getWidth()*2.f/3.f),roundToInt(e->getHeight()*2.f/3.f)+30); 
     setVisible(true);startTimerHz(4);
   }
   ~Native()override{stopTimer();setLookAndFeel(nullptr);}

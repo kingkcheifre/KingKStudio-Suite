@@ -6,17 +6,12 @@ KingKStudio 3 is a free, versatile digital audio workstation for producing music
 
 ## Download
 
-[Download the Windows online installer](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-v3.0.5-Online-Setup.exe)
+[Download KingKStudio 3.0.19 for Windows](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.19/KingKStudio-3.0.19-Setup.exe)
 
-Offline installation files and checksums are listed below.
-
-[Windows setup](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Windows-Setup.exe) · [Data 1](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Windows-Setup-1.bin) · [Data 2](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Windows-Setup-2.bin) · [Source part 1](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Source.zip.001) · [Source part 2](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/KingKStudio-3.0.5-Source.zip.002) · [SHA-256 checksums](https://github.com/kingkcheifre/KingKStudio-Suite/releases/download/v3.0.5/SHA256SUMS.txt) · [Official release](https://github.com/kingkcheifre/KingKStudio-Suite/releases/tag/v3.0.5)
+The online installer retrieves the application and factory libraries automatically.
 
 ## Explore the update
 
-- [Release notes](RELEASE-3.0.5.md)
-- [Screenshot gallery](docs/kingkstudio3/gallery/README.md)
-- [Feature coverage](docs/kingkstudio3/FEATURE-COVERAGE.md)
 
 The adaptive Mixer provides integrated channel insert racks, live EQ and Compact, Standard and Wide views. The Beat Map keeps its step cells fixed in size as the rack expands. The Visual Browser displays effect names and thumbnails together.
 
@@ -84,7 +79,7 @@ The plugin wrapper can be expanded or collapsed and supports continuous title-ba
 
 ## Royal Suite
 
-The following effects are integrated into the DAW. Several were already available in the previous public release. Their current interfaces are shown here as part of the HD refinement.
+The following effects are integrated into the DAW. Their interfaces are shown below.
 
 ### Crown Compressor
 Shape dynamics on vocals, drums and buses with threshold, ratio, attack, release, knee, makeup and mix controls. Optical, Tube and FET modes provide different compression characters. The analog reduction meter and mechanical mode selector have dedicated artwork.
@@ -154,12 +149,8 @@ After installation, select your audio device in Audio setup. Third-party plugins
 
 ## Licensing and support
 
-The application source is distributed under AGPL-3.0-only. Bundled components and assets retain their respective terms. See LICENSE, COPYRIGHT.md, TRADEMARKS.md and Notices/THIRD-PARTY-NOTICES.md in the source distribution.
+The application source is distributed under AGPL-3.0-only. Bundled components and assets retain their respective terms. See LICENSE, COPYRIGHT.md, TRADEMARKS.md and Notices/THIRD-PARTY-NOTICES.md for the applicable terms.
 
 Report issues through the [official repository](https://github.com/kingkcheifre/KingKStudio-Suite/issues). Include the application version, audio device details and steps to reproduce the issue.
 
-
-## v3.0.1 hotfix
-
-Corrected Scepter Saturator’s amber meter rendering and improved native VST opening sizes, resizing, stacking and click focus. Existing DSP and project state remain unchanged.
 

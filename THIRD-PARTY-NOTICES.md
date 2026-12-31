@@ -1,4 +1,4 @@
-# KingKStudio Suite 2.0.0 • third-party notices
+# KingKStudio 3 • third-party notices
 See COPYRIGHT.md, LICENSE and TRADEMARKS.md. Installed notices are under Notices. Original software is AGPL-3.0-only. Third-party materials retain their own terms.
 
 | Item | Version and provenance | Terms and action |
